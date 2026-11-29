@@ -27,8 +27,8 @@ const complete: RoleFormData = {
 
 describe('RoleApplyForm', () => {
   it.each([
-    ['mentor', 'Apply as a mentor', 'rgba(98,192,245,0.34)'],
-    ['volunteer', 'Apply as a volunteer', 'rgba(79,143,58,0.26)'],
+    ['mentor', 'Apply as a Mentor', 'rgba(98,192,245,0.34)'],
+    ['volunteer', 'Apply as a Volunteer', 'rgba(79,143,58,0.26)'],
   ] as const)('renders the %s form in the application shell', (role, title, glow) => {
     const markup = render(role);
     expect(markup).toContain(`>${title}<`);

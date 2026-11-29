@@ -82,7 +82,7 @@ export interface ApplyShellStep {
 }
 
 interface ApplyShellProps {
-  /** Sidebar heading, e.g. "Application" or "Apply as a mentor". */
+  /** Sidebar heading, e.g. "Application" or "Apply as a Mentor". */
   title: string;
   tint: ApplyTint;
   steps: ApplyShellStep[];

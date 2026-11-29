@@ -41,14 +41,14 @@ function CtaGroup({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="flex flex-col items-center md:items-start">
       <Link href={signedIn ? "/apply" : "/signup"} className={ctaClassName}>
-        {signedIn ? "My Application" : "Apply as a hacker"}
+        {signedIn ? "My Application" : "Apply as a Hacker"}
       </Link>
       <div className="mt-5 flex flex-wrap justify-center gap-3 md:justify-start">
         <Link href={mentorHref} className={mentorPillClassName}>
-          Apply as a mentor
+          Apply as a Mentor
         </Link>
         <Link href={volunteerHref} className={volunteerPillClassName}>
-          Apply as a volunteer
+          Apply as a Volunteer
         </Link>
       </div>
     </div>

@@ -21,7 +21,7 @@ describe("hero CTA", () => {
     const markup = renderToStaticMarkup(await HeroCta());
 
     expect(markup).toContain('href="/signup"');
-    expect(markup).toContain("Apply as a hacker");
+    expect(markup).toContain("Apply as a Hacker");
     expect(markup).not.toContain("My Application");
     expect(markup).not.toContain('href="/apply"');
   });
@@ -31,9 +31,9 @@ describe("hero CTA", () => {
     const markup = renderToStaticMarkup(await HeroCta());
 
     expect(markup).toContain('href="/signup?next=/apply/mentor"');
-    expect(markup).toContain("Apply as a mentor");
+    expect(markup).toContain("Apply as a Mentor");
     expect(markup).toContain('href="/signup?next=/apply/volunteer"');
-    expect(markup).toContain("Apply as a volunteer");
+    expect(markup).toContain("Apply as a Volunteer");
   });
 
   it("sends signed-in visitors to their application", async () => {
@@ -42,7 +42,7 @@ describe("hero CTA", () => {
 
     expect(markup).toContain('href="/apply"');
     expect(markup).toContain("My Application");
-    expect(markup).not.toContain("Apply as a hacker");
+    expect(markup).not.toContain("Apply as a Hacker");
     expect(markup).not.toContain('href="/signup');
   });
 
@@ -58,7 +58,7 @@ describe("hero CTA", () => {
     const markup = renderToStaticMarkup(createElement(HeroCtaFallback));
 
     expect(markup).toContain('href="/signup"');
-    expect(markup).toContain("Apply as a hacker");
+    expect(markup).toContain("Apply as a Hacker");
     expect(markup).toContain('href="/signup?next=/apply/mentor"');
     expect(markup).toContain('href="/signup?next=/apply/volunteer"');
   });

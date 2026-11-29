@@ -196,7 +196,7 @@ async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId
         <p className={muted}>
           {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Apply as a hacker
+            Apply as a Hacker
           </Link>
         </p>
       )}
