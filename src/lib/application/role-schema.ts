@@ -205,3 +205,42 @@ export function roleIndemnificationDetails(fields: {
 export function availabilityLabel(value: string): string {
   return AVAILABILITY_OPTIONS.find((o) => o.value === value)?.label ?? value;
 }
+
+const labelFrom = (options: readonly { value: string; label: string }[]) => (value: string) =>
+  options.find((o) => o.value === value)?.label ?? value;
+
+export const expertiseLabel = labelFrom(EXPERTISE_OPTIONS);
+export const taskLabel = labelFrom(TASK_OPTIONS);
+
+/** A saved row of public.role_applications. Rows exist only once submitted. */
+export type RoleApplicationRow = {
+  id: string;
+  user_id: string;
+  email: string;
+  role: ApplicationRole;
+  submitted_at: string;
+  first_name: string;
+  last_name: string;
+  preferred_name: string | null;
+  phone: string;
+  pronouns: string | null;
+  otu_student: boolean;
+  organization: string | null;
+  job_title: string | null;
+  program: string | null;
+  year_of_study: string | null;
+  expertise: string[] | null;
+  tasks: string[] | null;
+  availability: string[];
+  linkedin_url: string | null;
+  github_url: string | null;
+  note: string | null;
+  prior_experience: boolean | null;
+  tshirt_size: string;
+  dietary: string | null;
+  accessibility: string | null;
+  emergency_name: string | null;
+  emergency_phone: string | null;
+  indemnification_path: string;
+  decision: 'accepted' | 'waitlisted' | 'rejected' | null;
+};

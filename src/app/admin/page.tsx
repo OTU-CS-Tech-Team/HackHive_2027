@@ -73,8 +73,8 @@ async function AdminContent() {
   // Each shows a dash on its own failure, so one bad count doesn't hide the page.
   const roleCount = (q: { error: unknown; count: number | null }) => (q.error || q.count === null ? "—" : q.count);
   const roleStats = [
-    ["Mentors", roleCount(mentorsQ)],
-    ["Volunteers", roleCount(volunteersQ)],
+    ["/admin/mentors", "Mentors", roleCount(mentorsQ)],
+    ["/admin/volunteers", "Volunteers", roleCount(volunteersQ)],
   ] as const;
   const content = [
     ["/admin/schedule", "Schedule", events ?? 0],
@@ -110,14 +110,16 @@ async function AdminContent() {
       </section>
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">Volunteer and mentor applications</h2>
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {roleStats.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-sm text-neutral-600">{label}</dt>
-              <dd className="text-3xl font-bold tabular-nums">{value}</dd>
-            </div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {roleStats.map(([href, label, value]) => (
+            <li key={href}>
+              <Link href={href} className="block rounded-md border border-neutral-200 p-3 transition-colors hover:border-neutral-900">
+                <span className="block text-sm text-neutral-600">{label}</span>
+                <span className="text-3xl font-bold tabular-nums">{value}</span>
+              </Link>
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">Site content</h2>
