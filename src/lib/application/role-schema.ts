@@ -1,0 +1,207 @@
+import { z } from 'zod';
+import {
+  githubUrlSchemaForSubmit,
+  linkedinUrlSchemaForSubmit,
+  normalizeName,
+  normalizeUnicode,
+  optionalStringForSubmit,
+  requiredName,
+  requiredText,
+} from './schema';
+import { YEAR_OF_STUDY_OPTIONS } from './level-of-study';
+
+// Mentor and volunteer applications. Shared by the form (options, labels) and
+// the submit action (validation), so both always agree on what's allowed.
+
+export const APPLICATION_ROLES = ['mentor', 'volunteer'] as const;
+export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
+
+export const ROLE_LABELS: Record<ApplicationRole, { title: string; noun: string; professionalRole: 'Mentor' | 'Volunteer' }> = {
+  mentor: { title: 'Apply to mentor', noun: 'mentor', professionalRole: 'Mentor' },
+  volunteer: { title: 'Apply to volunteer', noun: 'volunteer', professionalRole: 'Volunteer' },
+};
+
+export function isApplicationRole(value: unknown): value is ApplicationRole {
+  return typeof value === 'string' && (APPLICATION_ROLES as readonly string[]).includes(value);
+}
+
+export const EXPERTISE_OPTIONS = [
+  { value: 'web', label: 'Web' },
+  { value: 'mobile', label: 'Mobile' },
+  { value: 'ai_ml', label: 'AI/ML' },
+  { value: 'hardware_iot', label: 'Hardware/IoT' },
+  { value: 'ui_ux', label: 'UI/UX design' },
+  { value: 'cloud_devops', label: 'Cloud/DevOps' },
+  { value: 'cybersecurity', label: 'Cybersecurity' },
+  { value: 'data', label: 'Data' },
+  { value: 'game_dev', label: 'Game dev' },
+  { value: 'pitching_business', label: 'Pitching & business' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+export const TASK_OPTIONS = [
+  { value: 'check_in', label: 'Check-in desk' },
+  { value: 'food', label: 'Food & drinks' },
+  { value: 'setup_teardown', label: 'Setup & teardown' },
+  { value: 'workshops', label: 'Workshops' },
+  { value: 'photo_social', label: 'Photo & social media' },
+  { value: 'anywhere', label: "Wherever I'm needed" },
+] as const;
+
+// HackHive 2027 runs Friday January 29 to Sunday January 31 (the hero's
+// EVENT_DATE). Blocks rather than hours: organizers schedule shifts from these.
+export const AVAILABILITY_OPTIONS = [
+  { value: 'fri_evening', label: 'Friday evening (Jan 29)' },
+  { value: 'sat_morning', label: 'Saturday morning (Jan 30)' },
+  { value: 'sat_afternoon', label: 'Saturday afternoon (Jan 30)' },
+  { value: 'sat_evening', label: 'Saturday evening (Jan 30)' },
+  { value: 'sun_morning', label: 'Sunday morning (Jan 31)' },
+] as const;
+
+// Ontario Tech students can be in grad school too, so "Graduate" is offered here.
+export const ROLE_YEAR_OF_STUDY_OPTIONS = [...YEAR_OF_STUDY_OPTIONS, { value: '6', label: 'Graduate' }] as const;
+
+const values = <T extends readonly { value: string }[]>(options: T) =>
+  options.map((o) => o.value) as [T[number]['value'], ...T[number]['value'][]];
+
+// Dedupes so a double-tick can't push a list past its limit.
+const pickList = <T extends readonly { value: string }[]>(options: T, message: string) =>
+  z.preprocess(
+    (val) => (Array.isArray(val) ? [...new Set(val)] : val),
+    z.array(z.enum(values(options))).min(1, message).max(options.length),
+  );
+
+export const ROLE_FIELD_LIMITS = {
+  organization: 200,
+  job_title: 200,
+  program: 200,
+  note: 1000,
+  experience_note: 200,
+  emergency_name: 200,
+  emergency_phone: 30,
+} as const;
+
+const yesNo = (message: string) => z.boolean({ error: message });
+
+const commonFields = {
+  first_name: requiredName,
+  last_name: requiredName,
+  preferred_name: optionalStringForSubmit(100, normalizeName),
+  phone: requiredText(30),
+  pronouns: optionalStringForSubmit(50),
+
+  otu_student: yesNo('Let us know if you are a current Ontario Tech student'),
+  program: optionalStringForSubmit(ROLE_FIELD_LIMITS.program, normalizeUnicode),
+  year_of_study: optionalStringForSubmit(50),
+  organization: optionalStringForSubmit(ROLE_FIELD_LIMITS.organization, normalizeUnicode),
+
+  availability: pickList(AVAILABILITY_OPTIONS, 'Pick at least one time you can be there'),
+
+  tshirt_size: requiredText(20),
+  dietary: optionalStringForSubmit(500),
+  accessibility: optionalStringForSubmit(1000),
+
+  consent_coc: z.literal(true, { error: 'You must agree to the Code of Conduct' }),
+  consent_privacy: z.literal(true, { error: 'You must agree to the Privacy Policy' }),
+  consent_indemnification: z.literal(true, { error: 'You must accept the indemnification form' }),
+  consent_esignature: z.literal(true, {
+    error: 'You must agree that electronic signatures are legally binding',
+  }),
+  consent_mlh_coc: z.literal(true, { error: 'You must agree to the MLH Code of Conduct' }),
+  consent_mlh_share: z.literal(true, {
+    error: 'You must agree to share your information with MLH and to its terms',
+  }),
+  consent_mlh_emails: z.boolean().optional().nullable(),
+};
+
+type CommonData = {
+  otu_student: boolean;
+  program?: string;
+  year_of_study?: string;
+  organization?: string;
+};
+
+// Ontario Tech students tell us their program and year; everyone else where they're from.
+function requireAffiliation(data: CommonData, ctx: z.RefinementCtx, organizationMessage: string) {
+  if (data.otu_student) {
+    if (!data.program) ctx.addIssue({ code: 'custom', message: 'Program is required', path: ['program'] });
+    if (!ROLE_YEAR_OF_STUDY_OPTIONS.some((o) => o.value === data.year_of_study)) {
+      ctx.addIssue({ code: 'custom', message: 'Year of study is required', path: ['year_of_study'] });
+    }
+  } else if (!data.organization) {
+    ctx.addIssue({ code: 'custom', message: organizationMessage, path: ['organization'] });
+  }
+}
+
+export const mentorApplicationSchema = z
+  .object({
+    role: z.literal('mentor'),
+    ...commonFields,
+    job_title: optionalStringForSubmit(ROLE_FIELD_LIMITS.job_title, normalizeUnicode),
+    expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can help with'),
+    linkedin_url: linkedinUrlSchemaForSubmit,
+    github_url: githubUrlSchemaForSubmit,
+    note: optionalStringForSubmit(ROLE_FIELD_LIMITS.note, normalizeUnicode),
+  })
+  .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
+
+export const volunteerApplicationSchema = z
+  .object({
+    role: z.literal('volunteer'),
+    ...commonFields,
+    tasks: pickList(TASK_OPTIONS, 'Pick at least one way you would like to help'),
+    prior_experience: yesNo('Let us know if you have volunteered at an event before'),
+    note: optionalStringForSubmit(ROLE_FIELD_LIMITS.experience_note, normalizeUnicode),
+    emergency_name: requiredText(ROLE_FIELD_LIMITS.emergency_name).transform(normalizeUnicode),
+    emergency_phone: requiredText(ROLE_FIELD_LIMITS.emergency_phone),
+  })
+  .superRefine((data, ctx) => requireAffiliation(data, ctx, 'School or organization is required'));
+
+export const roleApplicationSchema = z.discriminatedUnion('role', [
+  mentorApplicationSchema,
+  volunteerApplicationSchema,
+]);
+
+export type MentorApplication = z.infer<typeof mentorApplicationSchema>;
+export type VolunteerApplication = z.infer<typeof volunteerApplicationSchema>;
+export type RoleApplication = z.infer<typeof roleApplicationSchema>;
+
+export const roleIndemnificationPreviewSchema = z.object({
+  role: z.enum(APPLICATION_ROLES),
+  first_name: z.string().max(100),
+  last_name: z.string().max(100),
+  preferred_name: z.string().max(100),
+  otu_student: z.boolean().nullable(),
+  organization: z.string().max(ROLE_FIELD_LIMITS.organization),
+  job_title: z.string().max(ROLE_FIELD_LIMITS.job_title),
+  linkedin_url: z.string().max(500),
+  github_url: z.string().max(500),
+});
+
+export type RoleIndemnificationPreview = z.infer<typeof roleIndemnificationPreviewSchema>;
+
+export const ONTARIO_TECH = 'Ontario Tech University';
+
+/**
+ * What the indemnification form says about a mentor or volunteer. Only current
+ * Ontario Tech students sign as internal; alumni, staff and faculty answer
+ * "No" to the student question and sign as external guests.
+ */
+export function roleIndemnificationDetails(fields: {
+  role: ApplicationRole;
+  otu_student: boolean | null;
+  organization?: string | null;
+  job_title?: string | null;
+}) {
+  const internal = fields.otu_student === true;
+  const organization = fields.organization?.trim() ?? '';
+  const jobTitle = fields.role === 'mentor' ? fields.job_title?.trim() ?? '' : '';
+  const affiliation = internal
+    ? ONTARIO_TECH
+    : [jobTitle, organization].filter(Boolean).join(', ');
+  return { professionalRole: ROLE_LABELS[fields.role].professionalRole, internal, affiliation };
+}
+
+export function availabilityLabel(value: string): string {
+  return AVAILABILITY_OPTIONS.find((o) => o.value === value)?.label ?? value;
+}

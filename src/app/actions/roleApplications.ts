@@ -1,0 +1,273 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { z } from 'zod';
+import { sendApplicationReceivedEmail } from '@/lib/email';
+import { createServiceClient } from '@/lib/supabase/server';
+import { getVerifiedUser } from '@/lib/auth/helpers';
+import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
+import type { PreviewIndemnificationResult, SubmitApplicationResult } from '@/lib/application/schema';
+import {
+  isApplicationRole,
+  roleApplicationSchema,
+  roleIndemnificationDetails,
+  roleIndemnificationPreviewSchema,
+  type ApplicationRole,
+  type RoleApplication,
+} from '@/lib/application/role-schema';
+import {
+  MIN_SUBMIT_TIME_MS,
+  REQUIRED_SUBMIT_ENV,
+  checkDeadlineAndOpen,
+  checkRateLimits,
+  getClientIp,
+  hashKey,
+  issuesToFieldErrors,
+  verifyTurnstile,
+} from '@/lib/application/submit-guards';
+
+const ALREADY_SUBMITTED = {
+  ok: false,
+  code: 'already_submitted',
+  error: 'You have already applied for this role',
+} as const;
+
+function toIndemnificationApplicant(fields: {
+  role: ApplicationRole;
+  first_name: string;
+  last_name: string;
+  preferred_name?: string | null;
+  otu_student: boolean | null;
+  organization?: string | null;
+  job_title?: string | null;
+  linkedin_url?: string | null;
+  github_url?: string | null;
+}): IndemnificationApplicant {
+  return {
+    firstName: fields.first_name,
+    lastName: fields.last_name,
+    preferredName: fields.preferred_name ?? '',
+    ...roleIndemnificationDetails(fields),
+    linkedinUrl: fields.linkedin_url ?? '',
+    githubUrl: fields.github_url ?? '',
+    portfolioUrl: '',
+  };
+}
+
+// Only the fields that apply to their answers are stored, so a volunteer row
+// never carries a hidden mentor answer and vice versa.
+function toRow(data: RoleApplication) {
+  const student = data.otu_student;
+  const mentor = data.role === 'mentor' ? data : null;
+  const volunteer = data.role === 'volunteer' ? data : null;
+  return {
+    role: data.role,
+    first_name: data.first_name,
+    last_name: data.last_name,
+    preferred_name: data.preferred_name || null,
+    phone: data.phone,
+    pronouns: data.pronouns || null,
+    otu_student: student,
+    program: student ? data.program ?? null : null,
+    year_of_study: student ? data.year_of_study ?? null : null,
+    organization: student ? null : data.organization ?? null,
+    job_title: !student && mentor ? mentor.job_title ?? null : null,
+    expertise: mentor ? mentor.expertise : null,
+    tasks: volunteer ? volunteer.tasks : null,
+    availability: data.availability,
+    linkedin_url: mentor?.linkedin_url ?? null,
+    github_url: mentor?.github_url ?? null,
+    note: data.note || null,
+    prior_experience: volunteer ? volunteer.prior_experience : null,
+    tshirt_size: data.tshirt_size,
+    dietary: data.dietary || null,
+    accessibility: data.accessibility || null,
+    emergency_name: volunteer?.emergency_name ?? null,
+    emergency_phone: volunteer?.emergency_phone ?? null,
+    consent_coc: data.consent_coc,
+    consent_privacy: data.consent_privacy,
+    consent_indemnification: data.consent_indemnification,
+    consent_esignature: data.consent_esignature,
+    consent_mlh_coc: data.consent_mlh_coc,
+    consent_mlh_share: data.consent_mlh_share,
+    consent_mlh_emails: data.consent_mlh_emails ?? false,
+  };
+}
+
+export async function previewRoleIndemnification(
+  role: ApplicationRole,
+  fields: {
+    first_name: string;
+    last_name: string;
+    preferred_name: string;
+    otu_student: boolean | null;
+    organization: string;
+    job_title: string;
+    linkedin_url: string;
+    github_url: string;
+  },
+): Promise<PreviewIndemnificationResult> {
+  try {
+    const user = await getVerifiedUser();
+
+    if (!user) {
+      return { ok: false, code: 'not_verified', error: 'Email not verified' };
+    }
+
+    const result = roleIndemnificationPreviewSchema.safeParse({ ...fields, role });
+    if (!result.success) {
+      return { ok: false, code: 'validation', error: 'Validation failed' };
+    }
+
+    const pdf = await previewFilledForm(toIndemnificationApplicant(result.data), new Date());
+
+    return { ok: true, pdfBase64: Buffer.from(pdf).toString('base64') };
+  } catch (error) {
+    console.error('previewRoleIndemnification error:', error);
+    return { ok: false, code: 'server', error: 'An unexpected error occurred' };
+  }
+}
+
+// Same protections as submitApplication, in the same order.
+export async function submitRoleApplication(input: {
+  role: ApplicationRole;
+  fields: Record<string, unknown>;
+  turnstileToken: string;
+  startedAt: number;
+  website?: string;
+  submissionId: string;
+}): Promise<SubmitApplicationResult> {
+  try {
+    const user = await getVerifiedUser();
+
+    if (!user) {
+      return { ok: false, code: 'not_verified', error: 'Email not verified' };
+    }
+
+    if (!isApplicationRole(input.role)) {
+      return { ok: false, code: 'validation', error: 'Invalid submission' };
+    }
+    const role = input.role;
+
+    const missingEnv = REQUIRED_SUBMIT_ENV.filter((name) => !process.env[name]);
+    if (missingEnv.length > 0) {
+      console.error('submitRoleApplication missing env:', missingEnv.join(', '));
+      return { ok: false, code: 'server', error: `Server is missing ${missingEnv.join(', ')}` };
+    }
+
+    const serviceClient = createServiceClient();
+
+    // A retry of a submit that already went through (e.g. the response was lost).
+    const { data: repeat } = await serviceClient
+      .from('role_applications')
+      .select('id, submitted_at')
+      .eq('submission_id', input.submissionId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (repeat?.submitted_at) {
+      return { ok: true, applicationId: repeat.id, submittedAt: repeat.submitted_at };
+    }
+
+    const { data: existing } = await serviceClient
+      .from('role_applications')
+      .select('id, submitted_at')
+      .eq('user_id', user.id)
+      .eq('role', role)
+      .maybeSingle();
+
+    if (existing?.submitted_at) {
+      return ALREADY_SUBMITTED;
+    }
+
+    if (input.website && input.website.trim() !== '') {
+      return { ok: false, code: 'validation', error: 'Invalid submission' };
+    }
+
+    // No drafts here, so the page load is the only start time there is.
+    if (Date.now() - input.startedAt < MIN_SUBMIT_TIME_MS) {
+      return { ok: false, code: 'too_fast', error: 'Please wait a few seconds, then try again.' };
+    }
+
+    if (!z.uuid().safeParse(input.submissionId).success) {
+      return { ok: false, code: 'validation', error: 'Invalid submission' };
+    }
+
+    const result = roleApplicationSchema.safeParse({ ...input.fields, role });
+
+    if (!result.success) {
+      return { ok: false, code: 'validation', error: 'Validation failed', fieldErrors: issuesToFieldErrors(result.error.issues) };
+    }
+
+    const clientIp = await getClientIp();
+    const ipHash = hashKey(clientIp);
+    const emailHash = hashKey(user.email.toLowerCase());
+
+    const turnstileValid = await verifyTurnstile(input.turnstileToken, clientIp);
+    if (!turnstileValid) {
+      return { ok: false, code: 'turnstile', error: 'Captcha verification failed. Please try again.' };
+    }
+
+    const canSubmit = await checkDeadlineAndOpen();
+    if (!canSubmit) {
+      return { ok: false, code: 'locked', error: 'Applications are closed or past deadline' };
+    }
+
+    const rateLimitResult = await checkRateLimits(ipHash, emailHash, `${role}:`);
+    if (rateLimitResult.limitType === 'error') {
+      return { ok: false, code: 'server', error: "Couldn't check your submission right now. Please try again in a minute." };
+    }
+    if (!rateLimitResult.allowed) {
+      return { ok: false, code: 'rate_limited', error: 'Too many submission attempts. Please try again later.' };
+    }
+
+    const data = result.data;
+    const row = toRow(data);
+    const stampedAt = new Date();
+    const indemnificationPath = `${user.id}/${role}-${input.submissionId}.pdf`;
+    const indemnificationPdf = await previewFilledForm(toIndemnificationApplicant(row), stampedAt);
+    const { error: uploadError } = await serviceClient.storage
+      .from('indemnifications')
+      .upload(indemnificationPath, indemnificationPdf, { contentType: 'application/pdf', upsert: true });
+
+    if (uploadError) {
+      console.error('Role indemnification upload error:', uploadError);
+      return { ok: false, code: 'server', error: 'Failed to store the indemnification form' };
+    }
+
+    const { data: inserted, error: insertError } = await serviceClient
+      .from('role_applications')
+      .insert({
+        ...row,
+        user_id: user.id,
+        email: user.email.toLowerCase(),
+        submission_id: input.submissionId,
+        submitted_at: stampedAt.toISOString(),
+        indemnification_path: indemnificationPath,
+      })
+      .select('id, submitted_at')
+      .single();
+
+    if (insertError || !inserted) {
+      // Two tabs submitting at once: the database's unique (user_id, role) wins.
+      if (insertError?.code === '23505') return ALREADY_SUBMITTED;
+      console.error('Role application insert error:', insertError);
+      return { ok: false, code: 'server', error: 'Failed to submit application' };
+    }
+
+    // cacheComponents keeps visited pages alive, so without this the back
+    // button reopens the form for an application that's already in.
+    for (const path of [`/apply/${role}`, `/apply/${role}/confirmation`]) {
+      revalidatePath(path);
+    }
+
+    const to = user.email;
+    after(() => sendApplicationReceivedEmail(to, { firstName: data.first_name, pdf: indemnificationPdf, role }));
+
+    return { ok: true, applicationId: inserted.id, submittedAt: inserted.submitted_at };
+  } catch (error) {
+    console.error('submitRoleApplication error:', error);
+    return { ok: false, code: 'server', error: 'An unexpected error occurred' };
+  }
+}
