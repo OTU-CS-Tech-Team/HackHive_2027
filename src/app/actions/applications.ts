@@ -20,6 +20,7 @@ import {
   type Application,
 } from '@/lib/application/schema';
 import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
+import { isOntarioTech } from '@/lib/schools';
 import crypto from 'crypto';
 import { z } from 'zod';
 
@@ -288,7 +289,10 @@ function toIndemnificationApplicant(fields: {
     firstName: fields.first_name,
     lastName: fields.last_name,
     preferredName: fields.preferred_name ?? '',
-    university: fields.university,
+    // Hackers attend as students; only Ontario Tech students sign as internal.
+    professionalRole: 'Student',
+    internal: isOntarioTech(fields.university),
+    affiliation: fields.university,
     linkedinUrl: fields.linkedin_url ?? '',
     githubUrl: fields.github_url ?? '',
     portfolioUrl: fields.portfolio_url ?? '',
