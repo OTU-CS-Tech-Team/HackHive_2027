@@ -33,6 +33,19 @@ const ALREADY_SUBMITTED = {
   error: 'You have already applied for this role',
 } as const;
 
+// cacheComponents keeps visited pages alive, so without this the back button
+// (or the form's own redirect) reopens the form for an application that's in.
+function revalidateRolePages(role: ApplicationRole) {
+  for (const path of [`/apply/${role}`, `/apply/${role}/confirmation`]) {
+    revalidatePath(path);
+  }
+}
+
+function alreadySubmitted(role: ApplicationRole) {
+  revalidateRolePages(role);
+  return ALREADY_SUBMITTED;
+}
+
 function toIndemnificationApplicant(fields: {
   role: ApplicationRole;
   first_name: string;
@@ -178,7 +191,7 @@ export async function submitRoleApplication(input: {
       .maybeSingle();
 
     if (existing?.submitted_at) {
-      return ALREADY_SUBMITTED;
+      return alreadySubmitted(role);
     }
 
     if (input.website && input.website.trim() !== '') {
@@ -251,16 +264,12 @@ export async function submitRoleApplication(input: {
 
     if (insertError || !inserted) {
       // Two tabs submitting at once: the database's unique (user_id, role) wins.
-      if (insertError?.code === '23505') return ALREADY_SUBMITTED;
+      if (insertError?.code === '23505') return alreadySubmitted(role);
       console.error('Role application insert error:', insertError);
       return { ok: false, code: 'server', error: 'Failed to submit application' };
     }
 
-    // cacheComponents keeps visited pages alive, so without this the back
-    // button reopens the form for an application that's already in.
-    for (const path of [`/apply/${role}`, `/apply/${role}/confirmation`]) {
-      revalidatePath(path);
-    }
+    revalidateRolePages(role);
 
     const to = user.email;
     after(() => sendApplicationReceivedEmail(to, { firstName: data.first_name, pdf: indemnificationPdf, role }));
