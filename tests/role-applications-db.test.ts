@@ -1,0 +1,125 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFile } from 'node:fs/promises';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+const db = new PGlite();
+const migration = (name: string) => readFile(`supabase/migrations/${name}.sql`, 'utf8');
+const USER = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const ADMIN = '33333333-3333-4333-8333-333333333333';
+
+let counter = 0;
+async function insert(overrides: Record<string, unknown> = {}) {
+  counter += 1;
+  const row: Record<string, unknown> = {
+    user_id: USER, email: 'ada@example.com', role: 'mentor', submission_id: `sub-${counter}`,
+    first_name: 'Ada', last_name: 'Lovelace', phone: '4165550100', otu_student: false,
+    availability: ['Saturday morning'], tshirt_size: 'M',
+    consent_coc: true, consent_privacy: true, consent_indemnification: true, consent_esignature: true,
+    consent_mlh_coc: true, consent_mlh_share: true, indemnification_path: `${USER}/mentor-sub.pdf`,
+    ...overrides,
+  };
+  const names = Object.keys(row);
+  await db.query(
+    `insert into public.role_applications(${names.join(', ')}) values (${names.map((_, i) => `$${i + 1}`).join(', ')})`,
+    names.map((n) => row[n]),
+  );
+}
+
+async function asUser<T>(uid: string, run: () => Promise<T>): Promise<T> {
+  await db.exec(`begin; set local role authenticated; select set_config('test.uid', '${uid}', true);`);
+  try {
+    return await run();
+  } finally {
+    await db.exec('rollback;');
+  }
+}
+
+beforeAll(async () => {
+  await db.exec(`
+    create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+    create schema auth; create schema storage;
+    create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('email', current_setting('test.email', true)) $$;
+    create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+    create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
+    -- Stand-in for the site admin check from 20261016000000_init.sql.
+    create table public.admin_users(user_id uuid primary key);
+    create function public.is_admin() returns boolean language sql stable security definer as $$
+      select exists (select 1 from public.admin_users where user_id = auth.uid()) $$;
+  `);
+  await db.exec((await migration('20250101000001_initial_schema')).replace(/create extension[^;]*;/i, ''));
+  // Supabase grants table rights to these roles by default; mirror that before
+  // the migration so its revoke is what's under test.
+  await db.exec(`alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
+  await db.exec(await migration('20261128000000_role_applications'));
+  await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
+    insert into public.reg_admins(user_id) values ('${ADMIN}');
+    set role service_role;`);
+}, 30000);
+beforeEach(async () => { await db.exec('truncate public.role_applications;'); });
+afterAll(async () => { await db.close(); });
+
+describe('role_applications', () => {
+  it('lets one person hold a mentor and a volunteer application', async () => {
+    await insert({ role: 'mentor' });
+    await insert({ role: 'volunteer' });
+    const { rows } = await db.query<{ role: string }>('select role from public.role_applications order by role');
+    expect(rows.map((r) => r.role)).toEqual(['mentor', 'volunteer']);
+  });
+
+  it('refuses a second application for the same role', async () => {
+    await insert({ role: 'volunteer' });
+    await expect(insert({ role: 'volunteer' })).rejects.toThrow(/role_applications_one_per_role/);
+  });
+
+  it('refuses roles other than mentor and volunteer', async () => {
+    await expect(insert({ role: 'hacker' })).rejects.toThrow(/role/);
+  });
+
+  it('refuses a reused submission id', async () => {
+    await insert({ submission_id: 'same' });
+    await expect(insert({ user_id: OTHER, submission_id: 'same' })).rejects.toThrow(/submission_id/);
+  });
+
+  it('refuses an empty availability list', async () => {
+    await expect(insert({ availability: [] })).rejects.toThrow(/availability/);
+  });
+
+  it('shows applicants only their own rows', async () => {
+    await insert({ user_id: USER });
+    await insert({ user_id: OTHER, email: 'grace@example.com' });
+    const rows = await asUser(USER, async () =>
+      (await db.query<{ user_id: string }>('select user_id from public.role_applications')).rows);
+    expect(rows).toEqual([{ user_id: USER }]);
+  });
+
+  it('shows admins every row', async () => {
+    await insert({ user_id: USER });
+    await insert({ user_id: OTHER, email: 'grace@example.com' });
+    const rows = await asUser(ADMIN, async () =>
+      (await db.query('select user_id from public.role_applications')).rows);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('never lets applicants write rows themselves', async () => {
+    await insert({ user_id: USER });
+    await asUser(USER, async () => {
+      await expect(db.query(
+        `insert into public.role_applications(user_id, email, role, submission_id, first_name, last_name, phone,
+          otu_student, availability, tshirt_size, consent_coc, consent_privacy, consent_indemnification,
+          consent_esignature, consent_mlh_coc, consent_mlh_share, indemnification_path)
+         values ('${USER}', 'ada@example.com', 'volunteer', 'x', 'A', 'L', '1', false, '{a}', 'M',
+          true, true, true, true, true, true, 'p')`,
+      )).rejects.toThrow(/permission denied/);
+    });
+    await asUser(USER, async () => {
+      await expect(db.query(`update public.role_applications set decision = 'accepted'`)).rejects.toThrow(/permission denied/);
+    });
+    await asUser(USER, async () => {
+      await expect(db.query(`delete from public.role_applications`)).rejects.toThrow(/permission denied/);
+    });
+  });
+});
