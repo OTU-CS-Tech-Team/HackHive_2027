@@ -28,7 +28,9 @@ async function AdminContent() {
   const tables = Object.keys(TABLES) as TableName[];
   // Counted in the database: loading rows would stop at Supabase's 1000-row cap.
   const countApps = () => supabase.from("applications").select("*", { count: "exact", head: true });
-  const [{ count: accounts }, submittedQ, draftsQ, pendingQ, acceptedQ, waitlistedQ, rejectedQ, pointsQ, { count: events }, ...counts] = await Promise.all([
+  const countRole = (role: "mentor" | "volunteer") =>
+    supabase.from("role_applications").select("*", { count: "exact", head: true }).eq("role", role);
+  const [{ count: accounts }, submittedQ, draftsQ, pendingQ, acceptedQ, waitlistedQ, rejectedQ, pointsQ, mentorsQ, volunteersQ, { count: events }, ...counts] = await Promise.all([
     supabase.from("profiles").select("*", { count: "exact", head: true }),
     countApps().eq("status", "submitted"),
     countApps().eq("status", "draft"),
@@ -38,6 +40,8 @@ async function AdminContent() {
     countApps().eq("decision", "rejected"),
     // Summed in the database too, for the same reason.
     supabase.rpc("admin_points_total"),
+    countRole("mentor"),
+    countRole("volunteer"),
     supabase.from("events").select("*", { count: "exact", head: true }),
     ...tables.map((table) => supabase.from(table).select("*", { count: "exact", head: true })),
   ]);
@@ -66,6 +70,12 @@ async function AdminContent() {
     ["Drafts", drafts],
     ["Points held by hackers", points],
   ] as const;
+  // Each shows a dash on its own failure, so one bad count doesn't hide the page.
+  const roleCount = (q: { error: unknown; count: number | null }) => (q.error || q.count === null ? "—" : q.count);
+  const roleStats = [
+    ["Mentors", roleCount(mentorsQ)],
+    ["Volunteers", roleCount(volunteersQ)],
+  ] as const;
   const content = [
     ["/admin/schedule", "Schedule", events ?? 0],
     ...tables.map((table, i) => [`/admin/${table}`, TABLES[table].heading, counts[i].count ?? 0] as const),
@@ -91,6 +101,17 @@ async function AdminContent() {
         <h2 className="mb-4 text-lg font-semibold">Stats</h2>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-sm text-neutral-600">{label}</dt>
+              <dd className="text-3xl font-bold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section className={card}>
+        <h2 className="mb-4 text-lg font-semibold">Volunteer and mentor applications</h2>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {roleStats.map(([label, value]) => (
             <div key={label}>
               <dt className="text-sm text-neutral-600">{label}</dt>
               <dd className="text-3xl font-bold tabular-nums">{value}</dd>
