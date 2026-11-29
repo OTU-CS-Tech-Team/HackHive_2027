@@ -15,20 +15,23 @@ const DONE: Record<RoleDecision | "cleared", string> = {
   cleared: "Decision cleared. They're back to pending.",
 };
 
+async function isAdmin() {
+  const session = await createClient();
+  const {
+    data: { user },
+  } = await session.auth.getUser();
+  if (!user) return false;
+  const { data } = await session.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle();
+  return Boolean(data);
+}
+
 /**
  * Sets a mentor's or volunteer's decision right away, or clears it with null.
  * Unlike hackers there are no waves: accepting unlocks their dashboard as soon
  * as it saves. Nobody is emailed.
  */
 export async function setRoleDecision(id: string, decision: RoleDecision | null): Promise<ActionResult> {
-  const session = await createClient();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
-  const { data: admin } = user
-    ? await session.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle()
-    : { data: null };
-  if (!admin) return { ok: false, message: "Admins only." };
+  if (!(await isAdmin())) return { ok: false, message: "Admins only." };
 
   if (typeof id !== "string" || !UUID.test(id)) return { ok: false, message: "Unknown application." };
   if (decision !== null && !DECISIONS.includes(decision)) return { ok: false, message: "Unknown decision." };
@@ -50,4 +53,42 @@ export async function setRoleDecision(id: string, decision: RoleDecision | null)
   revalidatePath(data.role === "mentor" ? "/admin/mentors" : "/admin/volunteers");
   revalidatePath("/admin");
   return { ok: true, message: DONE[decision ?? "cleared"] };
+}
+
+/**
+ * Permanently deletes mentor or volunteer applications and their signed forms.
+ * Only the application: their account, and any hacker application or other
+ * role they applied for, stay. (Deleting a hacker removes the whole account.)
+ */
+export async function deleteRoleApplications(ids: string[]): Promise<ActionResult> {
+  if (!(await isAdmin())) return { ok: false, message: "Admins only." };
+  if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string" && UUID.test(id))) {
+    return { ok: false, message: "Nothing selected." };
+  }
+
+  const service = createServiceClient();
+  const { data: rows, error } = await service
+    .from("role_applications")
+    .delete()
+    .in("id", ids)
+    .select("email, indemnification_path");
+  if (error) {
+    console.error("deleteRoleApplications error:", error);
+    return { ok: false, message: "Couldn't delete. Try again." };
+  }
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/dashboard");
+  if (!rows.length) return { ok: false, message: "Those applications no longer exist." };
+
+  // Row first, so a failure here only leaves an orphaned PDF, never a row without its form.
+  const paths = rows.map((row) => row.indemnification_path).filter(Boolean);
+  const { error: removeError } = paths.length ? await service.storage.from("indemnifications").remove(paths) : { error: null };
+  const deleted = rows.length === 1 ? `Deleted ${rows[0].email}'s application.` : `Deleted ${rows.length} applications.`;
+  if (removeError) {
+    console.error("deleteRoleApplications storage error:", removeError);
+    return { ok: false, message: `${deleted} Their signed forms couldn't all be removed from Storage.` };
+  }
+  const missing = ids.length - rows.length;
+  return { ok: true, message: missing ? `${deleted} ${missing} had already been deleted.` : deleted };
 }

@@ -6,6 +6,8 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import type { ApplicationRole, RoleApplicationRow } from "@/lib/application/role-schema";
 import { formatDateTime } from "@/lib/time";
 import { ReviewNotice } from "../applicants/DecisionControls";
+import { DeleteButton, SelectBox, Selection } from "../Selection";
+import { deleteRoleApplications } from "./actions";
 import { RoleDecisionControls } from "./RoleDecisionControls";
 
 // /admin/mentors and /admin/volunteers: every submitted application for one
@@ -119,11 +121,17 @@ async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; s
       </div>
 
       {shown.length ? (
-        <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
-          {shown.map((app) => (
-            <RoleApplicantRow key={app.id} app={app} />
-          ))}
-        </ul>
+        <Selection
+          items={shown.map((app) => ({ id: app.id, label: fullName(app) || app.email }))}
+          onDelete={deleteRoleApplications}
+          warning="This removes the application and its signed indemnification form for good. Their account and any other applications stay. It can't be undone."
+        >
+          <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
+            {shown.map((app) => (
+              <RoleApplicantRow key={app.id} app={app} />
+            ))}
+          </ul>
+        </Selection>
       ) : (
         <p className="rounded-lg border border-neutral-200 p-5 text-neutral-600">
           {search ? `Nobody in ${FILTERS[filter]} matches “${search}”.` : EMPTY[filter]}
@@ -142,35 +150,41 @@ function RoleApplicantRow({ app }: { app: RoleApplicationRow }) {
   const affiliation = roleAffiliation(app);
 
   return (
-    <li className="py-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold break-words">{name}</h2>
-            <span className={`${pill} ${app.otu_student ? "bg-blue-50 text-blue-800 ring-blue-300" : "bg-neutral-100 text-neutral-700 ring-neutral-300"}`}>
-              {app.otu_student ? "Internal" : "External"}
-            </span>
+    <li className="flex gap-3 py-4 has-[[data-select]:checked]:bg-amber-50/60">
+      <SelectBox id={app.id} label={name} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-semibold break-words">{name}</h2>
+              <span className={`${pill} ${app.otu_student ? "bg-blue-50 text-blue-800 ring-blue-300" : "bg-neutral-100 text-neutral-700 ring-neutral-300"}`}>
+                {app.otu_student ? "Internal" : "External"}
+              </span>
+            </div>
+            <p className="text-sm break-words text-neutral-600">{app.email}</p>
+            {affiliation && <p className="text-sm break-words text-neutral-600">{affiliation}</p>}
+            <p className="text-sm text-neutral-600">Submitted {formatDateTime(app.submitted_at)}</p>
           </div>
-          <p className="text-sm break-words text-neutral-600">{app.email}</p>
-          {affiliation && <p className="text-sm break-words text-neutral-600">{affiliation}</p>}
-          <p className="text-sm text-neutral-600">Submitted {formatDateTime(app.submitted_at)}</p>
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <RoleDecisionControls id={app.id} decision={app.decision} />
+            <DeleteButton id={app.id} label={name} />
+          </div>
         </div>
-        <RoleDecisionControls id={app.id} decision={app.decision} />
+        <details className="group mt-2">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-2">
+            <span className="group-open:hidden">View application</span>
+            <span className="hidden group-open:inline">Close application</span>
+          </summary>
+          <div className="mt-3">
+            <div className="mb-4 flex flex-wrap gap-2">
+              <a href={`/admin/role-applications/${app.id}/indemnification`} target="_blank" rel="noreferrer" className={fileButton}>
+                View indemnification form
+              </a>
+            </div>
+            <RoleApplicationView application={app} />
+          </div>
+        </details>
       </div>
-      <details className="group mt-2">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-2">
-          <span className="group-open:hidden">View application</span>
-          <span className="hidden group-open:inline">Close application</span>
-        </summary>
-        <div className="mt-3">
-          <div className="mb-4 flex flex-wrap gap-2">
-            <a href={`/admin/role-applications/${app.id}/indemnification`} target="_blank" rel="noreferrer" className={fileButton}>
-              View indemnification form
-            </a>
-          </div>
-          <RoleApplicationView application={app} />
-        </div>
-      </details>
     </li>
   );
 }
