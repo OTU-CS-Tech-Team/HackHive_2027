@@ -18,6 +18,7 @@ const complete: RoleFormData = {
   first_name: 'Grace', last_name: 'Hopper', preferred_name: '', phone: '4165550100', pronouns: '',
   otu_student: 'no', program: '', year_of_study: '', organization: 'Navy', job_title: '',
   expertise: ['web'], linkedin_url: '', github_url: '', note: '',
+  resume_path: 'user/mentor-resume-1.pdf',
   tasks: ['food'], prior_experience: 'no', emergency_name: 'Mary', emergency_phone: '4165550111',
   availability: ['sat_morning'], tshirt_size: 'M', dietary: '', accessibility: '',
   consent_coc: true, consent_privacy: true, consent_indemnification: true, consent_esignature: true,
@@ -58,6 +59,8 @@ describe('getRoleErrors', () => {
   it('passes complete mentor and volunteer answers', () => {
     expect(getRoleErrors(complete, 'mentor')).toEqual({});
     expect(getRoleErrors(complete, 'volunteer')).toEqual({});
+    expect(getRoleErrors({ ...complete, resume_path: null }, 'mentor')).toEqual({ resume_path: 'Resume is required' });
+    expect(getRoleErrors({ ...complete, resume_path: null }, 'volunteer')).toEqual({});
   });
 
   it('switches the affiliation questions on the student answer', () => {

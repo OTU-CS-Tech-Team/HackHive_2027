@@ -56,7 +56,7 @@ export async function setRoleDecision(id: string, decision: RoleDecision | null)
 }
 
 /**
- * Permanently deletes mentor or volunteer applications and their signed forms.
+ * Permanently deletes mentor or volunteer applications, their signed forms and resumes.
  * Only the application: their account, and any hacker application or other
  * role they applied for, stay. (Deleting a hacker removes the whole account.)
  */
@@ -71,7 +71,7 @@ export async function deleteRoleApplications(ids: string[]): Promise<ActionResul
     .from("role_applications")
     .delete()
     .in("id", ids)
-    .select("email, indemnification_path");
+    .select("email, indemnification_path, resume_path");
   if (error) {
     console.error("deleteRoleApplications error:", error);
     return { ok: false, message: "Couldn't delete. Try again." };
@@ -81,13 +81,21 @@ export async function deleteRoleApplications(ids: string[]): Promise<ActionResul
   revalidatePath("/dashboard");
   if (!rows.length) return { ok: false, message: "Those applications no longer exist." };
 
-  // Row first, so a failure here only leaves an orphaned PDF, never a row without its form.
-  const paths = rows.map((row) => row.indemnification_path).filter(Boolean);
-  const { error: removeError } = paths.length ? await service.storage.from("indemnifications").remove(paths) : { error: null };
+  // Rows first, so a failure here only leaves orphaned files, never a row without its files.
+  // Only these exact paths: their hacker resume sits in the same folder and stays.
+  const remove = async (bucket: string, paths: (string | null)[]) => {
+    const kept = paths.filter((path): path is string => Boolean(path));
+    return kept.length ? (await service.storage.from(bucket).remove(kept)).error : null;
+  };
+  const [formsError, resumesError] = await Promise.all([
+    remove("indemnifications", rows.map((row) => row.indemnification_path)),
+    remove("resumes", rows.map((row) => row.resume_path)),
+  ]);
+  const removeError = formsError ?? resumesError;
   const deleted = rows.length === 1 ? `Deleted ${rows[0].email}'s application.` : `Deleted ${rows.length} applications.`;
   if (removeError) {
     console.error("deleteRoleApplications storage error:", removeError);
-    return { ok: false, message: `${deleted} Their signed forms couldn't all be removed from Storage.` };
+    return { ok: false, message: `${deleted} Their files couldn't all be removed from Storage.` };
   }
   const missing = ids.length - rows.length;
   return { ok: true, message: missing ? `${deleted} ${missing} had already been deleted.` : deleted };

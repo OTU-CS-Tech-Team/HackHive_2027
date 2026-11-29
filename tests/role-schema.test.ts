@@ -22,6 +22,7 @@ const mentor = {
   organization: 'Navy',
   job_title: 'Rear Admiral',
   expertise: ['web', 'data'],
+  resume_path: 'user/mentor-resume-1.pdf',
   availability: ['sat_morning'],
   tshirt_size: 'M',
   ...consents,
@@ -50,6 +51,13 @@ const errorPaths = (input: unknown) => {
 };
 
 describe('roleApplicationSchema', () => {
+  it('requires a resume from mentors only', () => {
+    expect(errorPaths({ ...mentor, resume_path: null })).toEqual(['resume_path']);
+    expect(errorPaths({ ...mentor, resume_path: '' })).toEqual(['resume_path']);
+    expect(roleApplicationSchema.safeParse({ ...volunteer, resume_path: null }).success).toBe(true);
+    expect(roleApplicationSchema.safeParse({ ...volunteer, resume_path: 'user/volunteer-resume-1.pdf' }).success).toBe(true);
+  });
+
   it('accepts a complete mentor and a complete volunteer', () => {
     expect(roleApplicationSchema.safeParse(mentor).success).toBe(true);
     expect(roleApplicationSchema.safeParse(volunteer).success).toBe(true);

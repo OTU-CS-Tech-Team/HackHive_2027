@@ -7,12 +7,13 @@ import { sendApplicationReceivedEmail } from '@/lib/email';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getVerifiedUser } from '@/lib/auth/helpers';
 import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
-import type { PreviewIndemnificationResult, SubmitApplicationResult } from '@/lib/application/schema';
+import type { GetResumeUploadUrlResult, PreviewIndemnificationResult, SubmitApplicationResult } from '@/lib/application/schema';
 import {
   isApplicationRole,
   roleApplicationSchema,
   roleIndemnificationDetails,
   roleIndemnificationPreviewSchema,
+  roleResumePrefix,
   type ApplicationRole,
   type RoleApplication,
 } from '@/lib/application/role-schema';
@@ -92,6 +93,7 @@ function toRow(data: RoleApplication) {
     linkedin_url: mentor?.linkedin_url ?? null,
     github_url: mentor?.github_url ?? null,
     note: data.note || null,
+    resume_path: data.resume_path || null,
     prior_experience: volunteer ? volunteer.prior_experience : null,
     tshirt_size: data.tshirt_size,
     dietary: data.dietary || null,
@@ -143,6 +145,56 @@ export async function previewRoleIndemnification(
 }
 
 // Same protections as submitApplication, in the same order.
+const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * A one-time upload link for a mentor's or volunteer's resume. Signed with the
+ * service role: the resumes bucket stops people uploading once their hacker
+ * application is in (so reviewers see the resume that was submitted), and that
+ * lock shouldn't stop a hacker also applying to mentor. The path is ours, in
+ * their own folder, and never replaces their hacker resume.
+ */
+export async function getRoleResumeUploadUrl(role: ApplicationRole): Promise<GetResumeUploadUrlResult> {
+  try {
+    const user = await getVerifiedUser();
+    if (!user) return { ok: false, code: 'not_verified', error: 'Email not verified' };
+    if (!isApplicationRole(role)) return { ok: false, code: 'validation', error: 'Invalid role' };
+
+    const path = `${roleResumePrefix(user.id, role)}${crypto.randomUUID()}.pdf`;
+    const { data, error } = await createServiceClient().storage.from('resumes').createSignedUploadUrl(path);
+    if (error || !data) {
+      console.error('Role resume upload URL error:', error);
+      return { ok: false, code: 'server', error: 'Failed to create upload URL' };
+    }
+    return { ok: true, path, signedUrl: data.signedUrl, token: data.token };
+  } catch (error) {
+    console.error('getRoleResumeUploadUrl error:', error);
+    return { ok: false, code: 'server', error: 'An unexpected error occurred' };
+  }
+}
+
+// The uploaded file has to be theirs, for this role, a PDF and at most 5 MB.
+async function checkRoleResume(
+  serviceClient: ReturnType<typeof createServiceClient>,
+  userId: string,
+  role: ApplicationRole,
+  path: string,
+): Promise<string | null> {
+  const prefix = roleResumePrefix(userId, role);
+  if (!path.startsWith(prefix) || path.includes('..') || !path.endsWith('.pdf')) return 'Invalid resume. Please upload it again.';
+  const fileName = path.slice(userId.length + 1);
+  const { data, error } = await serviceClient.storage.from('resumes').list(userId, { search: fileName });
+  if (error) {
+    console.error('Role resume check error:', error);
+    return "Couldn't check your resume. Please try again.";
+  }
+  const file = data?.find((f) => f.name === fileName);
+  if (!file) return 'Resume not found. Please upload it again.';
+  if (file.metadata?.mimetype && file.metadata.mimetype !== 'application/pdf') return 'Resume must be a PDF file';
+  if (file.metadata?.size && Number(file.metadata.size) > RESUME_MAX_BYTES) return 'Resume must be 5MB or less';
+  return null;
+}
+
 export async function submitRoleApplication(input: {
   role: ApplicationRole;
   fields: Record<string, unknown>;
@@ -225,6 +277,15 @@ export async function submitRoleApplication(input: {
     const canSubmit = await checkDeadlineAndOpen();
     if (!canSubmit) {
       return { ok: false, code: 'locked', error: 'Applications are closed or past deadline' };
+    }
+
+    // Before the rate limit, like hackers: fixing a resume shouldn't use up attempts.
+    const resumePath = result.data.resume_path;
+    if (resumePath) {
+      const resumeError = await checkRoleResume(serviceClient, user.id, role, resumePath);
+      if (resumeError) {
+        return { ok: false, code: 'validation', error: resumeError, fieldErrors: { resume_path: [resumeError] } };
+      }
     }
 
     const rateLimitResult = await checkRateLimits(ipHash, emailHash, `${role}:`);

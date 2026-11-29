@@ -124,7 +124,7 @@ async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; s
         <Selection
           items={shown.map((app) => ({ id: app.id, label: fullName(app) || app.email }))}
           onDelete={deleteRoleApplications}
-          warning="This removes the application and its signed indemnification form for good. Their account and any other applications stay. It can't be undone."
+          warning="This removes the application, its signed indemnification form and resume for good. Their account and any other applications stay. It can't be undone."
         >
           <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
             {shown.map((app) => (
@@ -177,6 +177,11 @@ function RoleApplicantRow({ app }: { app: RoleApplicationRow }) {
           </summary>
           <div className="mt-3">
             <div className="mb-4 flex flex-wrap gap-2">
+              {app.resume_path && (
+                <a href={`/admin/role-applications/${app.id}/resume`} target="_blank" rel="noreferrer" className={fileButton}>
+                  Open resume
+                </a>
+              )}
               <a href={`/admin/role-applications/${app.id}/indemnification`} target="_blank" rel="noreferrer" className={fileButton}>
                 View indemnification form
               </a>

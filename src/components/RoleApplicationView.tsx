@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, FileSignature } from "lucide-react";
+import { ChevronDown, ExternalLink, FileSignature, FileText } from "lucide-react";
 import { ExternalUrl, Field, Group, StatusBadge, applicantStatus, outlineButton } from "@/components/ApplicationView";
 import { yearOfStudyLabel } from "@/lib/application/level-of-study";
 import {
@@ -65,6 +65,7 @@ export function RoleApplicationDetails({ application: app }: { application: Role
           <Field label="Tasks" wide>{list(app.tasks, taskLabel)}</Field>
         )}
         <Field label="Availability" wide>{list(app.availability, availabilityLabel)}</Field>
+        <Field label="Resume">{app.resume_path ? "Uploaded" : mentor ? undefined : "Not attached"}</Field>
         {mentor && <Field label="LinkedIn">{app.linkedin_url && <ExternalUrl url={app.linkedin_url} />}</Field>}
         {mentor && <Field label="GitHub">{app.github_url && <ExternalUrl url={app.github_url} />}</Field>}
         {!mentor && <Field label="Volunteered before">{app.prior_experience === null ? undefined : app.prior_experience ? "Yes" : "No"}</Field>}
@@ -120,6 +121,13 @@ export function RoleApplicationCard({ application: app }: { application: RoleApp
           <StatusBadge status={status} />
         </div>
         <div className="mt-6 flex flex-wrap gap-2 border-t border-neutral-100 pt-6">
+          {app.resume_path && (
+            <a href={`/dashboard/application/${app.role}/resume`} target="_blank" rel="noreferrer" className={outlineButton}>
+              <FileText className="size-4" aria-hidden />
+              View resume
+              <ExternalLink className="size-3.5 text-neutral-400" aria-hidden />
+            </a>
+          )}
           <a href={`/dashboard/application/${app.role}/indemnification`} target="_blank" rel="noreferrer" className={outlineButton}>
             <FileSignature className="size-4" aria-hidden />
             View indemnification form

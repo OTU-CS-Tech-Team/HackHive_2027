@@ -17,6 +17,7 @@ async function insert(overrides: Record<string, unknown> = {}) {
     availability: ['Saturday morning'], tshirt_size: 'M',
     consent_coc: true, consent_privacy: true, consent_indemnification: true, consent_esignature: true,
     consent_mlh_coc: true, consent_mlh_share: true, indemnification_path: `${USER}/mentor-sub.pdf`,
+    resume_path: `${USER}/mentor-resume-1.pdf`,
     ...overrides,
   };
   const names = Object.keys(row);
@@ -64,6 +65,7 @@ beforeAll(async () => {
       select exists (select 1 from public.applications where user_id = uid and decision = 'accepted') $$;
   `);
   await db.exec(await migration('20261129000000_role_hub_access'));
+  await db.exec(await migration('20261130000000_role_application_resume'));
   await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
     insert into public.reg_admins(user_id) values ('${ADMIN}');
     set role service_role;`);
@@ -130,6 +132,11 @@ describe('role_applications', () => {
     await asUser(USER, async () => {
       await expect(db.query(`delete from public.role_applications`)).rejects.toThrow(/permission denied/);
     });
+  });
+
+  it('requires a resume from mentors but not volunteers', async () => {
+    await expect(insert({ role: 'mentor', resume_path: null })).rejects.toThrow(/role_applications_mentor_resume/);
+    await insert({ role: 'volunteer', resume_path: null });
   });
 
   describe('hub access', () => {

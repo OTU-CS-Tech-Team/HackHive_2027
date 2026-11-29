@@ -142,6 +142,7 @@ export const mentorApplicationSchema = z
     linkedin_url: linkedinUrlSchemaForSubmit,
     github_url: githubUrlSchemaForSubmit,
     note: optionalStringForSubmit(ROLE_FIELD_LIMITS.note, normalizeUnicode),
+    resume_path: z.string({ error: 'Resume is required' }).min(1, 'Resume is required').max(500),
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
 
@@ -154,6 +155,7 @@ export const volunteerApplicationSchema = z
     note: optionalStringForSubmit(ROLE_FIELD_LIMITS.experience_note, normalizeUnicode),
     emergency_name: requiredText(ROLE_FIELD_LIMITS.emergency_name).transform(normalizeUnicode),
     emergency_phone: requiredText(ROLE_FIELD_LIMITS.emergency_phone),
+    resume_path: optionalStringForSubmit(500),
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'School or organization is required'));
 
@@ -242,5 +244,9 @@ export type RoleApplicationRow = {
   emergency_name: string | null;
   emergency_phone: string | null;
   indemnification_path: string;
+  resume_path: string | null;
   decision: 'accepted' | 'waitlisted' | 'rejected' | null;
 };
+
+/** Where a role's resume upload goes. Checked on submit, so nobody can point at someone else's file. */
+export const roleResumePrefix = (userId: string, role: ApplicationRole) => `${userId}/${role}-resume-`;

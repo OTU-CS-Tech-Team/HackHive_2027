@@ -18,10 +18,11 @@ import { getVerifiedUser } from '@/lib/auth/helpers';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { previewFilledForm } from '@/lib/indemnification';
 import { sendApplicationReceivedEmail } from '@/lib/email';
-import { previewRoleIndemnification, submitRoleApplication } from '@/app/actions/roleApplications';
+import { getRoleResumeUploadUrl, previewRoleIndemnification, submitRoleApplication } from '@/app/actions/roleApplications';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const SUBMISSION_ID = '22222222-2222-4222-8222-222222222222';
+const MENTOR_RESUME = `${USER_ID}/mentor-resume-33333333-3333-4333-8333-333333333333.pdf`;
 
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
 process.env.RATE_LIMIT_HASH_SECRET = 'test-secret';
@@ -34,6 +35,7 @@ function setup({
   insertError = null as { code?: string; message: string } | null,
   open = true,
   rateLimitOk = true,
+  resumeFiles = [{ name: MENTOR_RESUME.split('/')[1], metadata: { mimetype: 'application/pdf', size: 1000 } }] as object[],
 } = {}) {
   const calls: string[] = [];
   const inserts: Record<string, unknown>[] = [];
@@ -71,7 +73,13 @@ function setup({
       }
       return { data: null, error: { message: `unexpected rpc ${name}` } };
     }),
-    storage: { from: vi.fn(() => ({ upload })) },
+    storage: {
+      from: vi.fn(() => ({
+        upload,
+        list: vi.fn(async () => ({ data: resumeFiles, error: null })),
+        createSignedUploadUrl: vi.fn(async (path: string) => ({ data: { signedUrl: `https://upload/${path}`, token: 't' }, error: null })),
+      })),
+    },
   };
   const settings: Record<string, unknown> = {};
   settings.select = () => settings;
@@ -105,6 +113,7 @@ const mentorFields = {
   program: 'Computer Science',
   expertise: ['web', 'ai_ml'],
   linkedin_url: 'https://linkedin.com/in/grace',
+  resume_path: MENTOR_RESUME,
   availability: ['sat_morning', 'sat_afternoon'],
   tshirt_size: 'M',
   ...consents,
@@ -173,6 +182,7 @@ describe('submitRoleApplication', () => {
       emergency_name: null,
       prior_experience: null,
       linkedin_url: 'https://linkedin.com/in/grace',
+      resume_path: MENTOR_RESUME,
       consent_mlh_emails: false,
       indemnification_path: path,
     });
@@ -314,3 +324,51 @@ describe('previewRoleIndemnification', () => {
     expect(await previewRoleIndemnification('hacker' as 'mentor', preview)).toMatchObject({ ok: false, code: 'validation' });
   });
 });
+
+describe('role resumes', () => {
+  it('requires a resume from mentors', async () => {
+    const { calls } = setup();
+    const result = await submit('mentor', { fields: { ...mentorFields, resume_path: null } });
+    expect(result).toMatchObject({ ok: false, code: 'validation', fieldErrors: { resume_path: ['Resume is required'] } });
+    expect(calls).toEqual([]);
+  });
+
+  it('lets volunteers skip the resume', async () => {
+    const { inserts } = setup();
+    expect(await submit('volunteer')).toMatchObject({ ok: true });
+    expect(inserts[0]).toMatchObject({ resume_path: null });
+  });
+
+  it('stores a volunteer resume when they attach one', async () => {
+    const path = `${USER_ID}/volunteer-resume-44444444-4444-4444-8444-444444444444.pdf`;
+    const { inserts } = setup({ resumeFiles: [{ name: path.split('/')[1], metadata: { mimetype: 'application/pdf', size: 10 } }] });
+    expect(await submit('volunteer', { fields: { ...volunteerFields, resume_path: path } })).toMatchObject({ ok: true });
+    expect(inserts[0]).toMatchObject({ resume_path: path });
+  });
+
+  it.each([
+    ["someone else's file", `99999999-9999-4999-8999-999999999999/mentor-resume-x.pdf`],
+    ['their hacker resume', `${USER_ID}/resume-x.pdf`],
+    ["the other role's resume", `${USER_ID}/volunteer-resume-x.pdf`],
+  ])('refuses %s', async (_, path) => {
+    const { calls } = setup();
+    const result = await submit('mentor', { fields: { ...mentorFields, resume_path: path } });
+    expect(result).toMatchObject({ ok: false, code: 'validation', fieldErrors: { resume_path: ['Invalid resume. Please upload it again.'] } });
+    expect(calls).not.toContain('insert');
+  });
+
+  it('refuses a resume that was never uploaded, without using up an attempt', async () => {
+    const { calls } = setup({ resumeFiles: [] });
+    const result = await submit('mentor');
+    expect(result).toMatchObject({ ok: false, fieldErrors: { resume_path: ['Resume not found. Please upload it again.'] } });
+    expect(calls).toEqual([]);
+  });
+
+  it("signs uploads into the applicant's own folder, named for the role", async () => {
+    setup();
+    const result = await getRoleResumeUploadUrl('volunteer');
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.path).toMatch(new RegExp(`^${USER_ID}/volunteer-resume-[0-9a-f-]{36}[.]pdf$`));
+  });
+});
+

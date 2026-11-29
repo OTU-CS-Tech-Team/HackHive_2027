@@ -11,6 +11,12 @@ const FILES = {
   mentor_indemnification: {
     bucket: 'indemnifications', column: 'indemnification_path', next: '/dashboard/application/mentor/indemnification', table: 'role_applications', role: 'mentor',
   },
+  mentor_resume: {
+    bucket: 'resumes', column: 'resume_path', next: '/dashboard/application/mentor/resume', table: 'role_applications', role: 'mentor',
+  },
+  volunteer_resume: {
+    bucket: 'resumes', column: 'resume_path', next: '/dashboard/application/volunteer/resume', table: 'role_applications', role: 'volunteer',
+  },
   volunteer_indemnification: {
     bucket: 'indemnifications', column: 'indemnification_path', next: '/dashboard/application/volunteer/indemnification', table: 'role_applications', role: 'volunteer',
   },

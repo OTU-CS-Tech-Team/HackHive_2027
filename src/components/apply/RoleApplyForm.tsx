@@ -10,11 +10,12 @@ import { SelectField } from "./SelectField";
 import { CheckboxField } from "./CheckboxField";
 import { CheckboxGroupField } from "./CheckboxGroupField";
 import { RadioGroupField } from "./RadioGroupField";
+import { ResumeUpload } from "./ResumeUpload";
 import { TurnstileWidget, type TurnstileWidgetHandle } from "./TurnstileWidget";
 import { ApplyShell, ApplicationsClosed, SubmitError, applySectionId } from "./ApplyShell";
 import { CODE_OF_CONDUCT_URL, MlhConsents, TSHIRT_SIZES, openPdfFromBase64 } from "./agreements";
 import { linkClass } from "./styles";
-import { previewRoleIndemnification, submitRoleApplication } from "@/app/actions/roleApplications";
+import { getRoleResumeUploadUrl, previewRoleIndemnification, submitRoleApplication } from "@/app/actions/roleApplications";
 import { ERROR_MESSAGES } from "@/lib/application/api";
 import type { ErrorCode } from "@/lib/application/schema";
 import { generateSubmissionId } from "@/lib/application/form-utils";
@@ -47,6 +48,7 @@ export type RoleFormData = {
   linkedin_url: string;
   github_url: string;
   note: string;
+  resume_path: string | null;
   tasks: string[];
   prior_experience: YesNo;
   emergency_name: string;
@@ -79,6 +81,7 @@ const initialRoleFormData: RoleFormData = {
   linkedin_url: "",
   github_url: "",
   note: "",
+  resume_path: null,
   tasks: [],
   prior_experience: "",
   emergency_name: "",
@@ -96,7 +99,7 @@ const initialRoleFormData: RoleFormData = {
   consent_mlh_emails: false,
 };
 
-// Same as the hacker form's "Agree to all", minus resume sharing (no resume here).
+// Same as the hacker form's "Agree to all", minus resume sharing with sponsors.
 const CONSENT_FIELDS = [
   "consent_coc",
   "consent_privacy",
@@ -154,23 +157,26 @@ function stepsFor(role: ApplicationRole): Step[] {
       sections: mentor
         ? [
             { id: "expertise", title: "Your expertise" },
+            { id: "resume", title: "Resume" },
             { id: "availability", title: "Availability" },
             { id: "logistics", title: "At the event" },
           ]
         : [
             { id: "tasks", title: "How you'd like to help" },
             { id: "emergency", title: "Emergency contact" },
+            { id: "resume", title: "Resume" },
             { id: "availability", title: "Availability" },
             { id: "logistics", title: "At the event" },
           ],
       fields: mentor
-        ? ["expertise", "linkedin_url", "github_url", "note", "availability", "tshirt_size", "dietary", "accessibility"]
+        ? ["expertise", "linkedin_url", "github_url", "note", "resume_path", "availability", "tshirt_size", "dietary", "accessibility"]
         : [
             "tasks",
             "prior_experience",
             "note",
             "emergency_name",
             "emergency_phone",
+            "resume_path",
             "availability",
             "tshirt_size",
             "dietary",
@@ -211,6 +217,7 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
 
   if (mentor) {
     if (data.expertise.length === 0) errors.expertise = "Pick at least one area you can help with";
+    if (!data.resume_path) errors.resume_path = "Resume is required";
     const linkedin = data.linkedin_url.trim();
     if (linkedin && !LINKEDIN_PREFIXES.some((p) => linkedin.startsWith(p)))
       errors.linkedin_url = "Must start with https://linkedin.com/ or https://www.linkedin.com/";
@@ -435,6 +442,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
               }),
           // The volunteer note only shows after "Yes", so a hidden one isn't sent.
           note: (mentor || formData.prior_experience === "yes" ? formData.note : "") || null,
+          resume_path: formData.resume_path,
           availability: formData.availability,
           tshirt_size: formData.tshirt_size,
           dietary: formData.dietary || null,
@@ -806,6 +814,21 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
             </>
           )}
 
+          <FormSection id={sectionId("resume")} title="Resume">
+            <ResumeUpload
+              value={formData.resume_path}
+              onChange={(v) => updateField("resume_path", v)}
+              getUploadUrl={() => getRoleResumeUploadUrl(role)}
+              optional={!mentor}
+              description={
+                mentor
+                  ? "PDF only, max 5 MB. Helps us match you with teams working in your area."
+                  : "PDF only, max 5 MB. Not required, but it helps us place you."
+              }
+              error={errors.resume_path}
+            />
+          </FormSection>
+
           <FormSection id={sectionId("availability")} title="Availability">
             <CheckboxGroupField
               label="When can you be there?"
@@ -887,6 +910,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                           ["LinkedIn", formData.linkedin_url],
                           ["GitHub", formData.github_url],
                           ["Would love to help with", formData.note],
+                          ["Resume", formData.resume_path ? "Uploaded" : ""],
                           ["Availability", labelsFor(AVAILABILITY_OPTIONS, formData.availability)],
                           ["T-shirt", formData.tshirt_size],
                           ["Dietary", formData.dietary],
@@ -906,6 +930,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                             "Emergency contact",
                             [formData.emergency_name, formData.emergency_phone].filter(Boolean).join(", "),
                           ],
+                          ["Resume", formData.resume_path ? "Uploaded" : ""],
                           ["Availability", labelsFor(AVAILABILITY_OPTIONS, formData.availability)],
                           ["T-shirt", formData.tshirt_size],
                           ["Dietary", formData.dietary],
