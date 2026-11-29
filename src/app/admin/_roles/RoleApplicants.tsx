@@ -5,6 +5,8 @@ import { loadAllByKeyset } from "@/lib/admin/applicants";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import type { ApplicationRole, RoleApplicationRow } from "@/lib/application/role-schema";
 import { formatDateTime } from "@/lib/time";
+import { ReviewNotice } from "../applicants/DecisionControls";
+import { RoleDecisionControls } from "./RoleDecisionControls";
 
 // /admin/mentors and /admin/volunteers: every submitted application for one
 // role, oldest first, searchable, each one expandable like the hacker list.
@@ -13,10 +15,19 @@ const PAGE_SIZE = 1000;
 
 const HEADINGS: Record<ApplicationRole, string> = { mentor: "Mentors", volunteer: "Volunteers" };
 
-type SearchParams = Promise<{ q?: string | string[]; who?: string | string[] }>;
+type SearchParams = Promise<{ q?: string | string[]; status?: string | string[] }>;
 
-const WHO = { all: "All", internal: "Ontario Tech students", external: "External" } as const;
-type Who = keyof typeof WHO;
+const FILTERS = { applied: "Pending", accepted: "Accepted", waitlisted: "Waitlisted", rejected: "Rejected" } as const;
+type Filter = keyof typeof FILTERS;
+
+const statusOf = (app: RoleApplicationRow): Filter => app.decision ?? "applied";
+
+const EMPTY: Record<Filter, string> = {
+  applied: "Nobody is waiting for a decision.",
+  accepted: "Nobody has been accepted yet.",
+  waitlisted: "Nobody is on the waitlist.",
+  rejected: "Nobody has been rejected.",
+};
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
 
@@ -48,9 +59,9 @@ const bySubmitted = (a: RoleApplicationRow, b: RoleApplicationRow) =>
 async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; searchParams: SearchParams }) {
   const path = role === "mentor" ? "/admin/mentors" : "/admin/volunteers";
   const session = await requireAdmin(path);
-  const { q, who: whoParam } = await searchParams;
+  const { q, status } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
-  const who: Who = typeof whoParam === "string" && Object.hasOwn(WHO, whoParam) ? (whoParam as Who) : "all";
+  const filter: Filter = typeof status === "string" && Object.hasOwn(FILTERS, status) ? (status as Filter) : "applied";
 
   const { data, error } = await loadAllByKeyset<RoleApplicationRow>(
     (afterId) => {
@@ -70,28 +81,28 @@ async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; s
 
   // Counts follow the search, so the tabs show where a match landed.
   const found = data.filter((app) => !search || matches(app, search.toLowerCase()));
-  const inGroup = (key: Who) => (app: RoleApplicationRow) => key === "all" || (key === "internal") === app.otu_student;
-  const shown = found.filter(inGroup(who));
-  const href = (key: Who) => `${path}?${new URLSearchParams({ ...(key !== "all" && { who: key }), ...(search && { q: search }) })}`;
+  const count = (key: Filter) => found.filter((app) => statusOf(app) === key).length;
+  const shown = found.filter((app) => statusOf(app) === filter);
+  const href = (key: Filter) => `${path}?${new URLSearchParams({ status: key, ...(search && { q: search }) })}`;
 
   return (
-    <>
+    <ReviewNotice>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label={`Filter ${HEADINGS[role].toLowerCase()}`} className="flex gap-1 overflow-x-auto">
-          {(Object.keys(WHO) as Who[]).map((key) => (
+          {(Object.keys(FILTERS) as Filter[]).map((key) => (
             <Link
               key={key}
               href={href(key)}
-              aria-current={key === who ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${focusRing} ${key === who ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`}
+              aria-current={key === filter ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${focusRing} ${key === filter ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`}
             >
-              {WHO[key]}
-              <span className="tabular-nums opacity-70">{found.filter(inGroup(key)).length}</span>
+              {FILTERS[key]}
+              <span className="tabular-nums opacity-70">{count(key)}</span>
             </Link>
           ))}
         </nav>
         <form action={path} className="flex gap-2">
-          {who !== "all" && <input type="hidden" name="who" value={who} />}
+          <input type="hidden" name="status" value={filter} />
           <label className="sr-only" htmlFor="role-search">Search by name, email, school or organization</label>
           <input
             id="role-search"
@@ -115,12 +126,10 @@ async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; s
         </ul>
       ) : (
         <p className="rounded-lg border border-neutral-200 p-5 text-neutral-600">
-          {search
-            ? `Nobody in ${WHO[who]} matches “${search}”.`
-            : `No ${HEADINGS[role].toLowerCase()} have applied${who === "all" ? "" : ` in ${WHO[who]}`} yet.`}
+          {search ? `Nobody in ${FILTERS[filter]} matches “${search}”.` : EMPTY[filter]}
         </p>
       )}
-    </>
+    </ReviewNotice>
   );
 }
 
@@ -134,15 +143,20 @@ function RoleApplicantRow({ app }: { app: RoleApplicationRow }) {
 
   return (
     <li className="py-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold break-words">{name}</h2>
-        <span className={`${pill} ${app.otu_student ? "bg-blue-50 text-blue-800 ring-blue-300" : "bg-neutral-100 text-neutral-700 ring-neutral-300"}`}>
-          {app.otu_student ? "Internal" : "External"}
-        </span>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold break-words">{name}</h2>
+            <span className={`${pill} ${app.otu_student ? "bg-blue-50 text-blue-800 ring-blue-300" : "bg-neutral-100 text-neutral-700 ring-neutral-300"}`}>
+              {app.otu_student ? "Internal" : "External"}
+            </span>
+          </div>
+          <p className="text-sm break-words text-neutral-600">{app.email}</p>
+          {affiliation && <p className="text-sm break-words text-neutral-600">{affiliation}</p>}
+          <p className="text-sm text-neutral-600">Submitted {formatDateTime(app.submitted_at)}</p>
+        </div>
+        <RoleDecisionControls id={app.id} decision={app.decision} />
       </div>
-      <p className="text-sm break-words text-neutral-600">{app.email}</p>
-      {affiliation && <p className="text-sm break-words text-neutral-600">{affiliation}</p>}
-      <p className="text-sm text-neutral-600">Submitted {formatDateTime(app.submitted_at)}</p>
       <details className="group mt-2">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-2">
           <span className="group-open:hidden">View application</span>

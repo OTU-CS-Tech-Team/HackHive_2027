@@ -98,7 +98,7 @@ const HEADLINES = {
 
 const NEXT_STEPS = {
   applied: "We've got your application and will email you once we've decided.",
-  accepted: "Thanks for helping run HackHive. We'll email you the details before the event.",
+  accepted: "Thanks for helping run HackHive. The full dashboard is unlocked: schedule, your passport and the rest.",
   waitlisted: "We'll email you if a spot opens up.",
   rejected: "We couldn't fit you in this year. We hope to see you next time.",
 } as const;

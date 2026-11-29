@@ -73,13 +73,14 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
 
-  const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
+  const [{ data: profile }, { data: admin }, { data: hubAccess }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
     supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
-    supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
+    // The same check the database uses for the hub's data: admins, and accepted hackers, mentors and volunteers.
+    supabase.rpc("has_hub_access"),
   ]);
-  // Accepted hackers and admins get the whole hub; everyone else only sees their application and its status.
-  const allowed = admin || application?.decision === "accepted" ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+  // Everyone else only sees their applications and where they stand.
+  const allowed = admin || hubAccess === true ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
 

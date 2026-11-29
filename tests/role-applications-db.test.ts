@@ -55,6 +55,15 @@ beforeAll(async () => {
   // the migration so its revoke is what's under test.
   await db.exec(`alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
   await db.exec(await migration('20261128000000_role_applications'));
+  // Stand-ins for the hacker side of hub access from 20261020000000_application_decisions.sql.
+  await db.exec(`
+    alter table public.applications add column if not exists decision text;
+    -- Supabase lets signed-in users call auth.uid(); has_hub_access() runs as them.
+    grant usage on schema auth to authenticated;
+    create function public.is_accepted(uid uuid) returns boolean language sql stable security definer set search_path = '' as $$
+      select exists (select 1 from public.applications where user_id = uid and decision = 'accepted') $$;
+  `);
+  await db.exec(await migration('20261129000000_role_hub_access'));
   await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
     insert into public.reg_admins(user_id) values ('${ADMIN}');
     set role service_role;`);
@@ -122,4 +131,37 @@ describe('role_applications', () => {
       await expect(db.query(`delete from public.role_applications`)).rejects.toThrow(/permission denied/);
     });
   });
+
+  describe('hub access', () => {
+    const access = (uid: string) =>
+      asUser(uid, async () => (await db.query<{ ok: boolean }>('select public.has_hub_access() as ok')).rows[0].ok);
+    const hackerAccepted = (uid: string) =>
+      asUser(uid, async () => (await db.query<{ ok: boolean }>(`select public.is_accepted('${uid}') as ok`)).rows[0].ok);
+
+    it('opens the dashboard for an accepted mentor or volunteer', async () => {
+      await insert({ role: 'volunteer', decision: 'accepted' });
+      expect(await access(USER)).toBe(true);
+    });
+
+    it('keeps it closed while pending, waitlisted or rejected', async () => {
+      expect(await access(USER)).toBe(false);
+      await insert({ role: 'mentor' });
+      expect(await access(USER)).toBe(false);
+      await insert({ role: 'volunteer', decision: 'waitlisted' });
+      expect(await access(USER)).toBe(false);
+      await db.exec(`update public.role_applications set decision = 'rejected'`);
+      expect(await access(USER)).toBe(false);
+    });
+
+    it("only counts the signed-in person's own acceptance", async () => {
+      await insert({ role: 'mentor', decision: 'accepted' });
+      expect(await access(OTHER)).toBe(false);
+    });
+
+    it('leaves the teammate finder to accepted hackers', async () => {
+      await insert({ role: 'mentor', decision: 'accepted' });
+      expect(await hackerAccepted(USER)).toBe(false);
+    });
+  });
 });
+
