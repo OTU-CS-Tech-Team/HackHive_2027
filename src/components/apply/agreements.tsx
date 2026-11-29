@@ -97,7 +97,11 @@ export function MlhConsents({
 export function openPdfFromBase64(pdfBase64: string): boolean {
   const bytes = Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0));
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-  const opened = window.open(url, "_blank", "noopener,noreferrer");
+  // Not the "noopener" feature: with it, window.open always returns null, so
+  // every successful open looked blocked. Clearing opener keeps the same
+  // protection while still telling a blocked pop-up apart.
+  const opened = window.open(url, "_blank");
+  if (opened) opened.opener = null;
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return Boolean(opened);
 }
