@@ -32,7 +32,8 @@ describe('sendApplicationReceivedEmail', () => {
     await sendApplicationReceivedEmail('grace@example.com', { firstName: 'Grace', pdf: new Uint8Array([1]), role });
     const email = lastSent();
     expect(email.subject).toBe(`We got your HackHive ${role} application`);
-    expect(email.text).toContain(`Thanks for applying to ${role} at HackHive 2027!`);
+    expect(email.text).toContain(`Thanks for applying to ${role} at HackHive 2027! Your application is in. If we feel there's a fit, we'll be in touch.`);
+    expect(email.text).not.toContain('decision');
     expect(email.html).toContain(`Thanks for applying to ${role} at HackHive 2027!`);
     expect(email.attachments.map((a) => a.filename)).toContain('HackHive-2027-Indemnification-Form.pdf');
   });

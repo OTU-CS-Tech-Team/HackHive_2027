@@ -66,6 +66,14 @@ beforeAll(async () => {
   `);
   await db.exec(await migration('20261129000000_role_hub_access'));
   await db.exec(await migration('20261130000000_role_application_resume'));
+  // Stand-ins for the dashboard tables whose policies 20261201000000 rewrites.
+  await db.exec(`
+    create table public.scavenger_items(id uuid primary key default gen_random_uuid());
+    create table public.hardware_items(id uuid primary key default gen_random_uuid());
+    create table public.checkin_tokens(user_id uuid);
+    create table public.item_requests(user_id uuid, status text, reviewed_by uuid, reviewed_at timestamptz, admin_note text);
+  `);
+  await db.exec(await migration('20261201000000_team_finder_hackers_only'));
   await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
     insert into public.reg_admins(user_id) values ('${ADMIN}');
     set role service_role;`);
@@ -140,8 +148,10 @@ describe('role_applications', () => {
   });
 
   describe('hub access', () => {
-    const access = (uid: string) =>
-      asUser(uid, async () => (await db.query<{ ok: boolean }>('select public.has_hub_access() as ok')).rows[0].ok);
+    const check = (fn: string) => (uid: string) =>
+      asUser(uid, async () => (await db.query<{ ok: boolean }>(`select public.${fn}() as ok`)).rows[0].ok);
+    const access = check('has_dashboard_access');
+    const teamAccess = check('has_hub_access');
     const hackerAccepted = (uid: string) =>
       asUser(uid, async () => (await db.query<{ ok: boolean }>(`select public.is_accepted('${uid}') as ok`)).rows[0].ok);
 
@@ -167,7 +177,26 @@ describe('role_applications', () => {
 
     it('leaves the teammate finder to accepted hackers', async () => {
       await insert({ role: 'mentor', decision: 'accepted' });
+      expect(await access(USER)).toBe(true);
+      expect(await teamAccess(USER)).toBe(false);
       expect(await hackerAccepted(USER)).toBe(false);
+    });
+
+    it('still gives accepted hackers and admins both', async () => {
+      // As the table owner with triggers off: the test's service_role has no grant on
+      // applications, and its column guard only trusts the real service_role.
+      await db.exec(`reset role; set session_replication_role = replica;
+        insert into public.applications(user_id, email, decision) values ('${OTHER}', 'other@example.com', 'accepted');
+        set session_replication_role = origin; set role service_role;`);
+      try {
+        expect(await access(OTHER)).toBe(true);
+        expect(await teamAccess(OTHER)).toBe(true);
+      } finally {
+        await db.exec(`reset role; delete from public.applications where user_id = '${OTHER}'; set role service_role;`);
+      }
+      await db.exec(`reset role; insert into public.admin_users values ('${ADMIN}') on conflict do nothing; set role service_role;`);
+      expect(await access(ADMIN)).toBe(true);
+      expect(await teamAccess(ADMIN)).toBe(true);
     });
   });
 });

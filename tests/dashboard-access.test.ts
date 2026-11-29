@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { client, updates } = vi.hoisted(() => {
   const updates: unknown[] = [];
-  const state = { hasHubAccess: false };
+  // hasHubAccess: the dashboard (accepted hackers, mentors, volunteers); hasTeamAccess: the teammate finder (hackers).
+  const state = { hasHubAccess: false, hasTeamAccess: false };
   const client = {
     state,
     auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
-    rpc: async (name: string) => ({ data: name === 'has_hub_access' ? state.hasHubAccess : null, error: null }),
+    rpc: async (name: string) => ({
+      data: name === 'has_dashboard_access' ? state.hasHubAccess : name === 'has_hub_access' ? state.hasTeamAccess : null,
+      error: null,
+    }),
     from: () => ({
       update: (fields: unknown) => {
         updates.push(fields);
@@ -46,5 +50,16 @@ describe('dashboard actions', () => {
 
     await expect(saveProfile(profileForm())).resolves.toBe('Saved.');
     expect(updates).toHaveLength(1);
+  });
+
+  it("never lists an accepted mentor or volunteer in the teammate finder", async () => {
+    client.state.hasHubAccess = true;
+    client.state.hasTeamAccess = false;
+    const { saveProfile } = await import('../src/app/dashboard/actions');
+    const form = profileForm();
+    form.set('looking_for_team', 'on');
+
+    await expect(saveProfile(form)).resolves.toBe('Saved.');
+    expect(updates).toEqual([expect.objectContaining({ looking_for_team: false })]);
   });
 });

@@ -43,8 +43,8 @@ function AlreadyApplied({ role }: { role: ApplicationRole }) {
         </div>
         <h1 className="text-2xl font-bold">Application Already Submitted</h1>
         <p className="text-neutral-600">
-          You have already applied to {ROLE_LABELS[role].noun} at HackHive 2027. We&apos;ll email you once
-          a decision has been made.
+          You have already applied to {ROLE_LABELS[role].noun} at HackHive 2027. If we feel there&apos;s a fit,
+          we&apos;ll be in touch.
         </p>
         <Link
           href="/"
@@ -141,11 +141,7 @@ export function RoleConfirmationPage({ role }: { role: ApplicationRole }) {
             </li>
             <li className="flex gap-2">
               <span className="text-neutral-400">2.</span>
-              You&apos;ll receive an email with our decision
-            </li>
-            <li className="flex gap-2">
-              <span className="text-neutral-400">3.</span>
-              If accepted, we&apos;ll send your schedule and event details
+              If we feel there&apos;s a fit, we&apos;ll be in touch with your schedule and event details
             </li>
           </ul>
         </div>

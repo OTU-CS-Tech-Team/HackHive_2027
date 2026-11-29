@@ -73,14 +73,19 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
 
-  const [{ data: profile }, { data: admin }, { data: hubAccess }] = await Promise.all([
+  const [{ data: profile }, { data: admin }, { data: dashboardAccess }, { data: hackerAccess }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
     supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
-    // The same check the database uses for the hub's data: admins, and accepted hackers, mentors and volunteers.
+    // The same checks the database uses for the data behind each tab. Dashboard access is
+    // admins and accepted hackers, mentors and volunteers; hub access (the teammate
+    // finder) is admins and accepted hackers only.
+    supabase.rpc("has_dashboard_access"),
     supabase.rpc("has_hub_access"),
   ]);
   // Everyone else only sees their applications and where they stand.
-  const allowed = admin || hubAccess === true ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+  const allowed = admin || dashboardAccess === true
+    ? (Object.keys(TABS) as Tab[]).filter((key) => key !== "team" || admin || hackerAccess === true)
+    : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
 
@@ -167,7 +172,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
           {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
         </div>
     </main>
   );
@@ -461,7 +466,8 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; userId: string; email?: string }) {
+// teamFinder: accepted hackers and admins. Mentors and volunteers get the profile without the teammate bits.
+async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("emergency_info").select("*").eq("user_id", userId).maybeSingle(),
@@ -508,7 +514,9 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          {teamFinder && (
+            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -534,10 +542,12 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            <label className="flex items-center gap-2">
-              <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-              I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-            </label>
+            {teamFinder && (
+              <label className="flex items-center gap-2">
+                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
+                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
+              </label>
+            )}
           </ActionForm>
         </section>
 

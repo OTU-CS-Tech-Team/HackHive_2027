@@ -188,13 +188,15 @@ export function sendApplicationReceivedEmail(
   { firstName, pdf, role }: { firstName: string; pdf: Uint8Array; role?: 'mentor' | 'volunteer' },
 ) {
   const thanks = role ? `Thanks for applying to ${role} at HackHive 2027!` : 'Thanks for applying to HackHive 2027!';
-  const body = `${thanks} Your application is in, and we'll email you once a decision has been made.`;
+  // Hackers get a decision email when their wave goes out; mentors and volunteers don't (yet).
+  const next = role ? ". If we feel there's a fit, we'll be in touch." : ", and we'll email you once a decision has been made.";
+  const body = `${thanks} Your application is in${next}`;
   const attached = 'A copy of the indemnification form you signed is attached for your records.';
   return sendEmail(
     to,
     role ? `We got your HackHive ${role} application` : 'We got your HackHive application',
     `${emailParagraph(`<strong style="color:#ffffff;">Hi ${escapeHtml(firstName)}! 👋</strong>`)}
-${emailParagraph(`${thanks} ${emailHighlight('Your application is in')}, and we'll email you once a decision has been made.`)}
+${emailParagraph(`${thanks} ${emailHighlight('Your application is in')}${escapeHtml(next)}`)}
 ${emailDivider}
 ${emailHeading('Your indemnification form 📎')}
 ${emailParagraph(attached)}`,
