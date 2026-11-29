@@ -2,13 +2,19 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import { isOntarioTech } from "@/lib/schools";
+
+export type ProfessionalRole = "Student" | "Mentor" | "Volunteer";
 
 export type IndemnificationApplicant = {
   firstName: string;
   lastName: string;
   preferredName: string;
-  university: string;
+  professionalRole: ProfessionalRole;
+  // Current Ontario Tech students are internal and leave the external guest
+  // block blank; everyone else (alumni, staff and faculty included) signs it.
+  internal: boolean;
+  // Printed as both the affiliation and the background.
+  affiliation: string;
   linkedinUrl: string;
   githubUrl: string;
   portfolioUrl: string;
@@ -18,11 +24,8 @@ const TEMPLATE_PATH = path.join(process.cwd(), "src/lib/indemnification/template
 const TEMPLATE_PAGE_COUNT = 5;
 
 type GuestStamp =
-  | { readonly role: "ontario-tech" }
+  | { readonly role: "internal" }
   | { readonly role: "external-guest"; readonly signedName: string; readonly date: string };
-
-// Every applicant attends as a student.
-const PROFESSIONAL_ROLE = "Student";
 
 const FONT_SIZE = 12;
 const MIN_FONT_SIZE = 6;
@@ -60,7 +63,7 @@ function torontoDate(at: Date): string {
 }
 
 function guestStamp(applicant: IndemnificationApplicant, at: Date): GuestStamp {
-  if (isOntarioTech(applicant.university)) return { role: "ontario-tech" };
+  if (applicant.internal) return { role: "internal" };
   return { role: "external-guest", signedName: fullLegalName(applicant), date: torontoDate(at) };
 }
 
@@ -110,9 +113,9 @@ export async function previewFilledForm(applicant: IndemnificationApplicant, at:
 
   drawLines(pages, font, BOXES.fullLegalName, [fullLegalName(applicant)]);
   drawLines(pages, font, BOXES.nickname, [applicant.preferredName.trim()]);
-  drawLines(pages, font, BOXES.professionalRole, [PROFESSIONAL_ROLE]);
-  drawWrapped(pages, font, BOXES.affiliation, applicant.university.trim());
-  drawWrapped(pages, font, BOXES.background, applicant.university.trim());
+  drawLines(pages, font, BOXES.professionalRole, [applicant.professionalRole]);
+  drawWrapped(pages, font, BOXES.affiliation, applicant.affiliation.trim());
+  drawWrapped(pages, font, BOXES.background, applicant.affiliation.trim());
   drawLines(
     pages,
     font,

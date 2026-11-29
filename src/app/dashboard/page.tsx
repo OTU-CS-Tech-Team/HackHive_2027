@@ -7,8 +7,10 @@ import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, M
 import { signOut } from "@/app/actions/auth";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
+import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
+import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
@@ -71,13 +73,19 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
 
-  const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
+  const [{ data: profile }, { data: admin }, { data: dashboardAccess }, { data: hackerAccess }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
     supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
-    supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
+    // The same checks the database uses for the data behind each tab. Dashboard access is
+    // admins and accepted hackers, mentors and volunteers; hub access (the teammate
+    // finder) is admins and accepted hackers only.
+    supabase.rpc("has_dashboard_access"),
+    supabase.rpc("has_hub_access"),
   ]);
-  // Accepted hackers and admins get the whole hub; everyone else only sees their application and its status.
-  const allowed = admin || application?.decision === "accepted" ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+  // Everyone else only sees their applications and where they stand.
+  const allowed = admin || dashboardAccess === true
+    ? (Object.keys(TABS) as Tab[]).filter((key) => key !== "team" || admin || hackerAccess === true)
+    : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
 
@@ -160,32 +168,63 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
               <PassportTab supabase={supabase} userId={user.id} profile={profile} />
             </>
           )}
-          {tab === "application" && <ApplicationTab />}
+          {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id} />}
           {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
         </div>
     </main>
   );
 }
 
-async function ApplicationTab() {
-  const result = await getMyApplication();
+// Every application they've made: hacker, mentor and volunteer each get their own card.
+async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const [result, { data: roleRows, error: roleError }] = await Promise.all([
+    getMyApplication(),
+    supabase.from("role_applications").select("*").eq("user_id", userId).order("submitted_at"),
+  ]);
+  const roleApps = (roleRows ?? []) as RoleApplicationRow[];
+  const hacker = result.ok ? result.application : null;
+  const missingRoles = APPLICATION_ROLES.filter((role) => !roleApps.some((app) => app.role === role));
+  const count = (hacker ? 1 : 0) + roleApps.length;
+
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">My application</h2>
-      {result.ok && result.application ? (
+      <h2 className="text-2xl font-bold">{count > 1 ? "My applications" : "My application"}</h2>
+      {hacker ? (
         <>
-          <ApplicationStatus application={result.application} />
-          <ApplicationAnswers application={result.application} />
+          <ApplicationStatus application={hacker} />
+          <ApplicationAnswers application={hacker} />
         </>
       ) : (
         <p className={muted}>
-          {result.ok ? "You haven't started an application yet. " : `${result.error}. `}
+          {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Go to the application
+            Apply as a Hacker
           </Link>
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+        </p>
+      )}
+      {roleApps.map((app) => (
+        <RoleApplicationCard key={app.id} application={app} />
+      ))}
+      {!roleError && missingRoles.length > 0 && (
+        <p className={muted}>
+          Want to help run HackHive too?{" "}
+          {missingRoles.map((role, i) => (
+            <span key={role}>
+              {i > 0 && " or "}
+              <Link href={`/apply/${role}`} className="underline">
+                {ROLE_LABELS[role].title}
+              </Link>
+            </span>
+          ))}
+          .
         </p>
       )}
     </section>
@@ -427,7 +466,8 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; userId: string; email?: string }) {
+// teamFinder: accepted hackers and admins. Mentors and volunteers get the profile without the teammate bits.
+async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("emergency_info").select("*").eq("user_id", userId).maybeSingle(),
@@ -474,7 +514,9 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          {teamFinder && (
+            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -500,10 +542,12 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            <label className="flex items-center gap-2">
-              <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-              I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-            </label>
+            {teamFinder && (
+              <label className="flex items-center gap-2">
+                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
+                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
+              </label>
+            )}
           </ActionForm>
         </section>
 

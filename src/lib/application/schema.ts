@@ -10,12 +10,12 @@ function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function normalizeUnicode(val: string): string {
+export function normalizeUnicode(val: string): string {
   return val.trim().normalize('NFC');
 }
 
 // Phones type a curly apostrophe (O’Brien); store it as a straight one.
-function normalizeName(val: string): string {
+export function normalizeName(val: string): string {
   return normalizeUnicode(val).replace(/[‘’]/g, "'");
 }
 
@@ -45,7 +45,7 @@ const linkedinUrlSchemaForDraft = z.preprocess(
     .nullable()
 );
 
-const linkedinUrlSchemaForSubmit = z.preprocess(
+export const linkedinUrlSchemaForSubmit = z.preprocess(
   (val) => (val === null || val === '' ? undefined : val),
   z.string()
     .max(500)
@@ -68,7 +68,7 @@ const githubUrlSchemaForDraft = z.preprocess(
     .nullable()
 );
 
-const githubUrlSchemaForSubmit = z.preprocess(
+export const githubUrlSchemaForSubmit = z.preprocess(
   (val) => (val === null || val === '' ? undefined : val),
   z.string()
     .max(500)
@@ -135,7 +135,7 @@ const optionalStringForDraft = (maxLength: number, transform?: (val: string) => 
       : z.string().max(maxLength).optional().nullable()
   );
 
-const optionalStringForSubmit = (maxLength: number, transform?: (val: string) => string) =>
+export const optionalStringForSubmit = (maxLength: number, transform?: (val: string) => string) =>
   z.preprocess(
     (val) => (val === null || val === undefined || (typeof val === 'string' && val.trim() === '') ? undefined : val),
     transform
@@ -217,9 +217,9 @@ export const applicationDraftSchema = z.object({
 export type ApplicationDraft = z.infer<typeof applicationDraftSchema>;
 
 // Required text is trimmed before the length check, so whitespace alone is "Required".
-const requiredText = (max: number) => z.string().trim().min(1, 'Required').max(max);
+export const requiredText = (max: number) => z.string().trim().min(1, 'Required').max(max);
 
-const requiredName = requiredText(100)
+export const requiredName = requiredText(100)
   .refine(
     (val) => unicodeNameRegex.test(val),
     { message: 'Name contains invalid characters' }
