@@ -45,10 +45,10 @@ function CtaGroup({ signedIn }: { signedIn: boolean }) {
       </Link>
       <div className="mt-5 flex flex-wrap justify-center gap-3 md:justify-start">
         <Link href={mentorHref} className={mentorPillClassName}>
-          Apply to be a Mentor
+          Apply as a mentor
         </Link>
         <Link href={volunteerHref} className={volunteerPillClassName}>
-          Apply to be a Volunteer
+          Apply as a volunteer
         </Link>
       </div>
     </div>

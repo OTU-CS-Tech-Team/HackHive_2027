@@ -17,8 +17,8 @@ export const APPLICATION_ROLES = ['mentor', 'volunteer'] as const;
 export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
 
 export const ROLE_LABELS: Record<ApplicationRole, { title: string; noun: string; professionalRole: 'Mentor' | 'Volunteer' }> = {
-  mentor: { title: 'Apply to be a Mentor', noun: 'mentor', professionalRole: 'Mentor' },
-  volunteer: { title: 'Apply to be a Volunteer', noun: 'volunteer', professionalRole: 'Volunteer' },
+  mentor: { title: 'Apply as a mentor', noun: 'mentor', professionalRole: 'Mentor' },
+  volunteer: { title: 'Apply as a volunteer', noun: 'volunteer', professionalRole: 'Volunteer' },
 };
 
 export function isApplicationRole(value: unknown): value is ApplicationRole {
