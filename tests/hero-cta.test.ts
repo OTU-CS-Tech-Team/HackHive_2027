@@ -31,9 +31,9 @@ describe("hero CTA", () => {
     const markup = renderToStaticMarkup(await HeroCta());
 
     expect(markup).toContain('href="/signup?next=/apply/mentor"');
-    expect(markup).toContain("Apply to mentor");
+    expect(markup).toContain("Apply to be a Mentor");
     expect(markup).toContain('href="/signup?next=/apply/volunteer"');
-    expect(markup).toContain("Apply to volunteer");
+    expect(markup).toContain("Apply to be a Volunteer");
   });
 
   it("sends signed-in visitors to their application", async () => {
