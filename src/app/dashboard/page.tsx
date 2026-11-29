@@ -7,8 +7,10 @@ import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, M
 import { signOut } from "@/app/actions/auth";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
+import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
+import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
@@ -160,7 +162,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
               <PassportTab supabase={supabase} userId={user.id} profile={profile} />
             </>
           )}
-          {tab === "application" && <ApplicationTab />}
+          {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id} />}
           {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
@@ -170,22 +172,53 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   );
 }
 
-async function ApplicationTab() {
-  const result = await getMyApplication();
+// Every application they've made: hacker, mentor and volunteer each get their own card.
+async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const [result, { data: roleRows, error: roleError }] = await Promise.all([
+    getMyApplication(),
+    supabase.from("role_applications").select("*").eq("user_id", userId).order("submitted_at"),
+  ]);
+  const roleApps = (roleRows ?? []) as RoleApplicationRow[];
+  const hacker = result.ok ? result.application : null;
+  const missingRoles = APPLICATION_ROLES.filter((role) => !roleApps.some((app) => app.role === role));
+  const count = (hacker ? 1 : 0) + roleApps.length;
+
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">My application</h2>
-      {result.ok && result.application ? (
+      <h2 className="text-2xl font-bold">{count > 1 ? "My applications" : "My application"}</h2>
+      {hacker ? (
         <>
-          <ApplicationStatus application={result.application} />
-          <ApplicationAnswers application={result.application} />
+          <ApplicationStatus application={hacker} />
+          <ApplicationAnswers application={hacker} />
         </>
       ) : (
         <p className={muted}>
-          {result.ok ? "You haven't started an application yet. " : `${result.error}. `}
+          {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Go to the application
+            Apply as a hacker
           </Link>
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+        </p>
+      )}
+      {roleApps.map((app) => (
+        <RoleApplicationCard key={app.id} application={app} />
+      ))}
+      {!roleError && missingRoles.length > 0 && (
+        <p className={muted}>
+          Want to help run HackHive too?{" "}
+          {missingRoles.map((role, i) => (
+            <span key={role}>
+              {i > 0 && " or "}
+              <Link href={`/apply/${role}`} className="underline">
+                {ROLE_LABELS[role].title}
+              </Link>
+            </span>
+          ))}
+          .
         </p>
       )}
     </section>
