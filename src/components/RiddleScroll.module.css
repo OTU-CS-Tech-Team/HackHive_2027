@@ -1,0 +1,163 @@
+/* Sizes, all in one place */
+.dock {
+  --roll-h: 86px;      /* height of each roll */
+  --peek: 74px;        /* how much of the top roll shows while the scroll is closed */
+  --sheet-h: min(62dvh, 560px);
+  --ink: #4a2a12;
+
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; /* only the roll and the open sheet catch clicks */
+}
+
+.defs { position: absolute; }
+
+.scroll {
+  width: min(94vw, 560px);
+  /* closed: slide down until only --peek of the top roll is left above the bottom edge */
+  transform: translateY(calc(100% - var(--peek) - env(safe-area-inset-bottom, 0px)));
+  transition: transform 0.95s cubic-bezier(0.22, 0.9, 0.24, 1);
+  will-change: transform;
+}
+.scroll.open {
+  transform: translateY(-12px);
+}
+
+/* ---------- rolls ---------- */
+.roll,
+.rollBottom {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--roll-h);
+  filter: drop-shadow(0 8px 9px rgb(40 20 5 / 0.45));
+}
+.roll {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: bob 2.6s ease-in-out infinite;
+}
+.scroll.open .roll { animation: none; }
+.roll:focus-visible { outline: 3px solid #a87518; outline-offset: 3px; border-radius: 16px; }
+
+/* the cylinder: dark at the edges, bright highlight across the middle, rough torn ends */
+.rollFace {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px 12px 20px 14px / 44px 34px 44px 38px;
+  background:
+    repeating-linear-gradient(90deg, rgb(90 55 20 / 0.07) 0 3px, transparent 3px 8px),
+    radial-gradient(ellipse at 30% 40%, rgb(255 240 200 / 0.35), transparent 55%),
+    linear-gradient(180deg, #5c3919 0%, #a97b42 16%, #e7cd98 40%, #d6b074 60%, #94672f 84%, #4f3115 100%);
+  filter: url(#riddle-scroll-rag);
+}
+
+.rollHint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 6px;
+  font: italic 600 0.95rem/1 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(74 42 18 / 0.75);
+  text-shadow: 0 1px 0 rgb(255 245 215 / 0.5);
+}
+
+/* ---------- the sheet ---------- */
+.sheet {
+  position: relative;
+  height: var(--sheet-h);
+  margin: -14px 3.5% -14px; /* tuck under both rolls so there is no gap */
+  pointer-events: auto;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  filter: url(#riddle-scroll-rag) drop-shadow(0 6px 8px rgb(40 20 5 / 0.35));
+  background:
+    /* stains and age spots */
+    radial-gradient(circle at 18% 22%, rgb(150 100 40 / 0.18) 0 28px, transparent 60px),
+    radial-gradient(circle at 78% 34%, rgb(140 95 40 / 0.14) 0 36px, transparent 70px),
+    radial-gradient(circle at 30% 76%, rgb(150 100 40 / 0.16) 0 30px, transparent 64px),
+    radial-gradient(circle at 84% 82%, rgb(130 85 35 / 0.18) 0 24px, transparent 58px),
+    /* burnt edges */
+    linear-gradient(180deg, rgb(120 70 25 / 0.4), transparent 14%, transparent 86%, rgb(120 70 25 / 0.4)),
+    linear-gradient(90deg, rgb(120 70 25 / 0.35), transparent 9%, transparent 91%, rgb(120 70 25 / 0.35)),
+    /* the paper itself, lighter in the middle */
+    radial-gradient(ellipse at 50% 45%, #f8eac6 0%, #edd7a6 58%, #d3a96c 92%, #b6853f 100%);
+}
+
+.text {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 34px 11% 28px;
+  text-align: center;
+  color: var(--ink);
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* hidden until the scroll has slid up */
+  opacity: 0;
+  transition: opacity 0.6s ease 0.4s;
+}
+.scroll.open .text { opacity: 1; }
+
+.title {
+  margin: 0;
+  font-size: clamp(1.25rem, 4.6vw, 1.7rem);
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+}
+.rule {
+  height: 10px;
+  margin: 12px auto;
+  width: 60%;
+  background:
+    linear-gradient(90deg, transparent, rgb(74 42 18 / 0.55), transparent) center / 100% 1px no-repeat,
+    radial-gradient(circle, rgb(74 42 18 / 0.7) 0 2.5px, transparent 3px) center / 10px 10px no-repeat;
+}
+
+.lines p {
+  margin: 0 0 0.55em;
+  font-size: clamp(1rem, 3.9vw, 1.2rem);
+  font-style: italic;
+  line-height: 1.5;
+  /* each line fades up in turn (the delay is set inline) */
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.scroll.open .lines p {
+  opacity: 1;
+  transform: none;
+}
+.lines p:last-child { margin-top: 0.7em; font-weight: 700; font-style: normal; }
+
+.footer {
+  margin: 0;
+  font-size: 0.92rem;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: rgb(120 30 20);
+}
+
+/* ---------- little nudge while closed ---------- */
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll { transition: none; }
+  .roll { animation: none; }
+  .text, .lines p { transition: none; }
+}

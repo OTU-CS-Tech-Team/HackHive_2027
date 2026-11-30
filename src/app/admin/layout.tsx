@@ -1,4 +1,4 @@
-import { HideSiteNavbar } from "@/components/PageStyle";
+// import { HideSiteNavbar } from "@/components/PageStyle";
 import { AdminNav } from "./AdminNav";
 
 // Each page still checks for an admin itself; the sidebar only holds links.

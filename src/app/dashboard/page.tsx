@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, MapPin, ShoppingBag, Users, type LucideIcon } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
+import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, MapPin, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
@@ -20,6 +20,9 @@ import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { WaterfallBackdrop } from "@/components/WaterfallBackdrop";
 import { PcbBackdrop } from "@/components/PcbBackdrop";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
+import { PrizeWallBackdrop } from "@/components/PrizeWallBackdrop";
+import { PolonskyMapBackdrop } from "@/components/PolonskyMapBackdrop";
+import { RiddleScroll } from "@/components/RiddleScroll";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -53,7 +56,6 @@ const ICONS: Record<Tab, LucideIcon> = {
   profile: IdCard,
 };
 
-const sidebarLabel = "mb-3 px-3 text-sm font-bold tracking-wider text-neutral-500 uppercase";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -85,11 +87,14 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
   const region = tab === "schedule" ? "top" : tab === "application" ? "middle" : undefined;
-  const framed = region !== undefined || tab === "checkout";
+  const framed = region !== undefined || tab === "checkout" || tab === "shop" || tab === "hunt";
   return (
     <main className="pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
       {region && <WaterfallBackdrop region={region} />}
       {tab === "checkout" && <PcbBackdrop />}
+      {tab === "shop" && <PrizeWallBackdrop />}
+      {tab === "hunt" && <PolonskyMapBackdrop />}
+      {tab === "hunt" && <RiddleScroll />}
       {framed && <BackgroundToggle />}
       <DashboardSidebar allowed={allowed} active={tab} />
 
@@ -375,7 +380,7 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   const points = balance?.balance ?? 0;
   return (
     <section>
-      <h2 className="mb-1 text-2xl font-bold">Points shop</h2>
+      <h2 data-panel className="mb-1 text-2xl font-bold">Points shop</h2>
       <p className={`mb-4 ${muted}`}>You have {points} pts. Redeem at the help desk. They scan your passport.</p>
       {shop?.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

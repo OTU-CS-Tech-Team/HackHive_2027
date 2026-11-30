@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { WaterfallScene, type Region } from "@/lib/waterfall-scene";
 
 // One valley, three slices. Pick the slice with the `region` prop:
-//   schedule -> "top", application -> "middle", looking for group -> "bottom".
+//   schedule -> "top", application -> "bottom", looking for group -> "middle".
 // (Don't export plain constants from this file: it's a client module, and a server
 // component like page.tsx can't read non-component exports from one.)
+const subscribeNoop = (): (() => void) => () => {};
+
 export function WaterfallBackdrop({ region }: { region: Region }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [mounted, setMounted] = useState(false);
 
-  // The portal target (document.body) only exists in the browser.
-  useEffect(() => setMounted(true), []);
+  // false while rendering on the server, true in the browser. (document.body, the portal target,
+  // only exists there.) useSyncExternalStore avoids calling setState inside an effect.
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   useEffect(() => {
     const canvas = ref.current;

@@ -335,17 +335,11 @@ export class WaterfallScene {
     const top0 = this.full ? -20 : this.fallTop + 0.03 * V; // streamlets can't start above the clifftop
     const wantStreamlets = clamp(Math.round((W / 300) * (H / V)), 2, 16);
     for (let i = 0; i < wantStreamlets; i++) {
-      const side = i % 2 === 0 ? -1 : 1;
       const y1 = between(rng, Math.max(H * 0.22, top0 + 0.12 * V), poolY - 0.03 * V);
-      let lo: number, hi: number;
-      if (side < 0) {
-        lo = 22 * u;
-        hi = this.fallLeft(y1) - 45 * u;
-      } else {
-        lo = this.fallRight(y1) + 45 * u;
-        hi = this.cliffRight(y1) - 70 * u;
-      }
-      if (hi <= lo) continue; // no room on this side at this size
+      // left side only: between the screen edge and the main fall
+      const lo = 22 * u;
+      const hi = this.fallLeft(y1) - 45 * u;
+      if (hi <= lo) continue; // no room at this size
       const x = between(rng, lo, hi);
       const y0 = rng() < 0.5 ? top0 : Math.max(top0, y1 - between(rng, H * 0.18, H * 0.45));
       this.streamlets.push({ x, y0, y1, w: between(rng, 7, 15) * u, speed: between(rng, 0.8, 1.3), seed: rng() * 10 });
@@ -422,7 +416,7 @@ export class WaterfallScene {
       const x = between(rng, 0, W * 0.7);
       const y = between(rng, Math.max(0.02 * H, this.fallTop + 0.08 * V), poolY);
       if (x >= this.cliffRight(y) - 20 * u) continue;
-      if (x > this.fallLeft(y) - 30 * u && x < this.fallRight(y) + 30 * u) continue; // keep the fall clear
+      if (x > this.fallLeft(y) - 30 * u) continue; // keep the fall clear
       rocks.push(this.makeRock(rng, x, y, between(rng, 50, 120) * u, rng() < 0.65));
     }
     // Boulders along the cliff foot to the left of the pool.
@@ -443,7 +437,7 @@ export class WaterfallScene {
       const nPlateau = clamp(Math.round(W / 450), 2, 6);
       for (let i = 0; i < nPlateau; i++) {
         const left = i % 2 === 0;
-        const lo = left ? 30 * u : this.fallRight(this.fallTop) + 50 * u;
+        const lo = left ? 30 * u : 30*u;
         const hi = left ? this.fallLeft(this.fallTop) - 60 * u : this.cliffRight(this.fallTop) - 40 * u;
         const x = between(rng, lo, Math.max(lo, hi));
         if (hi <= lo) continue;
@@ -456,7 +450,7 @@ export class WaterfallScene {
     for (let y = Math.max(0, this.fallTop + 0.03 * V); y < poolY; y += 38 * u) {
       for (const side of [-1, 1]) {
         if (rng() > 0.55) continue;
-        const x = side < 0 ? this.fallLeft(y) - between(rng, 0, 10) * u : this.fallRight(y) + between(rng, 0, 10) * u;
+        const x = side < 0 ? this.fallLeft(y) - between(rng, 0, 10) * u : this.fallLeft(y) + between(rng, 0, 20) * u;
         this.drawMoss(b, rng, x, y, between(rng, 10, 24) * u);
       }
     }
@@ -504,7 +498,7 @@ export class WaterfallScene {
         shore.push(this.makeRock(rng, x + 30 * u, ry + hwR, between(rng, 34, 70) * u, rng() < 0.6));
       }
       shore.push(this.makeRock(rng, this.fallLeft(ry) - 34 * u, ry + hwR * 0.6, 96 * u, true));
-      shore.push(this.makeRock(rng, this.fallRight(ry) + 34 * u, ry + hwR * 0.6, 96 * u, true));
+      
     }
     // Rocks sitting in the stream itself (they get live foam rings).
     this.streamRocks = [];
@@ -941,14 +935,11 @@ export class WaterfallScene {
     // Thin streams falling straight down the cliff (the terrain "filler").
     for (const s of this.streamlets) {
       if (s.y1 < off - 40 || s.y0 > off + vh + 40) continue; // not on screen
-      const left = (y: number): number => {
-        const taper = clamp((y - s.y0) / (60 * u), 0.35, 1);
-        return s.x - (s.w * taper) / 2 + Math.sin(y * 0.011 + s.seed) * 2.5 * u;
-      };
-      const right = (y: number): number => {
-        const taper = clamp((y - s.y0) / (60 * u), 0.35, 1);
-        return s.x + (s.w * taper) / 2 + Math.sin(y * 0.011 + s.seed) * 2.5 * u;
-      };
+      // a narrow ribbon that widens from a thin point near its top
+      const half = (y: number): number => (s.w * clamp((y - s.y0) / (60 * u), 0.35, 1)) / 2;
+      const wobble = (y: number): number => Math.sin(y * 0.011 + s.seed) * 2.5 * u;
+      const left = (y: number): number => s.x - half(y) + wobble(y);
+      const right = (y: number): number => s.x + half(y) + wobble(y);
       this.drawWaterColumn(left, right, s.y0, s.y1, s.seed, t, s.speed, 0.9);
     }
 
@@ -1040,7 +1031,7 @@ export class WaterfallScene {
     c.fill();
     c.clip();
 
-    // streaks sliding down
+    // streaks sliding down (wider columns get more of them)
     const mid = (y0 + y1) / 2;
     const width = right(mid) - left(mid);
     const n = clamp(Math.round(width / (4.5 * u)), 4, 40);
