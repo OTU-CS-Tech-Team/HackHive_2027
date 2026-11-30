@@ -7,8 +7,10 @@ import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, M
 import { signOut } from "@/app/actions/auth";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
+import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
+import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +25,8 @@ export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 const card = "rounded-lg border border-neutral-200 p-5";
 const input = "w-full rounded border border-neutral-300 px-3 py-2";
 const muted = "text-sm text-neutral-600";
+// Status pills, the same shape as the admin pages' badges.
+const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
 
 // Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
 
@@ -109,32 +113,63 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
               <PassportTab supabase={supabase} userId={user.id} profile={profile} />
             </>
           )}
-          {tab === "application" && <ApplicationTab />}
+          {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id} />}
           {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
         </div>
     </main>
   );
 }
 
-async function ApplicationTab() {
-  const result = await getMyApplication();
+// Every application they've made: hacker, mentor and volunteer each get their own card.
+async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const [result, { data: roleRows, error: roleError }] = await Promise.all([
+    getMyApplication(),
+    supabase.from("role_applications").select("*").eq("user_id", userId).order("submitted_at"),
+  ]);
+  const roleApps = (roleRows ?? []) as RoleApplicationRow[];
+  const hacker = result.ok ? result.application : null;
+  const missingRoles = APPLICATION_ROLES.filter((role) => !roleApps.some((app) => app.role === role));
+  const count = (hacker ? 1 : 0) + roleApps.length;
+
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">My application</h2>
-      {result.ok && result.application ? (
+      <h2 className="text-2xl font-bold">{count > 1 ? "My applications" : "My application"}</h2>
+      {hacker ? (
         <>
-          <ApplicationStatus application={result.application} />
-          <ApplicationAnswers application={result.application} />
+          <ApplicationStatus application={hacker} />
+          <ApplicationAnswers application={hacker} />
         </>
       ) : (
         <p className={muted}>
-          {result.ok ? "You haven't started an application yet. " : `${result.error}. `}
+          {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Go to the application
+            Apply as a Hacker
           </Link>
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+        </p>
+      )}
+      {roleApps.map((app) => (
+        <RoleApplicationCard key={app.id} application={app} />
+      ))}
+      {!roleError && missingRoles.length > 0 && (
+        <p className={muted}>
+          Want to help run HackHive too?{" "}
+          {missingRoles.map((role, i) => (
+            <span key={role}>
+              {i > 0 && " or "}
+              <Link href={`/apply/${role}`} className="underline">
+                {ROLE_LABELS[role].title}
+              </Link>
+            </span>
+          ))}
+          .
         </p>
       )}
     </section>
@@ -182,43 +217,51 @@ async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: s
     <section>
       <h2 className="mb-1 text-2xl font-bold">Hardware checkout</h2>
       <p className={`mb-4 ${muted}`}>Borrow from the help desk with your passport. Bring it back before judging.</p>
+      {/* Live stock, if admins track it under Hardware. Without it there's nothing to
+          show here: the full MLH list is in the request form below. */}
       {hardware?.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {hardware.map((item) => (
-            <li key={item.id} className={`rounded border p-4 ${item.stock === 0 ? "opacity-50" : ""}`}>
-              {item.image_url && <img src={item.image_url} alt="" className="mb-3 h-32 w-full rounded object-cover" />}
-              <h3 className="font-semibold">{item.name}</h3>
+            <li key={item.id} className={`${card} flex flex-col ${item.stock === 0 ? "bg-neutral-50" : ""}`}>
+              {item.image_url && (
+                <img src={item.image_url} alt="" className={`mb-3 h-32 w-full rounded-md object-cover ${item.stock === 0 ? "opacity-50 grayscale" : ""}`} />
+              )}
+              <h3 className="font-semibold [overflow-wrap:anywhere]">{item.name}</h3>
               {item.description && <p className={muted}>{item.description}</p>}
-              {item.stock !== null && <p className="mt-2 text-sm font-medium">{item.stock === 0 ? "All checked out" : `${item.stock} available`}</p>}
+              {item.stock !== null && (
+                <p className="mt-auto pt-3">
+                  <span className={`${pill} ${item.stock === 0 ? "bg-neutral-100 text-neutral-600 ring-neutral-300" : "bg-green-50 text-green-800 ring-green-300"}`}>
+                    {item.stock === 0 ? "All checked out" : `${item.stock} available`}
+                  </span>
+                </p>
+              )}
             </li>
           ))}
         </ul>
-      ) : (
-        <p className={muted}>Hardware list coming soon.</p>
-      )}
+      ) : null}
       <ItemRequests supabase={supabase} userId={userId} />
     </section>
   );
 }
 
-// The badge on each of the hacker's item requests.
-const statusStyles = {
-  pending: { label: "Pending", badge: "bg-amber-100 text-amber-800" },
-  accepted: { label: "Accepted", badge: "bg-green-100 text-green-800" },
-  rejected: { label: "Rejected", badge: "bg-red-100 text-red-800" },
-};
-
-// The hacker's item requests (pending ones with their place in the queue, then
-// reviewed ones) and the form to send another, up to MAX_PENDING_REQUESTS waiting.
+// The hacker's pending item requests with their place in the queue, and the form to
+// send another, up to MAX_PENDING_REQUESTS waiting. Once an organizer accepts or
+// rejects a request it leaves the queue; the hacker hears the decision by email, and
+// it's kept under a collapsed "Past requests" in case that email goes missing.
 async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: string }) {
-  const [{ data: itemRequests }, { data: queuePositions }] = await Promise.all([
-    supabase.from("item_requests").select("id, items, created_at, status, reviewed_at, admin_note").eq("user_id", userId).order("queue_number"),
+  const [{ data: requests }, { data: queuePositions }] = await Promise.all([
+    supabase
+      .from("item_requests")
+      .select("id, items, created_at, status, reviewed_at, admin_note")
+      .eq("user_id", userId)
+      .order("queue_number"),
     supabase.rpc("my_item_request_positions"),
   ]);
 
-  // Pending requests in queue order, then reviewed ones, most recently reviewed first.
-  const pending = (itemRequests ?? []).filter((request) => request.status === "pending");
-  const reviewed = (itemRequests ?? [])
+  const pending = (requests ?? []).filter((request) => request.status === "pending");
+  // Reviewed ones leave the queue but stay on record below, newest first, in case the
+  // decision email never arrives.
+  const past = (requests ?? [])
     .filter((request) => request.status !== "pending")
     .sort((a, b) => (b.reviewed_at ?? "").localeCompare(a.reviewed_at ?? ""));
   const positionOf = new Map(
@@ -228,44 +271,85 @@ async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: 
   return (
     <section className={`${card} mt-8`}>
       <h3 className="mb-1 text-lg font-semibold">Request items</h3>
-      {pending.length + reviewed.length > 0 && (
-        <ul className="mb-6 mt-3 flex flex-col gap-3">
-          {[...pending, ...reviewed].map((request) => {
-            const position = positionOf.get(request.id);
-            const status = statusStyles[request.status as keyof typeof statusStyles];
-            return (
-              <li key={request.id} className="rounded border border-neutral-200 p-4 [overflow-wrap:anywhere]">
-                <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-600">
-                  <span className={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${status.badge}`}>{status.label}</span>
-                  {request.status === "pending" && (
-                    <span className="font-semibold text-neutral-900">{position ? `#${position} in the queue` : "In the queue"}</span>
-                  )}
-                  <span>· sent {formatDateTime(request.created_at)}</span>
-                  {request.reviewed_at && <span>· reviewed {formatDateTime(request.reviewed_at)}</span>}
+      <p className={`mb-4 ${muted}`}>
+        Need hardware or forgot your toothbrush? Send a request and an organizer will email you once it&apos;s been reviewed.
+      </p>
+      {pending.length > 0 && (
+        <div className="mb-6">
+          <h4 className="mb-2 text-sm font-semibold text-neutral-600">
+            Waiting for review <span className="tabular-nums opacity-70">{pending.length}</span>
+          </h4>
+          <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
+            {pending.map((request) => {
+              const position = positionOf.get(request.id);
+              return (
+                <li key={request.id} className="py-3 [overflow-wrap:anywhere]">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-600">
+                    <span className={`${pill} bg-amber-50 text-amber-900 ring-amber-300`}>
+                      {position ? `#${position} in the queue` : "In the queue"}
+                    </span>
+                    <span>Sent {formatDateTime(request.created_at)}</span>
+                  </p>
+                  <ul className="mt-2 flex flex-wrap gap-2" aria-label="Items">
+                    {(request.items as { name: string; quantity: number }[]).map((item, i) => (
+                      <li key={i} className="inline-flex items-baseline gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-sm">
+                        <span className="font-semibold tabular-nums">{item.quantity}×</span>
+                        {item.name}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {pending.length < MAX_PENDING_REQUESTS ? (
+        <ItemRequestForm
+          pendingCount={pending.length}
+          // Hardware is one of each, so anything already waiting can't be picked again.
+          requestedHardware={pending.flatMap((request) =>
+            (request.items as { category: string; name: string }[]).filter((item) => item.category === "hardware").map((item) => item.name),
+          )}
+        />
+      ) : (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          You have {MAX_PENDING_REQUESTS} requests in the queue. You can send another once an organizer has reviewed one of them.
+        </p>
+      )}
+      {past.length > 0 && (
+        <details className="mt-6 border-t border-neutral-200 pt-4">
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+            Past requests <span className="tabular-nums opacity-70">{past.length}</span>
+          </summary>
+          <ul className="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
+            {past.map((request) => (
+              <li key={request.id} className="py-3 [overflow-wrap:anywhere]">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-600">
+                  <span
+                    className={`${pill} ${request.status === "accepted" ? "bg-green-50 text-green-800 ring-green-300" : "bg-red-50 text-red-800 ring-red-300"}`}
+                  >
+                    {request.status === "accepted" ? "Accepted" : "Not accepted"}
+                  </span>
+                  {request.reviewed_at && <span>Reviewed {formatDateTime(request.reviewed_at)}</span>}
                 </p>
-                <ul className="list-inside list-disc text-sm">
+                <ul className="mt-2 flex flex-wrap gap-2" aria-label="Items">
                   {(request.items as { name: string; quantity: number }[]).map((item, i) => (
-                    <li key={i}>
-                      {item.quantity} × {item.name}
+                    <li key={i} className="inline-flex items-baseline gap-1.5 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-sm">
+                      <span className="font-semibold tabular-nums">{item.quantity}×</span>
+                      {item.name}
                     </li>
                   ))}
                 </ul>
                 {request.admin_note && (
                   <p className="mt-2 text-sm">
-                    <span className="font-medium">Note from the organizers:</span> {request.admin_note}
+                    <span className="font-medium">Organizer note:</span> {request.admin_note}
                   </p>
                 )}
               </li>
-            );
-          })}
-        </ul>
-      )}
-      {pending.length < MAX_PENDING_REQUESTS ? (
-        <ItemRequestForm pendingCount={pending.length} />
-      ) : (
-        <p className={muted}>
-          You have {MAX_PENDING_REQUESTS} requests in the queue. You can send another once an organizer has reviewed one of them.
-        </p>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );
@@ -327,7 +411,8 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; userId: string; email?: string }) {
+// teamFinder: accepted hackers and admins. Mentors and volunteers get the profile without the teammate bits.
+async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("emergency_info").select("*").eq("user_id", userId).maybeSingle(),
@@ -374,7 +459,9 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          {teamFinder && (
+            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -400,10 +487,12 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            <label className="flex items-center gap-2">
-              <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-              I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-            </label>
+            {teamFinder && (
+              <label className="flex items-center gap-2">
+                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
+                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
+              </label>
+            )}
           </ActionForm>
         </section>
 

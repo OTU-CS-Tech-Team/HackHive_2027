@@ -9,7 +9,9 @@ import {
   ChartColumn,
   Cpu,
   EyeOff,
+  GraduationCap,
   Handshake,
+  HeartHandshake,
   Hexagon,
   Inbox,
   LayoutDashboard,
@@ -49,6 +51,13 @@ const GROUPS: { title?: string; links: NavLink[] }[] = [
       { href: "/admin/requests", label: "Item requests", icon: Inbox },
       { href: "/admin/scan", label: "Scanner", icon: ScanLine },
       { href: "/admin/stats", label: "Stats", icon: ChartColumn },
+    ],
+  },
+  {
+    title: "Mentors & volunteers",
+    links: [
+      { href: "/admin/mentors", label: "Mentors", icon: GraduationCap },
+      { href: "/admin/volunteers", label: "Volunteers", icon: HeartHandshake },
     ],
   },
   {

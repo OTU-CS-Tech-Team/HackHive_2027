@@ -101,6 +101,7 @@ const validFields = {
   country: 'Canada',
   university: 'Ontario Tech',
   program: 'CS',
+  level_of_study: 'undergrad_3_plus_year',
   year_of_study: '3',
   grad_date: '2027-05-01',
   resume_path: 'user-1/resume-1.pdf',
@@ -114,6 +115,8 @@ const validFields = {
   consent_privacy: true,
   consent_indemnification: true,
   consent_esignature: true,
+  consent_mlh_coc: true,
+  consent_mlh_share: true,
 };
 
 async function submit(startedAt = Date.now() - 60_000) {

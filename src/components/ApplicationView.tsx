@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check, ChevronDown, ExternalLink, FileSignature, FileText, PencilLine } from "lucide-react";
 import type { Application } from "@/lib/application/schema";
 import { formatDay } from "@/lib/time";
+import { levelOfStudyLabel, yearOfStudyLabel } from "@/lib/application/level-of-study";
 
 const BADGES = {
   draft: ["Draft", "bg-neutral-100 text-neutral-800"],
@@ -27,15 +28,6 @@ const NEXT_STEPS: Record<Status, string> = {
   accepted: "The full hacker dashboard is unlocked: schedule, your passport, teammates, hardware and points.",
   waitlisted: "We'll email you if a spot opens up.",
   rejected: "We couldn't offer you a spot this year. We hope to see you next time.",
-};
-
-const YEAR_LABELS: Record<string, string> = {
-  "1": "1st year",
-  "2": "2nd year",
-  "3": "3rd year",
-  "4": "4th year",
-  "5": "5th year+",
-  "6": "Graduate",
 };
 
 const TEAM_LABELS: Record<string, string> = {
@@ -70,7 +62,7 @@ export function applicantStatus(application: Pick<Application, "status" | "decis
   return application.status === "draft" ? "draft" : (application.decision ?? "applied");
 }
 
-function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({ status }: { status: Status }) {
   const [label, styles] = BADGES[status];
   return <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-sm font-medium ${styles}`}>{label}</span>;
 }
@@ -142,7 +134,7 @@ function Tracker({ steps }: { steps: Step[] }) {
   );
 }
 
-const outlineButton =
+export const outlineButton =
   "inline-flex min-h-11 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 transition-colors hover:border-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
 
 // Hacker-facing: where the application stands, what happens next, and their files.
@@ -194,7 +186,7 @@ export function ApplicationStatus({ application }: { application: Application })
   );
 }
 
-function Field({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
+export function Field({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
   if (children === null || children === undefined || children === "" || children === false) return null;
   return (
     <div className={wide ? "sm:col-span-2" : undefined}>
@@ -204,7 +196,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
   );
 }
 
-function ExternalUrl({ url }: { url: string | null }) {
+export function ExternalUrl({ url }: { url: string | null }) {
   if (!url) return null;
   // Only http(s) becomes a link; anything else stays plain text.
   if (!/^https?:\/\//i.test(url)) return <>{url}</>;
@@ -233,7 +225,7 @@ function GroupTitle({ title, onEdit }: { title: string; onEdit?: () => void }) {
   );
 }
 
-function Group({ title, onEdit, children }: { title: string; onEdit?: () => void; children: React.ReactNode }) {
+export function Group({ title, onEdit, children }: { title: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
     <section className="border-t border-neutral-100 py-5 first:border-t-0 first:pt-0 last:pb-0">
       <GroupTitle title={title} onEdit={onEdit} />
@@ -247,7 +239,7 @@ function Group({ title, onEdit, children }: { title: string; onEdit?: () => void
 export type ApplicationAnswersData = Pick<
   Application,
   | "first_name" | "last_name" | "preferred_name" | "email" | "phone" | "age" | "pronouns" | "city" | "country"
-  | "university" | "program" | "year_of_study" | "grad_date"
+  | "university" | "program" | "level_of_study" | "year_of_study" | "grad_date"
   | "hackathons_count" | "resume_path" | "linkedin_url" | "github_url" | "portfolio_url" | "other_links"
   | "q_proud" | "q_hack" | "q_anything_else"
   | "team_status" | "teammate_emails" | "tshirt_size" | "needs_travel_help" | "dietary" | "accessibility"
@@ -283,7 +275,8 @@ export function ApplicationDetails({
       <Group title="Education" onEdit={edit("school")}>
         <Field label="School Name">{application.university}</Field>
         <Field label="Program">{application.program}</Field>
-        <Field label="Year of study">{application.year_of_study && (YEAR_LABELS[application.year_of_study] ?? application.year_of_study)}</Field>
+        <Field label="Level of study">{levelOfStudyLabel(application.level_of_study)}</Field>
+        <Field label="Year of study">{yearOfStudyLabel(application.year_of_study)}</Field>
         <Field label="Expected graduation">{monthYear(application.grad_date)}</Field>
       </Group>
 

@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { sendApplicationReceivedEmail } from '@/lib/email';
 import { scoreInBackground } from '@/lib/hive/openai';
@@ -20,119 +19,19 @@ import {
   type Application,
 } from '@/lib/application/schema';
 import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
+import { isOntarioTech } from '@/lib/schools';
+import {
+  MIN_SUBMIT_TIME_MS,
+  REQUIRED_SUBMIT_ENV,
+  checkDeadlineAndOpen,
+  checkRateLimits,
+  getClientIp,
+  hashKey,
+  issuesToFieldErrors,
+  verifyTurnstile,
+} from '@/lib/application/submit-guards';
 import crypto from 'crypto';
 import { z } from 'zod';
-
-const REQUIRED_SUBMIT_ENV = ['SUPABASE_SERVICE_ROLE_KEY', 'RATE_LIMIT_HASH_SECRET', 'TURNSTILE_SECRET_KEY'];
-const MIN_SUBMIT_TIME_MS = 3000;
-const RATE_LIMIT_WINDOW_SECONDS = 3600;
-const RATE_LIMIT_IP_MAX_ATTEMPTS = 100;
-const RATE_LIMIT_EMAIL_MAX_ATTEMPTS = 5;
-
-function issuesToFieldErrors(issues: z.core.$ZodIssue[]): Record<string, string[]> {
-  const fieldErrors: Record<string, string[]> = {};
-  for (const issue of issues) {
-    const path = issue.path.join('.');
-    (fieldErrors[path] ??= []).push(issue.message);
-  }
-  return fieldErrors;
-}
-
-function hashKey(key: string): string {
-  const secret = process.env.RATE_LIMIT_HASH_SECRET;
-  if (!secret) {
-    throw new Error('RATE_LIMIT_HASH_SECRET is not configured');
-  }
-  return crypto.createHmac('sha256', secret).update(key).digest('hex');
-}
-
-async function getClientIp(): Promise<string> {
-  const headersList = await headers();
-  const forwardedFor = headersList.get('x-forwarded-for');
-  const realIp = headersList.get('x-real-ip');
-  
-  if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim();
-  }
-  if (realIp) {
-    return realIp;
-  }
-  return 'unknown';
-}
-
-async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) {
-    console.error('TURNSTILE_SECRET_KEY is not configured');
-    return false;
-  }
-
-  if (secret === '1x0000000000000000000000000000000AA') {
-    return true;
-  }
-
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({
-        secret,
-        response: token,
-        remoteip: ip,
-      }),
-    });
-
-    const data = await response.json() as { success: boolean };
-    return data.success;
-  } catch (error) {
-    console.error('Turnstile verification failed:', error);
-    return false;
-  }
-}
-
-// Fails closed: if the check itself errors, the submit is refused rather than
-// let through unlimited. (A database that can't run this can't save the submit either.)
-async function checkRateLimits(ipHash: string, emailHash: string): Promise<{ allowed: boolean; limitType?: 'ip' | 'email' | 'error' }> {
-  const serviceClient = createServiceClient();
-  const limits = [
-    { limitType: 'ip', key: `ip:${ipHash}`, max: RATE_LIMIT_IP_MAX_ATTEMPTS },
-    { limitType: 'email', key: `email:${emailHash}`, max: RATE_LIMIT_EMAIL_MAX_ATTEMPTS },
-  ] as const;
-
-  for (const { limitType, key, max } of limits) {
-    const { data: ok, error } = await serviceClient.rpc('reg_check_rate_limit', {
-      p_key_hash: key,
-      p_window_seconds: RATE_LIMIT_WINDOW_SECONDS,
-      p_max_attempts: max,
-    });
-    if (error || typeof ok !== 'boolean') {
-      console.error(`${limitType} rate limit check error:`, error ?? `unexpected result ${JSON.stringify(ok)}`);
-      return { allowed: false, limitType: 'error' };
-    }
-    if (!ok) return { allowed: false, limitType };
-  }
-
-  return { allowed: true };
-}
-
-async function checkDeadlineAndOpen(): Promise<boolean> {
-  const supabase = await createClient();
-  
-  const { data } = await supabase
-    .from('reg_settings')
-    .select('applications_open, deadline')
-    .eq('id', 1)
-    .single();
-  
-  if (!data) return false;
-  
-  const isOpen = data.applications_open !== false;
-  const beforeDeadline = !data.deadline || new Date(data.deadline) > new Date();
-  
-  return isOpen && beforeDeadline;
-}
 
 // Lets saveDraft tell a submitted applicant apart from a failed save.
 async function hasSubmitted(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<boolean> {
@@ -288,7 +187,10 @@ function toIndemnificationApplicant(fields: {
     firstName: fields.first_name,
     lastName: fields.last_name,
     preferredName: fields.preferred_name ?? '',
-    university: fields.university,
+    // Hackers attend as students; only Ontario Tech students sign as internal.
+    professionalRole: 'Student',
+    internal: isOntarioTech(fields.university),
+    affiliation: fields.university,
     linkedinUrl: fields.linkedin_url ?? '',
     githubUrl: fields.github_url ?? '',
     portfolioUrl: fields.portfolio_url ?? '',
@@ -481,7 +383,8 @@ export async function submitApplication(input: {
       p_country: data.country,
       p_university: data.university,
       p_program: data.program,
-      p_year_of_study: data.year_of_study,
+      p_level_of_study: data.level_of_study,
+      p_year_of_study: data.year_of_study ?? null,
       p_grad_date: data.grad_date?.toISOString().split('T')[0] || null,
       p_hackathons_count: data.hackathons_count ?? null,
       p_linkedin_url: data.linkedin_url || null,
@@ -509,6 +412,9 @@ export async function submitApplication(input: {
       p_share_resume_with_sponsors: data.share_resume_with_sponsors ?? null,
       p_consent_indemnification: data.consent_indemnification,
       p_consent_esignature: data.consent_esignature,
+      p_consent_mlh_coc: data.consent_mlh_coc,
+      p_consent_mlh_share: data.consent_mlh_share,
+      p_consent_mlh_emails: data.consent_mlh_emails ?? false,
       p_indemnification_path: indemnificationPath,
       p_stamped_at: stampedAt.toISOString(),
       p_email: user.email.toLowerCase(),
@@ -540,6 +446,10 @@ export async function submitApplication(input: {
       if (response.error === 'esignature_required') {
         const message = 'You must agree that electronic signatures are legally binding';
         return { ok: false, code: 'validation', error: message, fieldErrors: { consent_esignature: [message] } };
+      }
+      if (response.error === 'mlh_required') {
+        const message = 'You must agree to the MLH Code of Conduct and to sharing your information with MLH';
+        return { ok: false, code: 'validation', error: message, fieldErrors: { consent_mlh_coc: [message] } };
       }
       return { ok: false, code: 'server', error: response.error };
     }
