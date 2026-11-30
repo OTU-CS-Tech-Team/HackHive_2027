@@ -191,8 +191,8 @@ export function DraftReminder({
             Email all {plural(count, "applicant")} with a draft?
           </h2>
           <p className="text-sm text-neutral-600">
-            Each of them gets an email saying: &ldquo;We noticed you haven&apos;t submitted your HackHive 2027 application yet. This is
-            just a friendly reminder to finish it!&rdquo; with a link back to their application.
+            Each of them gets an email saying: &ldquo;You started your HackHive 2027 application, and it&apos;s still waiting for you.
+            &hellip; Applications close [the deadline].&rdquo; with a link back to their application.
           </p>
           <p className="text-sm text-neutral-600">Emails can&apos;t be unsent.</p>
           <div className="mt-2 flex justify-end gap-2">
