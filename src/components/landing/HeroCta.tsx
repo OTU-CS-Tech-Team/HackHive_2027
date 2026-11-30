@@ -21,14 +21,13 @@ const pillBase =
 // Sky blue, lighter at the top (#8fd6ff) to deeper at the bottom (#3aa8e8),
 // on a dark blue edge (#1d6fa3). Navy #0b2a3d label: about 5.6:1 on the
 // darkest stop, AA.
-const mentorPillClassName = `${pillBase} bg-[linear-gradient(180deg,#8fd6ff_0%,#62c0f5_55%,#3aa8e8_100%)] text-[#0b2a3d] [text-shadow:0_1px_0_rgba(220,243,255,0.55)] shadow-[inset_0_2px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(20,90,140,0.18),0_3px_0_#1d6fa3,0_6px_12px_rgba(10,50,80,0.22)] hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.6),inset_0_-2px_0_rgba(20,90,140,0.18),0_4px_0_#1d6fa3,0_8px_16px_rgba(10,50,80,0.26)] active:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-1px_0_rgba(20,90,140,0.18),0_1px_0_#1d6fa3,0_2px_6px_rgba(10,50,80,0.2)] focus-visible:outline-[#0b2a3d]`;
+const mentorPillClassName = `${pillBase} bg-[linear-gradient(180deg,#8fd6ff_0%,#62c0f5_55%,#3aa8e8_100%)] text-[#0b2a3d] [text-shadow:0_1px_0_rgba(220,243,255,0.55)] shadow-[inset_0_2px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(20,90,140,0.18),0_3px_0_#1d6fa3,0_6px_12px_rgba(10,50,80,0.22)] hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.6),inset_0_-2px_0_rgba(20,90,140,0.18),0_4px_0_#1d6fa3,0_0_4px_rgba(235,249,255,0.9),0_0_18px_rgba(110,205,255,0.68),0_0_30px_rgba(70,180,250,0.62)] active:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-1px_0_rgba(20,90,140,0.18),0_1px_0_#1d6fa3,0_2px_6px_rgba(10,50,80,0.2)] focus-visible:outline-[#0b2a3d]`;
 
 // Leaf green, a richer green than the meadow behind it so it doesn't melt
 // into the grass: #b8e986 at the top to #6cbf3f at the bottom, on a dark
 // green edge (#3f7a22). Deep green #173a0f label: about 5.6:1 on the darkest
 // stop, AA.
-const volunteerPillClassName = `${pillBase} bg-[linear-gradient(180deg,#b8e986_0%,#8fd45e_55%,#6cbf3f_100%)] text-[#173a0f] [text-shadow:0_1px_0_rgba(235,255,215,0.55)] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),inset_0_-2px_0_rgba(50,100,20,0.18),0_3px_0_#3f7a22,0_6px_12px_rgba(30,60,10,0.22)] hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(50,100,20,0.18),0_4px_0_#3f7a22,0_8px_16px_rgba(30,60,10,0.26)] active:shadow-[inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-1px_0_rgba(50,100,20,0.18),0_1px_0_#3f7a22,0_2px_6px_rgba(30,60,10,0.2)] focus-visible:outline-[#173a0f]`;
-
+const volunteerPillClassName = `${pillBase} bg-[linear-gradient(180deg,#b8e986_0%,#8fd45e_55%,#6cbf3f_100%)] text-[#173a0f] [text-shadow:0_1px_0_rgba(235,255,215,0.55)] shadow-[inset_0_2px_0_rgba(255,255,255,0.5),inset_0_-2px_0_rgba(50,100,20,0.18),0_3px_0_#3f7a22,0_6px_12px_rgba(30,60,10,0.22)] hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(50,100,20,0.18),0_4px_0_#3f7a22,0_0_4px_rgba(242,255,228,0.9),0_0_18px_rgba(155,228,95,0.68),0_0_30px_rgba(115,202,62,0.62)] active:shadow-[inset_0_2px_0_rgba(255,255,255,0.35),inset_0_-1px_0_rgba(50,100,20,0.18),0_1px_0_#3f7a22,0_2px_6px_rgba(30,60,10,0.2)] focus-visible:outline-[#173a0f]`;
 function signupHref(next: string) {
   // Our own fixed paths, so no encoding needed; signup validates next anyway.
   return `/signup?next=${next}`;
