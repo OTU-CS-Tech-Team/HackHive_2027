@@ -114,6 +114,9 @@ const CONSENT_FIELDS = [
   "consent_mlh_share",
 ] as const;
 
+// A judge's "No" to Sunday. Never a stored value: getRoleErrors stops it submitting.
+const NO_SUNDAY = "no_sunday";
+
 const YES_NO = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
@@ -254,7 +257,10 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
   }
 
   if (role === "judge") {
-    if (!data.availability.includes("sun_judging")) errors.availability = JUDGE_AVAILABILITY_MESSAGE;
+    // "No" is kept in the form only, as NO_SUNDAY, so the radio stays ticked; it never submits.
+    if (data.availability.includes(NO_SUNDAY)) errors.availability = JUDGE_AVAILABILITY_MESSAGE;
+    else if (!data.availability.includes("sun_judging"))
+      errors.availability = "Let us know if you can come in person on Sunday, January 31";
   } else if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
   if (!data.tshirt_size) errors.tshirt_size = "T-shirt size is required";
 
@@ -874,13 +880,20 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
 
           <FormSection id={sectionId("availability")} title="Availability">
             {judge ? (
-              <CheckboxField
-                label="Yes, I can be there in person on Sunday, January 31 to judge"
+              <RadioGroupField
+                label="Are you available to judge in person on Sunday, January 31?"
                 name="availability"
-                checked={formData.availability.includes("sun_judging")}
-                onChange={(checked) => updateField("availability", checked ? ["sun_judging"] : [])}
+                value={
+                  formData.availability.includes("sun_judging")
+                    ? "yes"
+                    : formData.availability.includes(NO_SUNDAY)
+                      ? "no"
+                      : ""
+                }
+                onChange={(v) => updateField("availability", [v === "yes" ? "sun_judging" : NO_SUNDAY])}
+                options={YES_NO}
                 required
-                description="Judging takes place in person on the last day of HackHive, Sunday, January 31."
+                description="Judging takes place in person on the last day of HackHive."
                 error={errors.availability}
               />
             ) : (

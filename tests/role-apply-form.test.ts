@@ -59,7 +59,7 @@ describe('RoleApplyForm', () => {
     expect(judge).toContain('well-rounded judging panel');
     expect(judge).not.toContain('Emergency contact');
     expect(judge).not.toContain('Check-in desk');
-    expect(judge).toContain('Yes, I can be there in person on Sunday, January 31 to judge');
+    expect(judge).toContain('Are you available to judge in person on Sunday, January 31?');
     expect(judge).not.toContain('Pick every block you could make');
     expect(render('mentor')).not.toContain('Have you judged a hackathon before?');
     expect(render('mentor')).toContain('Pick every block you could make');
@@ -102,6 +102,9 @@ describe('getRoleErrors', () => {
 
   it('makes judges confirm they can come in person on Sunday', () => {
     expect(getRoleErrors({ ...complete, availability: [] }, 'judge')).toEqual({
+      availability: 'Let us know if you can come in person on Sunday, January 31',
+    });
+    expect(getRoleErrors({ ...complete, availability: ['no_sunday'] }, 'judge')).toEqual({
       availability: 'Judging happens in person on Sunday, January 31, so you need to be able to come',
     });
     // The other roles' blocks don't count for a judge.
