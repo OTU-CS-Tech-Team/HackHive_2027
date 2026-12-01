@@ -8,7 +8,7 @@ export async function requireTeamAccess() {
   const { data: { user }, error } = await session.auth.getUser();
   if (error || !user) redirect("/auth/login?next=/dashboard/team");
   // The database rule behind every team policy: admins and accepted hackers. Accepted
-  // mentors and volunteers get the rest of the dashboard, but not the teammate finder.
+  // judges, mentors and volunteers get the rest of the dashboard, but not the teammate finder.
   const { data: allowed, error: accessError } = await session.rpc("has_hub_access");
   if (accessError) return { ok: false as const };
   if (allowed !== true) redirect("/dashboard?tab=application");

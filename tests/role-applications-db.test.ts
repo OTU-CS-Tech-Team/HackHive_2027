@@ -74,6 +74,7 @@ beforeAll(async () => {
     create table public.item_requests(user_id uuid, status text, reviewed_by uuid, reviewed_at timestamptz, admin_note text);
   `);
   await db.exec(await migration('20261201000000_team_finder_hackers_only'));
+  await db.exec(await migration('20261202000000_judge_applications'));
   await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
     insert into public.reg_admins(user_id) values ('${ADMIN}');
     set role service_role;`);
@@ -82,11 +83,17 @@ beforeEach(async () => { await db.exec('truncate public.role_applications;'); })
 afterAll(async () => { await db.close(); });
 
 describe('role_applications', () => {
-  it('lets one person hold a mentor and a volunteer application', async () => {
+  it('lets one person hold a judge, a mentor and a volunteer application', async () => {
+    await insert({ role: 'judge', judged_before: true });
     await insert({ role: 'mentor' });
     await insert({ role: 'volunteer' });
-    const { rows } = await db.query<{ role: string }>('select role from public.role_applications order by role');
-    expect(rows.map((r) => r.role)).toEqual(['mentor', 'volunteer']);
+    const { rows } = await db.query<{ role: string; judged_before: boolean | null }>(
+      'select role, judged_before from public.role_applications order by role');
+    expect(rows).toEqual([
+      { role: 'judge', judged_before: true },
+      { role: 'mentor', judged_before: null },
+      { role: 'volunteer', judged_before: null },
+    ]);
   });
 
   it('refuses a second application for the same role', async () => {
@@ -94,8 +101,8 @@ describe('role_applications', () => {
     await expect(insert({ role: 'volunteer' })).rejects.toThrow(/role_applications_one_per_role/);
   });
 
-  it('refuses roles other than mentor and volunteer', async () => {
-    await expect(insert({ role: 'hacker' })).rejects.toThrow(/role/);
+  it('refuses roles other than judge, mentor and volunteer', async () => {
+    await expect(insert({ role: 'hacker' })).rejects.toThrow(/role_applications_role_check/);
   });
 
   it('refuses a reused submission id', async () => {
@@ -142,9 +149,17 @@ describe('role_applications', () => {
     });
   });
 
-  it('requires a resume from mentors but not volunteers', async () => {
-    await expect(insert({ role: 'mentor', resume_path: null })).rejects.toThrow(/role_applications_mentor_resume/);
+  it('requires a resume from mentors and judges but not volunteers', async () => {
+    await expect(insert({ role: 'mentor', resume_path: null })).rejects.toThrow(/role_applications_resume_required/);
+    await expect(insert({ role: 'judge', resume_path: null })).rejects.toThrow(/role_applications_resume_required/);
     await insert({ role: 'volunteer', resume_path: null });
+  });
+
+  it('opens the dashboard for an accepted judge too', async () => {
+    await insert({ role: 'judge', decision: 'accepted' });
+    const ok = await asUser(USER, async () =>
+      (await db.query<{ ok: boolean }>('select public.has_dashboard_access() as ok')).rows[0].ok);
+    expect(ok).toBe(true);
   });
 
   describe('hub access', () => {

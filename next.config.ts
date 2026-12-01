@@ -10,7 +10,8 @@ const nextConfig: NextConfig = {
   }),
   outputFileTracingIncludes: {
     "/apply": ["./src/lib/indemnification/template.pdf"],
-    // The mentor and volunteer submit actions fill the same form from their own routes.
+    // The judge, mentor and volunteer submit actions fill the same form from their own routes.
+    "/apply/judge": ["./src/lib/indemnification/template.pdf"],
     "/apply/mentor": ["./src/lib/indemnification/template.pdf"],
     "/apply/volunteer": ["./src/lib/indemnification/template.pdf"],
     // Email logos are attached to every email, and emails go out from several routes.

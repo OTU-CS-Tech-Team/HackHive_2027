@@ -8,7 +8,7 @@ import { RoleApplyForm } from "@/components/apply/RoleApplyForm";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
 import { ROLE_LABELS, type ApplicationRole } from "@/lib/application/role-schema";
 
-// Shared by /apply/mentor and /apply/volunteer, which differ only in role.
+// Shared by /apply/judge, /apply/mentor and /apply/volunteer, which differ only in role.
 
 async function getServerTime(): Promise<number> {
   await headers();

@@ -3,19 +3,19 @@ import { Suspense } from "react";
 import { RoleApplicationView, roleAffiliation } from "@/components/RoleApplicationView";
 import { loadAllByKeyset } from "@/lib/admin/applicants";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import type { ApplicationRole, RoleApplicationRow } from "@/lib/application/role-schema";
+import { ROLE_ADMIN_PATHS, type ApplicationRole, type RoleApplicationRow } from "@/lib/application/role-schema";
 import { formatDateTime } from "@/lib/time";
 import { ReviewNotice } from "../applicants/DecisionControls";
 import { DeleteButton, SelectBox, Selection } from "../Selection";
 import { deleteRoleApplications } from "./actions";
 import { RoleDecisionControls } from "./RoleDecisionControls";
 
-// /admin/mentors and /admin/volunteers: every submitted application for one
+// /admin/judges, /admin/mentors and /admin/volunteers: every submitted application for one
 // role, oldest first, searchable, each one expandable like the hacker list.
 
 const PAGE_SIZE = 1000;
 
-const HEADINGS: Record<ApplicationRole, string> = { mentor: "Mentors", volunteer: "Volunteers" };
+const HEADINGS: Record<ApplicationRole, string> = { judge: "Judges", mentor: "Mentors", volunteer: "Volunteers" };
 
 type SearchParams = Promise<{ q?: string | string[]; status?: string | string[] }>;
 
@@ -59,7 +59,7 @@ const bySubmitted = (a: RoleApplicationRow, b: RoleApplicationRow) =>
   Date.parse(a.submitted_at) - Date.parse(b.submitted_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 async function RoleApplicants({ role, searchParams }: { role: ApplicationRole; searchParams: SearchParams }) {
-  const path = role === "mentor" ? "/admin/mentors" : "/admin/volunteers";
+  const path = ROLE_ADMIN_PATHS[role];
   const session = await requireAdmin(path);
   const { q, status } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";

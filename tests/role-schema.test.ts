@@ -28,6 +28,23 @@ const mentor = {
   ...consents,
 };
 
+const judge = {
+  role: 'judge',
+  first_name: 'Margaret',
+  last_name: 'Hamilton',
+  phone: '4165550100',
+  otu_student: false,
+  organization: 'MIT',
+  job_title: 'Director',
+  expertise: ['ai_ml'],
+  linkedin_url: 'https://linkedin.com/in/margaret',
+  judged_before: true,
+  resume_path: 'user/judge-resume-1.pdf',
+  availability: ['sun_judging'],
+  tshirt_size: 'L',
+  ...consents,
+};
+
 const volunteer = {
   role: 'volunteer',
   first_name: 'Ada',
@@ -51,14 +68,17 @@ const errorPaths = (input: unknown) => {
 };
 
 describe('roleApplicationSchema', () => {
-  it('requires a resume from mentors only', () => {
+  it('requires a resume from mentors and judges only', () => {
     expect(errorPaths({ ...mentor, resume_path: null })).toEqual(['resume_path']);
     expect(errorPaths({ ...mentor, resume_path: '' })).toEqual(['resume_path']);
+    expect(errorPaths({ ...judge, resume_path: null })).toEqual(['resume_path']);
+    expect(errorPaths({ ...judge, resume_path: '' })).toEqual(['resume_path']);
     expect(roleApplicationSchema.safeParse({ ...volunteer, resume_path: null }).success).toBe(true);
     expect(roleApplicationSchema.safeParse({ ...volunteer, resume_path: 'user/volunteer-resume-1.pdf' }).success).toBe(true);
   });
 
-  it('accepts a complete mentor and a complete volunteer', () => {
+  it('accepts a complete judge, mentor and volunteer', () => {
+    expect(roleApplicationSchema.safeParse(judge).success).toBe(true);
     expect(roleApplicationSchema.safeParse(mentor).success).toBe(true);
     expect(roleApplicationSchema.safeParse(volunteer).success).toBe(true);
   });
@@ -105,6 +125,26 @@ describe('roleApplicationSchema', () => {
     expect(errorPaths({ ...mentor, linkedin_url: 'https://www.linkedin.com/in/grace', github_url: '' })).toEqual([]);
   });
 
+  it('asks judges for expertise, an organization and whether they have judged before', () => {
+    expect(errorPaths({ ...judge, expertise: [] })).toEqual(['expertise']);
+    expect(errorPaths({ ...judge, organization: '' })).toEqual(['organization']);
+    expect(errorPaths({ ...judge, judged_before: undefined })).toEqual(['judged_before']);
+    expect(errorPaths({ ...judge, judged_before: false })).toEqual([]);
+    expect(errorPaths({ ...judge, linkedin_url: 'https://example.com/me' })).toEqual(['linkedin_url']);
+  });
+
+  it('requires judges to confirm in-person Sunday judging', () => {
+    expect(errorPaths({ ...judge, availability: [] })).toEqual(['availability']);
+    expect(errorPaths({ ...judge, availability: ['sun_morning'] })).toEqual(['availability.0']);
+    expect(errorPaths({ ...mentor, availability: ['sun_judging'] })).toEqual(['availability.0']);
+  });
+
+  it('keeps the judged-before answer for judges only', () => {
+    const parsed = roleApplicationSchema.parse({ ...judge, judged_before: false });
+    expect(parsed.role === 'judge' && parsed.judged_before).toBe(false);
+    expect(roleApplicationSchema.parse({ ...mentor, judged_before: true })).not.toHaveProperty('judged_before');
+  });
+
   it('requires a volunteer emergency contact and the prior-experience answer', () => {
     expect(errorPaths({ ...volunteer, emergency_name: ' ', emergency_phone: '' }))
       .toEqual(expect.arrayContaining(['emergency_name', 'emergency_phone']));
@@ -128,6 +168,13 @@ describe('roleIndemnificationDetails', () => {
       .toEqual({ professionalRole: 'Volunteer', internal: true, affiliation: 'Ontario Tech University' });
     expect(roleIndemnificationDetails({ role: 'mentor', otu_student: false, organization: 'Ontario Tech University', job_title: 'Professor' }))
       .toEqual({ professionalRole: 'Mentor', internal: false, affiliation: 'Professor, Ontario Tech University' });
+  });
+
+  it('names judges and puts their job title in front of their organization', () => {
+    expect(roleIndemnificationDetails({ role: 'judge', otu_student: false, organization: 'MIT', job_title: 'Director' }))
+      .toEqual({ professionalRole: 'Judge', internal: false, affiliation: 'Director, MIT' });
+    expect(roleIndemnificationDetails({ role: 'judge', otu_student: true, organization: 'MIT', job_title: 'Director' }))
+      .toEqual({ professionalRole: 'Judge', internal: true, affiliation: 'Ontario Tech University' });
   });
 
   it('leaves job titles off volunteer affiliations', () => {

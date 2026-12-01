@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 
-export type ProfessionalRole = "Student" | "Mentor" | "Volunteer";
+export type ProfessionalRole = "Student" | "Judge" | "Mentor" | "Volunteer";
 
 export type IndemnificationApplicant = {
   firstName: string;

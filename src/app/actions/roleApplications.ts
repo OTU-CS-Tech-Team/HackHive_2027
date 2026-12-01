@@ -70,10 +70,12 @@ function toIndemnificationApplicant(fields: {
 }
 
 // Only the fields that apply to their answers are stored, so a volunteer row
-// never carries a hidden mentor answer and vice versa.
+// never carries a hidden judge or mentor answer and vice versa.
 function toRow(data: RoleApplication) {
   const student = data.otu_student;
-  const mentor = data.role === 'mentor' ? data : null;
+  // Judges and mentors share the professional questions (see isProfessionalRole).
+  const professional = data.role === 'judge' || data.role === 'mentor' ? data : null;
+  const judge = data.role === 'judge' ? data : null;
   const volunteer = data.role === 'volunteer' ? data : null;
   return {
     role: data.role,
@@ -86,15 +88,16 @@ function toRow(data: RoleApplication) {
     program: student ? data.program ?? null : null,
     year_of_study: student ? data.year_of_study ?? null : null,
     organization: student ? null : data.organization ?? null,
-    job_title: !student && mentor ? mentor.job_title ?? null : null,
-    expertise: mentor ? mentor.expertise : null,
+    job_title: !student && professional ? professional.job_title ?? null : null,
+    expertise: professional ? professional.expertise : null,
     tasks: volunteer ? volunteer.tasks : null,
     availability: data.availability,
-    linkedin_url: mentor?.linkedin_url ?? null,
-    github_url: mentor?.github_url ?? null,
+    linkedin_url: professional?.linkedin_url ?? null,
+    github_url: professional?.github_url ?? null,
     note: data.note || null,
     resume_path: data.resume_path || null,
     prior_experience: volunteer ? volunteer.prior_experience : null,
+    judged_before: judge ? judge.judged_before : null,
     tshirt_size: data.tshirt_size,
     dietary: data.dietary || null,
     accessibility: data.accessibility || null,
@@ -148,10 +151,10 @@ export async function previewRoleIndemnification(
 const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * A one-time upload link for a mentor's or volunteer's resume. Signed with the
+ * A one-time upload link for a judge's, mentor's or volunteer's resume. Signed with the
  * service role: the resumes bucket stops people uploading once their hacker
  * application is in (so reviewers see the resume that was submitted), and that
- * lock shouldn't stop a hacker also applying to mentor. The path is ours, in
+ * lock shouldn't stop a hacker also applying to mentor or judge. The path is ours, in
  * their own folder, and never replaces their hacker resume.
  */
 export async function getRoleResumeUploadUrl(role: ApplicationRole): Promise<GetResumeUploadUrlResult> {

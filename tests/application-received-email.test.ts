@@ -28,7 +28,7 @@ describe('sendApplicationReceivedEmail', () => {
     expect(email.attachments.map((a) => a.filename)).toContain('HackHive-2027-Indemnification-Form.pdf');
   });
 
-  it.each(['mentor', 'volunteer'] as const)('names the role for %s applications', async (role) => {
+  it.each(['judge', 'mentor', 'volunteer'] as const)('names the role for %s applications', async (role) => {
     await sendApplicationReceivedEmail('grace@example.com', { firstName: 'Grace', pdf: new Uint8Array([1]), role });
     const email = lastSent();
     expect(email.subject).toBe(`We got your HackHive ${role} application`);

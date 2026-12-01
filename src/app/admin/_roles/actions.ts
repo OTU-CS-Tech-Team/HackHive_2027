@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "../actions";
+import { ROLE_ADMIN_PATHS, isApplicationRole } from "@/lib/application/role-schema";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,7 +27,7 @@ async function isAdmin() {
 }
 
 /**
- * Sets a mentor's or volunteer's decision right away, or clears it with null.
+ * Sets a judge's, mentor's or volunteer's decision right away, or clears it with null.
  * Unlike hackers there are no waves: accepting unlocks their dashboard as soon
  * as it saves. Nobody is emailed.
  */
@@ -50,13 +51,13 @@ export async function setRoleDecision(id: string, decision: RoleDecision | null)
   }
   if (!data) return { ok: false, message: "That application no longer exists." };
 
-  revalidatePath(data.role === "mentor" ? "/admin/mentors" : "/admin/volunteers");
+  if (isApplicationRole(data.role)) revalidatePath(ROLE_ADMIN_PATHS[data.role]);
   revalidatePath("/admin");
   return { ok: true, message: DONE[decision ?? "cleared"] };
 }
 
 /**
- * Permanently deletes mentor or volunteer applications, their signed forms and resumes.
+ * Permanently deletes judge, mentor or volunteer applications, their signed forms and resumes.
  * Only the application: their account, and any hacker application or other
  * role they applied for, stay. (Deleting a hacker removes the whole account.)
  */

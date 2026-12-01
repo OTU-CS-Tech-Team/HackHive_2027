@@ -138,6 +138,16 @@ describe('indemnification form filler', () => {
     expect(lineAfter(pages[4], 'External Guest Signature')).toEqual(['Ada Lovelace']);
   });
 
+  it('prints the judge role and signs the guest block for an external judge', async () => {
+    const pages = await pageItems(await previewFilledForm(
+      { ...applicant('Ontario Tech University'), professionalRole: 'Judge', internal: false, affiliation: 'Director, MIT' },
+      at,
+    ));
+    expect(lineAfter(pages[1], 'Professional Title/Role')).toEqual(['Judge']);
+    expect(lineAfter(pages[1], 'Affiliation(s)')).toEqual(['Director, MIT']);
+    expect(lineAfter(pages[4], 'External Guest Signature')).toEqual(['Ada Lovelace']);
+  });
+
   // An Ontario Tech affiliation alone (alumni, staff) doesn't make someone internal.
   it('trusts the internal flag over the affiliation text', async () => {
     const pages = await pageItems(await previewFilledForm(

@@ -22,12 +22,15 @@ import { generateSubmissionId } from "@/lib/application/form-utils";
 import { FIELD_LIMITS } from "@/lib/constants";
 import {
   AVAILABILITY_OPTIONS,
+  JUDGE_AVAILABILITY_MESSAGE,
+  JUDGE_AVAILABILITY_OPTIONS,
   EXPERTISE_OPTIONS,
   ONTARIO_TECH,
   ROLE_FIELD_LIMITS,
   ROLE_LABELS,
   ROLE_YEAR_OF_STUDY_OPTIONS,
   TASK_OPTIONS,
+  isProfessionalRole,
   type ApplicationRole,
 } from "@/lib/application/role-schema";
 
@@ -51,6 +54,7 @@ export type RoleFormData = {
   resume_path: string | null;
   tasks: string[];
   prior_experience: YesNo;
+  judged_before: YesNo;
   emergency_name: string;
   emergency_phone: string;
   availability: string[];
@@ -84,6 +88,7 @@ const initialRoleFormData: RoleFormData = {
   resume_path: null,
   tasks: [],
   prior_experience: "",
+  judged_before: "",
   emergency_name: "",
   emergency_phone: "",
   availability: [],
@@ -109,6 +114,9 @@ const CONSENT_FIELDS = [
   "consent_mlh_share",
 ] as const;
 
+// A judge's "No" to Sunday. Never a stored value: getRoleErrors stops it submitting.
+const NO_SUNDAY = "no_sunday";
+
 const YES_NO = [
   { value: "yes", label: "Yes" },
   { value: "no", label: "No" },
@@ -123,12 +131,13 @@ type Step = {
 };
 
 function stepsFor(role: ApplicationRole): Step[] {
-  const mentor = role === "mentor";
+  const judge = role === "judge";
+  const professional = isProfessionalRole(role);
   return [
     {
       id: "about",
       title: "About you",
-      blurb: mentor
+      blurb: professional
         ? "The basics, and where you're coming from."
         : "The basics, and where you study or work.",
       sections: [
@@ -150,11 +159,13 @@ function stepsFor(role: ApplicationRole): Step[] {
     },
     {
       id: "help",
-      title: "How you'd help",
-      blurb: mentor
-        ? "What you know, and when you can be around to share it."
-        : "What you'd like to do, and when you can be there.",
-      sections: mentor
+      title: judge ? "How you'd judge" : "How you'd help",
+      blurb: judge
+        ? "What you know, whether you've judged before, and when you can be there."
+        : professional
+          ? "What you know, and when you can be around to share it."
+          : "What you'd like to do, and when you can be there.",
+      sections: professional
         ? [
             { id: "expertise", title: "Your expertise" },
             { id: "resume", title: "Resume" },
@@ -168,8 +179,19 @@ function stepsFor(role: ApplicationRole): Step[] {
             { id: "availability", title: "Availability" },
             { id: "logistics", title: "At the event" },
           ],
-      fields: mentor
-        ? ["expertise", "linkedin_url", "github_url", "note", "resume_path", "availability", "tshirt_size", "dietary", "accessibility"]
+      fields: professional
+        ? [
+            "expertise",
+            ...(judge ? (["judged_before"] as const) : []),
+            "linkedin_url",
+            "github_url",
+            "note",
+            "resume_path",
+            "availability",
+            "tshirt_size",
+            "dietary",
+            "accessibility",
+          ]
         : [
             "tasks",
             "prior_experience",
@@ -201,7 +223,7 @@ const LINKEDIN_PREFIXES = ["https://linkedin.com/", "https://www.linkedin.com/"]
 // Mirrors roleApplicationSchema, so most mistakes are caught before the server sees them.
 export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record<string, string> {
   const errors: Record<string, string> = {};
-  const mentor = role === "mentor";
+  const professional = isProfessionalRole(role);
 
   if (!data.first_name.trim()) errors.first_name = "First name is required";
   if (!data.last_name.trim()) errors.last_name = "Last name is required";
@@ -212,11 +234,14 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
     if (!ROLE_YEAR_OF_STUDY_OPTIONS.some((o) => o.value === data.year_of_study))
       errors.year_of_study = "Year of study is required";
   } else if (!data.organization.trim()) {
-    errors.organization = mentor ? "Organization is required" : "School or organization is required";
+    errors.organization = professional ? "Organization is required" : "School or organization is required";
   }
 
-  if (mentor) {
-    if (data.expertise.length === 0) errors.expertise = "Pick at least one area you can help with";
+  if (professional) {
+    if (data.expertise.length === 0)
+      errors.expertise = role === "judge" ? "Pick at least one area you can judge" : "Pick at least one area you can help with";
+    if (role === "judge" && !data.judged_before)
+      errors.judged_before = "Let us know if you have judged a hackathon before";
     if (!data.resume_path) errors.resume_path = "Resume is required";
     const linkedin = data.linkedin_url.trim();
     if (linkedin && !LINKEDIN_PREFIXES.some((p) => linkedin.startsWith(p)))
@@ -231,7 +256,12 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
     if (!data.emergency_phone.trim()) errors.emergency_phone = "Emergency contact phone is required";
   }
 
-  if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
+  if (role === "judge") {
+    // "No" is kept in the form only, as NO_SUNDAY, so the radio stays ticked; it never submits.
+    if (data.availability.includes(NO_SUNDAY)) errors.availability = JUDGE_AVAILABILITY_MESSAGE;
+    else if (!data.availability.includes("sun_judging"))
+      errors.availability = "Let us know if you can come in person on Sunday, January 31";
+  } else if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
   if (!data.tshirt_size) errors.tshirt_size = "T-shirt size is required";
 
   if (!data.consent_coc || !data.consent_privacy)
@@ -289,7 +319,8 @@ interface RoleApplyFormProps {
 
 export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, deadlineLabel }: RoleApplyFormProps) {
   const router = useRouter();
-  const mentor = role === "mentor";
+  const judge = role === "judge";
+  const professional = isProfessionalRole(role);
   const labels = ROLE_LABELS[role];
   const steps = stepsFor(role);
   const lastStep = steps.length - 1;
@@ -369,8 +400,8 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
         otu_student: formData.otu_student ? formData.otu_student === "yes" : null,
         organization: formData.organization,
         job_title: formData.job_title,
-        linkedin_url: mentor ? formData.linkedin_url : "",
-        github_url: mentor ? formData.github_url : "",
+        linkedin_url: professional ? formData.linkedin_url : "",
+        github_url: professional ? formData.github_url : "",
       });
       if (!result.ok) {
         setIndemnificationError("Couldn't open the form. Please try again.");
@@ -427,12 +458,13 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
           program: student ? formData.program : null,
           year_of_study: student ? formData.year_of_study : null,
           organization: student ? null : formData.organization,
-          ...(mentor
+          ...(professional
             ? {
                 job_title: student ? null : formData.job_title || null,
                 expertise: formData.expertise,
                 linkedin_url: formData.linkedin_url || null,
                 github_url: formData.github_url || null,
+                ...(judge && { judged_before: formData.judged_before === "yes" }),
               }
             : {
                 tasks: formData.tasks,
@@ -441,7 +473,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                 emergency_phone: formData.emergency_phone,
               }),
           // The volunteer note only shows after "Yes", so a hidden one isn't sent.
-          note: (mentor || formData.prior_experience === "yes" ? formData.note : "") || null,
+          note: (professional || formData.prior_experience === "yes" ? formData.note : "") || null,
           resume_path: formData.resume_path,
           availability: formData.availability,
           tshirt_size: formData.tshirt_size,
@@ -526,7 +558,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
         .filter(Boolean)
         .join(" · ")
     : notStudent
-      ? [mentor ? formData.job_title : "", formData.organization].filter((v) => v.trim()).join(", ")
+      ? [professional ? formData.job_title : "", formData.organization].filter((v) => v.trim()).join(", ")
       : "";
 
   return (
@@ -662,7 +694,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
               </div>
             )}
             {notStudent &&
-              (mentor ? (
+              (professional ? (
                 <div className="grid gap-5 sm:grid-cols-2">
                   <FormField
                     label="Organization"
@@ -705,18 +737,33 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
       {panel(
         1,
         <>
-          {mentor ? (
+          {professional ? (
             <FormSection id={sectionId("expertise")} title="Your expertise">
               <CheckboxGroupField
-                label="What can you help teams with?"
+                label={judge ? "Which areas could you judge?" : "What can you help teams with?"}
                 name="expertise"
                 value={formData.expertise}
                 onChange={(v) => updateField("expertise", v)}
                 options={EXPERTISE_OPTIONS}
                 required
-                description="Pick everything you'd be comfortable answering questions about."
+                description={
+                  judge
+                    ? "Pick everything you'd be comfortable scoring a project on."
+                    : "Pick everything you'd be comfortable answering questions about."
+                }
                 error={errors.expertise}
               />
+              {judge && (
+                <RadioGroupField
+                  label="Have you judged a hackathon before?"
+                  name="judged_before"
+                  value={formData.judged_before}
+                  onChange={(v) => updateField("judged_before", v as YesNo)}
+                  options={YES_NO}
+                  required
+                  error={errors.judged_before}
+                />
+              )}
               <div className="grid gap-5 sm:grid-cols-2">
                 <FormField
                   label="LinkedIn"
@@ -740,7 +787,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                 />
               </div>
               <TextareaField
-                label="What would you love to help a team with?"
+                label={judge ? "Anything else we should know?" : "What would you love to help a team with?"}
                 name="note"
                 value={formData.note}
                 onChange={(v) => updateField("note", v)}
@@ -819,27 +866,48 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
               value={formData.resume_path}
               onChange={(v) => updateField("resume_path", v)}
               getUploadUrl={() => getRoleResumeUploadUrl(role)}
-              optional={!mentor}
+              optional={!professional}
               description={
-                mentor
-                  ? "PDF only, max 5 MB. Helps us match you with teams working in your area."
-                  : "PDF only, max 5 MB. Not required, but it helps us place you."
+                judge
+                  ? "PDF only, max 5 MB. Helps us put together a well-rounded judging panel."
+                  : professional
+                    ? "PDF only, max 5 MB. Helps us match you with teams working in your area."
+                    : "PDF only, max 5 MB. Not required, but it helps us place you."
               }
               error={errors.resume_path}
             />
           </FormSection>
 
           <FormSection id={sectionId("availability")} title="Availability">
-            <CheckboxGroupField
-              label="When can you be there?"
-              name="availability"
-              value={formData.availability}
-              onChange={(v) => updateField("availability", v)}
-              options={AVAILABILITY_OPTIONS}
-              required
-              description="Pick every block you could make. You won't be asked to cover them all."
-              error={errors.availability}
-            />
+            {judge ? (
+              <RadioGroupField
+                label="Are you available to judge in person on Sunday, January 31?"
+                name="availability"
+                value={
+                  formData.availability.includes("sun_judging")
+                    ? "yes"
+                    : formData.availability.includes(NO_SUNDAY)
+                      ? "no"
+                      : ""
+                }
+                onChange={(v) => updateField("availability", [v === "yes" ? "sun_judging" : NO_SUNDAY])}
+                options={YES_NO}
+                required
+                description="Judging takes place in person on the last day of HackHive."
+                error={errors.availability}
+              />
+            ) : (
+              <CheckboxGroupField
+                label="When can you be there?"
+                name="availability"
+                value={formData.availability}
+                onChange={(v) => updateField("availability", v)}
+                options={AVAILABILITY_OPTIONS}
+                required
+                description="Pick every block you could make. You won't be asked to cover them all."
+                error={errors.availability}
+              />
+            )}
           </FormSection>
 
           <FormSection id={sectionId("logistics")} title="At the event">
@@ -893,7 +961,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                     ["Phone", formData.phone],
                     ["Pronouns", formData.pronouns],
                     ["Ontario Tech student", student ? "Yes" : notStudent ? "No" : ""],
-                    [student ? "Studying" : mentor ? "Works at" : "From", affiliationSummary],
+                    [student ? "Studying" : professional ? "Works at" : "From", affiliationSummary],
                   ]}
                 />
               </div>
@@ -904,14 +972,18 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                 </div>
                 <ReviewList
                   rows={
-                    mentor
+                    professional
                       ? [
                           ["Expertise", labelsFor(EXPERTISE_OPTIONS, formData.expertise)],
+                          [
+                            "Judged a hackathon before",
+                            formData.judged_before === "yes" ? "Yes" : formData.judged_before === "no" ? "No" : "",
+                          ],
                           ["LinkedIn", formData.linkedin_url],
                           ["GitHub", formData.github_url],
-                          ["Would love to help with", formData.note],
+                          [judge ? "Anything else" : "Would love to help with", formData.note],
                           ["Resume", formData.resume_path ? "Uploaded" : ""],
-                          ["Availability", labelsFor(AVAILABILITY_OPTIONS, formData.availability)],
+                          ["Availability", labelsFor(judge ? JUDGE_AVAILABILITY_OPTIONS : AVAILABILITY_OPTIONS, formData.availability)],
                           ["T-shirt", formData.tshirt_size],
                           ["Dietary", formData.dietary],
                           ["Accessibility", formData.accessibility],
