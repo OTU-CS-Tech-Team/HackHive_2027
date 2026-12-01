@@ -40,7 +40,7 @@ const judge = {
   linkedin_url: 'https://linkedin.com/in/margaret',
   judged_before: true,
   resume_path: 'user/judge-resume-1.pdf',
-  availability: ['sun_morning'],
+  availability: ['sun_judging'],
   tshirt_size: 'L',
   ...consents,
 };
@@ -131,6 +131,12 @@ describe('roleApplicationSchema', () => {
     expect(errorPaths({ ...judge, judged_before: undefined })).toEqual(['judged_before']);
     expect(errorPaths({ ...judge, judged_before: false })).toEqual([]);
     expect(errorPaths({ ...judge, linkedin_url: 'https://example.com/me' })).toEqual(['linkedin_url']);
+  });
+
+  it('requires judges to confirm in-person Sunday judging', () => {
+    expect(errorPaths({ ...judge, availability: [] })).toEqual(['availability']);
+    expect(errorPaths({ ...judge, availability: ['sun_morning'] })).toEqual(['availability.0']);
+    expect(errorPaths({ ...mentor, availability: ['sun_judging'] })).toEqual(['availability.0']);
   });
 
   it('keeps the judged-before answer for judges only', () => {

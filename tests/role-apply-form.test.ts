@@ -59,7 +59,10 @@ describe('RoleApplyForm', () => {
     expect(judge).toContain('well-rounded judging panel');
     expect(judge).not.toContain('Emergency contact');
     expect(judge).not.toContain('Check-in desk');
+    expect(judge).toContain('Yes, I can be there in person on Sunday, January 31 to judge');
+    expect(judge).not.toContain('Pick every block you could make');
     expect(render('mentor')).not.toContain('Have you judged a hackathon before?');
+    expect(render('mentor')).toContain('Pick every block you could make');
   });
 
   it('shows the closed screen past the deadline', () => {
@@ -69,8 +72,9 @@ describe('RoleApplyForm', () => {
 
 describe('getRoleErrors', () => {
   it('passes complete judge, mentor and volunteer answers', () => {
-    expect(getRoleErrors(complete, 'judge')).toEqual({});
-    expect(getRoleErrors({ ...complete, resume_path: null }, 'judge')).toEqual({ resume_path: 'Resume is required' });
+    const judge = { ...complete, availability: ['sun_judging'] };
+    expect(getRoleErrors(judge, 'judge')).toEqual({});
+    expect(getRoleErrors({ ...judge, resume_path: null }, 'judge')).toEqual({ resume_path: 'Resume is required' });
     expect(getRoleErrors(complete, 'mentor')).toEqual({});
     expect(getRoleErrors(complete, 'volunteer')).toEqual({});
     expect(getRoleErrors({ ...complete, resume_path: null }, 'mentor')).toEqual({ resume_path: 'Resume is required' });
@@ -85,7 +89,7 @@ describe('getRoleErrors', () => {
 
   it('checks only the fields each role is asked', () => {
     const empty = { ...complete, expertise: [], tasks: [], emergency_name: '', prior_experience: '' as const, judged_before: '' as const };
-    expect(Object.keys(getRoleErrors(empty, 'judge'))).toEqual(['expertise', 'judged_before']);
+    expect(Object.keys(getRoleErrors({ ...empty, availability: ['sun_judging'] }, 'judge'))).toEqual(['expertise', 'judged_before']);
     expect(Object.keys(getRoleErrors(empty, 'mentor'))).toEqual(['expertise']);
     expect(Object.keys(getRoleErrors(empty, 'volunteer'))).toEqual(['tasks', 'prior_experience', 'emergency_name']);
   });
@@ -93,6 +97,14 @@ describe('getRoleErrors', () => {
   it('uses the hacker link rules', () => {
     expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g', github_url: 'https://github.com/g' }, 'mentor')))
       .toEqual(['linkedin_url']);
-    expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g' }, 'judge'))).toEqual(['linkedin_url']);
+    expect(Object.keys(getRoleErrors({ ...complete, availability: ['sun_judging'], linkedin_url: 'https://x.com/g' }, 'judge'))).toEqual(['linkedin_url']);
+  });
+
+  it('makes judges confirm they can come in person on Sunday', () => {
+    expect(getRoleErrors({ ...complete, availability: [] }, 'judge')).toEqual({
+      availability: 'Judging happens in person on Sunday, January 31, so you need to be able to come',
+    });
+    // The other roles' blocks don't count for a judge.
+    expect(Object.keys(getRoleErrors({ ...complete, availability: ['sun_morning'] }, 'judge'))).toEqual(['availability']);
   });
 });

@@ -78,6 +78,16 @@ export const AVAILABILITY_OPTIONS = [
   { value: 'sun_morning', label: 'Sunday morning (Jan 31)' },
 ] as const;
 
+// Judges are only needed for judging on the last day, in person, so they confirm
+// that one block instead of picking from the list above. Stored in the same
+// availability column, so admins see it like any other block.
+export const JUDGE_AVAILABILITY_OPTIONS = [
+  { value: 'sun_judging', label: 'Sunday, January 31, in person for judging' },
+] as const;
+
+export const JUDGE_AVAILABILITY_MESSAGE =
+  'Judging happens in person on Sunday, January 31, so you need to be able to come';
+
 // Ontario Tech students can be in grad school too, so "Graduate" is offered here.
 export const ROLE_YEAR_OF_STUDY_OPTIONS = [...YEAR_OF_STUDY_OPTIONS, { value: '6', label: 'Graduate' }] as const;
 
@@ -177,6 +187,7 @@ export const judgeApplicationSchema = z
     ...commonFields,
     ...professionalFields,
     expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can judge'),
+    availability: pickList(JUDGE_AVAILABILITY_OPTIONS, JUDGE_AVAILABILITY_MESSAGE),
     judged_before: yesNo('Let us know if you have judged a hackathon before'),
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
@@ -244,7 +255,7 @@ export function roleIndemnificationDetails(fields: {
 }
 
 export function availabilityLabel(value: string): string {
-  return AVAILABILITY_OPTIONS.find((o) => o.value === value)?.label ?? value;
+  return [...AVAILABILITY_OPTIONS, ...JUDGE_AVAILABILITY_OPTIONS].find((o) => o.value === value)?.label ?? value;
 }
 
 const labelFrom = (options: readonly { value: string; label: string }[]) => (value: string) =>

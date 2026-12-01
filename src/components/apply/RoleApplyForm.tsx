@@ -22,6 +22,8 @@ import { generateSubmissionId } from "@/lib/application/form-utils";
 import { FIELD_LIMITS } from "@/lib/constants";
 import {
   AVAILABILITY_OPTIONS,
+  JUDGE_AVAILABILITY_MESSAGE,
+  JUDGE_AVAILABILITY_OPTIONS,
   EXPERTISE_OPTIONS,
   ONTARIO_TECH,
   ROLE_FIELD_LIMITS,
@@ -251,7 +253,9 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
     if (!data.emergency_phone.trim()) errors.emergency_phone = "Emergency contact phone is required";
   }
 
-  if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
+  if (role === "judge") {
+    if (!data.availability.includes("sun_judging")) errors.availability = JUDGE_AVAILABILITY_MESSAGE;
+  } else if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
   if (!data.tshirt_size) errors.tshirt_size = "T-shirt size is required";
 
   if (!data.consent_coc || !data.consent_privacy)
@@ -869,16 +873,28 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
           </FormSection>
 
           <FormSection id={sectionId("availability")} title="Availability">
-            <CheckboxGroupField
-              label="When can you be there?"
-              name="availability"
-              value={formData.availability}
-              onChange={(v) => updateField("availability", v)}
-              options={AVAILABILITY_OPTIONS}
-              required
-              description="Pick every block you could make. You won't be asked to cover them all."
-              error={errors.availability}
-            />
+            {judge ? (
+              <CheckboxField
+                label="Yes, I can be there in person on Sunday, January 31 to judge"
+                name="availability"
+                checked={formData.availability.includes("sun_judging")}
+                onChange={(checked) => updateField("availability", checked ? ["sun_judging"] : [])}
+                required
+                description="Judging takes place in person on the last day of HackHive, Sunday, January 31."
+                error={errors.availability}
+              />
+            ) : (
+              <CheckboxGroupField
+                label="When can you be there?"
+                name="availability"
+                value={formData.availability}
+                onChange={(v) => updateField("availability", v)}
+                options={AVAILABILITY_OPTIONS}
+                required
+                description="Pick every block you could make. You won't be asked to cover them all."
+                error={errors.availability}
+              />
+            )}
           </FormSection>
 
           <FormSection id={sectionId("logistics")} title="At the event">
@@ -954,7 +970,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                           ["GitHub", formData.github_url],
                           [judge ? "Anything else" : "Would love to help with", formData.note],
                           ["Resume", formData.resume_path ? "Uploaded" : ""],
-                          ["Availability", labelsFor(AVAILABILITY_OPTIONS, formData.availability)],
+                          ["Availability", labelsFor(judge ? JUDGE_AVAILABILITY_OPTIONS : AVAILABILITY_OPTIONS, formData.availability)],
                           ["T-shirt", formData.tshirt_size],
                           ["Dietary", formData.dietary],
                           ["Accessibility", formData.accessibility],

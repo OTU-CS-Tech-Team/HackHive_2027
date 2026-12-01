@@ -132,7 +132,7 @@ const judgeFields = {
   judged_before: false,
   note: 'Happy to judge on Sunday',
   resume_path: JUDGE_RESUME,
-  availability: ['sun_morning'],
+  availability: ['sun_judging'],
   tshirt_size: 'L',
   ...consents,
 };
