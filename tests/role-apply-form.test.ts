@@ -11,7 +11,7 @@ vi.mock('@/app/actions/roleApplications', () => ({ previewRoleIndemnification: v
 import { RoleApplyForm, getRoleErrors, type RoleFormData } from '@/components/apply/RoleApplyForm';
 
 const props = { userEmail: 'grace@example.com', serverNow: 1_800_000_000_000, deadlinePassed: false, deadlineLabel: 'Due soon' };
-const render = (role: 'mentor' | 'volunteer', deadlinePassed = false) =>
+const render = (role: 'judge' | 'mentor' | 'volunteer', deadlinePassed = false) =>
   renderToStaticMarkup(createElement(RoleApplyForm, { ...props, role, deadlinePassed }));
 
 const complete: RoleFormData = {
@@ -19,7 +19,7 @@ const complete: RoleFormData = {
   otu_student: 'no', program: '', year_of_study: '', organization: 'Navy', job_title: '',
   expertise: ['web'], linkedin_url: '', github_url: '', note: '',
   resume_path: 'user/mentor-resume-1.pdf',
-  tasks: ['food'], prior_experience: 'no', emergency_name: 'Mary', emergency_phone: '4165550111',
+  tasks: ['food'], prior_experience: 'no', judged_before: 'no', emergency_name: 'Mary', emergency_phone: '4165550111',
   availability: ['sat_morning'], tshirt_size: 'M', dietary: '', accessibility: '',
   consent_coc: true, consent_privacy: true, consent_indemnification: true, consent_esignature: true,
   consent_mlh_coc: true, consent_mlh_share: true, consent_mlh_emails: false,
@@ -27,6 +27,7 @@ const complete: RoleFormData = {
 
 describe('RoleApplyForm', () => {
   it.each([
+    ['judge', 'Apply as a Judge', 'rgba(173,128,242,0.28)'],
     ['mentor', 'Apply as a Mentor', 'rgba(98,192,245,0.34)'],
     ['volunteer', 'Apply as a Volunteer', 'rgba(79,143,58,0.26)'],
   ] as const)('renders the %s form in the application shell', (role, title, glow) => {
@@ -50,13 +51,26 @@ describe('RoleApplyForm', () => {
     expect(volunteer).not.toContain('Pitching &amp; business');
   });
 
+  it('asks judges for expertise, judging experience and a resume, with no volunteer questions', () => {
+    const judge = render('judge');
+    expect(judge).toContain('Which areas could you judge?');
+    expect(judge).toContain('Pitching &amp; business');
+    expect(judge).toContain('Have you judged a hackathon before?');
+    expect(judge).toContain('well-rounded judging panel');
+    expect(judge).not.toContain('Emergency contact');
+    expect(judge).not.toContain('Check-in desk');
+    expect(render('mentor')).not.toContain('Have you judged a hackathon before?');
+  });
+
   it('shows the closed screen past the deadline', () => {
     expect(render('mentor', true)).toContain('Applications are closed');
   });
 });
 
 describe('getRoleErrors', () => {
-  it('passes complete mentor and volunteer answers', () => {
+  it('passes complete judge, mentor and volunteer answers', () => {
+    expect(getRoleErrors(complete, 'judge')).toEqual({});
+    expect(getRoleErrors({ ...complete, resume_path: null }, 'judge')).toEqual({ resume_path: 'Resume is required' });
     expect(getRoleErrors(complete, 'mentor')).toEqual({});
     expect(getRoleErrors(complete, 'volunteer')).toEqual({});
     expect(getRoleErrors({ ...complete, resume_path: null }, 'mentor')).toEqual({ resume_path: 'Resume is required' });
@@ -70,7 +84,8 @@ describe('getRoleErrors', () => {
   });
 
   it('checks only the fields each role is asked', () => {
-    const empty = { ...complete, expertise: [], tasks: [], emergency_name: '', prior_experience: '' as const };
+    const empty = { ...complete, expertise: [], tasks: [], emergency_name: '', prior_experience: '' as const, judged_before: '' as const };
+    expect(Object.keys(getRoleErrors(empty, 'judge'))).toEqual(['expertise', 'judged_before']);
     expect(Object.keys(getRoleErrors(empty, 'mentor'))).toEqual(['expertise']);
     expect(Object.keys(getRoleErrors(empty, 'volunteer'))).toEqual(['tasks', 'prior_experience', 'emergency_name']);
   });
@@ -78,5 +93,6 @@ describe('getRoleErrors', () => {
   it('uses the hacker link rules', () => {
     expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g', github_url: 'https://github.com/g' }, 'mentor')))
       .toEqual(['linkedin_url']);
+    expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g' }, 'judge'))).toEqual(['linkedin_url']);
   });
 });

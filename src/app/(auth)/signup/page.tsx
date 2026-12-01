@@ -11,7 +11,7 @@ interface SignupPageProps {
 
 export default async function SignupPage({ searchParams }: SignupPageProps) {
   const params = await searchParams;
-  // The hero's mentor and volunteer buttons send people here with next set.
+  // The hero's judge, mentor and volunteer buttons send people here with next set.
   const next = params.next && isValidRedirectPath(params.next) ? params.next : "/apply";
 
   const verifiedUser = await getVerifiedUser();

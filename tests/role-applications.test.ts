@@ -23,6 +23,7 @@ import { getRoleResumeUploadUrl, previewRoleIndemnification, submitRoleApplicati
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const SUBMISSION_ID = '22222222-2222-4222-8222-222222222222';
 const MENTOR_RESUME = `${USER_ID}/mentor-resume-33333333-3333-4333-8333-333333333333.pdf`;
+const JUDGE_RESUME = `${USER_ID}/judge-resume-55555555-5555-4555-8555-555555555555.pdf`;
 
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
 process.env.RATE_LIMIT_HASH_SECRET = 'test-secret';
@@ -119,6 +120,23 @@ const mentorFields = {
   ...consents,
 };
 
+const judgeFields = {
+  first_name: 'Margaret',
+  last_name: 'Hamilton',
+  phone: '4165550100',
+  otu_student: false,
+  organization: 'MIT',
+  job_title: 'Director',
+  expertise: ['ai_ml', 'pitching_business'],
+  linkedin_url: 'https://www.linkedin.com/in/margaret',
+  judged_before: false,
+  note: 'Happy to judge on Sunday',
+  resume_path: JUDGE_RESUME,
+  availability: ['sun_morning'],
+  tshirt_size: 'L',
+  ...consents,
+};
+
 const volunteerFields = {
   first_name: 'Ada',
   last_name: 'Lovelace',
@@ -137,10 +155,12 @@ const volunteerFields = {
   ...consents,
 };
 
-const submit = (role: 'mentor' | 'volunteer', overrides: Partial<Parameters<typeof submitRoleApplication>[0]> = {}) =>
+const FIELDS = { judge: judgeFields, mentor: mentorFields, volunteer: volunteerFields };
+
+const submit = (role: 'judge' | 'mentor' | 'volunteer', overrides: Partial<Parameters<typeof submitRoleApplication>[0]> = {}) =>
   submitRoleApplication({
     role,
-    fields: role === 'mentor' ? mentorFields : volunteerFields,
+    fields: FIELDS[role],
     turnstileToken: 'token',
     startedAt: Date.now() - 60_000,
     submissionId: SUBMISSION_ID,
@@ -181,6 +201,7 @@ describe('submitRoleApplication', () => {
       tasks: null,
       emergency_name: null,
       prior_experience: null,
+      judged_before: null,
       linkedin_url: 'https://linkedin.com/in/grace',
       resume_path: MENTOR_RESUME,
       consent_mlh_emails: false,
@@ -191,6 +212,56 @@ describe('submitRoleApplication', () => {
     expect(await pageText(bytes, 4)).toContain('Grace Hopper');
     expect(sendApplicationReceivedEmail).toHaveBeenCalledWith('Grace@Example.com', { firstName: 'Grace', pdf: bytes, role: 'mentor' });
     expect(revalidatePath).toHaveBeenCalledWith('/apply/mentor');
+  });
+
+  it('stores a judge application with their expertise, judging answer and resume', async () => {
+    const { inserts, upload } = setup({
+      resumeFiles: [{ name: JUDGE_RESUME.split('/')[1], metadata: { mimetype: 'application/pdf', size: 1000 } }],
+    });
+
+    expect(await submit('judge')).toMatchObject({ ok: true, applicationId: 'role-app-1' });
+    expect(inserts[0]).toMatchObject({
+      role: 'judge',
+      otu_student: false,
+      organization: 'MIT',
+      job_title: 'Director',
+      program: null,
+      expertise: ['ai_ml', 'pitching_business'],
+      judged_before: false,
+      tasks: null,
+      prior_experience: null,
+      emergency_name: null,
+      linkedin_url: 'https://www.linkedin.com/in/margaret',
+      note: 'Happy to judge on Sunday',
+      resume_path: JUDGE_RESUME,
+    });
+    const [path, bytes] = upload.mock.calls[0] as unknown as [string, Uint8Array];
+    expect(path).toBe(`${USER_ID}/judge-${SUBMISSION_ID}.pdf`);
+    expect(await pageText(bytes, 1)).toContain('Judge');
+    expect(await pageText(bytes, 1)).toContain('Director, MIT');
+    expect(await pageText(bytes, 4)).toContain('Margaret Hamilton');
+    expect(sendApplicationReceivedEmail).toHaveBeenCalledWith('Grace@Example.com', { firstName: 'Margaret', pdf: bytes, role: 'judge' });
+    expect(revalidatePath).toHaveBeenCalledWith('/apply/judge');
+  });
+
+  it('signs a student judge as internal', async () => {
+    const { inserts, upload } = setup({
+      resumeFiles: [{ name: JUDGE_RESUME.split('/')[1], metadata: { mimetype: 'application/pdf', size: 1000 } }],
+    });
+    const fields = { ...judgeFields, otu_student: true, program: 'Computer Science', year_of_study: '6' };
+
+    expect(await submit('judge', { fields })).toMatchObject({ ok: true });
+    expect(inserts[0]).toMatchObject({ otu_student: true, organization: null, job_title: null, program: 'Computer Science' });
+    const [, bytes] = upload.mock.calls[0] as unknown as [string, Uint8Array];
+    expect(await pageText(bytes, 1)).toContain('Ontario Tech University');
+    expect(await pageText(bytes, 4)).not.toContain('Margaret Hamilton');
+  });
+
+  it('asks judges whether they have judged before', async () => {
+    const { calls } = setup();
+    const result = await submit('judge', { fields: { ...judgeFields, judged_before: undefined } });
+    expect(result.ok === false && Object.keys(result.fieldErrors ?? {})).toEqual(['judged_before']);
+    expect(calls).toEqual([]);
   });
 
   it('stores a student volunteer as internal with no guest signature', async () => {
@@ -211,6 +282,7 @@ describe('submitRoleApplication', () => {
       emergency_name: 'Charles Babbage',
       emergency_phone: '4165550111',
       linkedin_url: null,
+      judged_before: null,
     });
     const [path, bytes] = upload.mock.calls[0] as unknown as [string, Uint8Array];
     expect(path).toBe(`${USER_ID}/volunteer-${SUBMISSION_ID}.pdf`);
@@ -333,6 +405,20 @@ describe('role resumes', () => {
     expect(calls).toEqual([]);
   });
 
+  it('requires a resume from judges', async () => {
+    const { calls } = setup();
+    const result = await submit('judge', { fields: { ...judgeFields, resume_path: null } });
+    expect(result).toMatchObject({ ok: false, code: 'validation', fieldErrors: { resume_path: ['Resume is required'] } });
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a mentor resume on a judge application", async () => {
+    const { calls } = setup();
+    const result = await submit('judge', { fields: { ...judgeFields, resume_path: MENTOR_RESUME } });
+    expect(result).toMatchObject({ ok: false, fieldErrors: { resume_path: ['Invalid resume. Please upload it again.'] } });
+    expect(calls).not.toContain('insert');
+  });
+
   it('lets volunteers skip the resume', async () => {
     const { inserts } = setup();
     expect(await submit('volunteer')).toMatchObject({ ok: true });
@@ -364,11 +450,11 @@ describe('role resumes', () => {
     expect(calls).toEqual([]);
   });
 
-  it("signs uploads into the applicant's own folder, named for the role", async () => {
+  it.each(['judge', 'volunteer'] as const)("signs %s uploads into the applicant's own folder, named for the role", async (role) => {
     setup();
-    const result = await getRoleResumeUploadUrl('volunteer');
+    const result = await getRoleResumeUploadUrl(role);
     expect(result.ok).toBe(true);
-    expect(result.ok && result.path).toMatch(new RegExp(`^${USER_ID}/volunteer-resume-[0-9a-f-]{36}[.]pdf$`));
+    expect(result.ok && result.path).toMatch(new RegExp(`^${USER_ID}/${role}-resume-[0-9a-f-]{36}[.]pdf$`));
   });
 });
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { createServiceClient } from '@/lib/supabase/server';
 
-// A mentor's or volunteer's signed form. Like the hacker route: the bucket's
+// A judge's, mentor's or volunteer's signed form. Like the hacker route: the bucket's
 // admin policy only covers reg_admins, so sign with the service role after the admin check.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin('/admin/mentors');

@@ -12,7 +12,7 @@ interface ResumeUploadProps {
   onChange: (path: string | null) => void;
   disabled?: boolean;
   error?: string;
-  /** Where the upload link comes from. Hackers use the default; mentors and volunteers pass their own. */
+  /** Where the upload link comes from. Hackers use the default; judges, mentors and volunteers pass their own. */
   getUploadUrl?: () => Promise<GetResumeUploadUrlResult>;
   optional?: boolean;
   description?: string;

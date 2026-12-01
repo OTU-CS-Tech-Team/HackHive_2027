@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Resend } from 'resend';
+import type { ApplicationRole } from '@/lib/application/role-schema';
 
 // Sends HackHive's own emails (application and item request updates) through Resend, the same way
 // the CS Club website does. Supabase only sends its fixed sign-in emails, not these.
@@ -195,13 +196,13 @@ async function sendEmail(
 }
 
 // Sent when a hacker submits their application, with the indemnification form they signed attached.
-// role is set for mentor and volunteer applications; hackers leave it out.
+// role is set for judge, mentor and volunteer applications; hackers leave it out.
 export function sendApplicationReceivedEmail(
   to: string,
-  { firstName, pdf, role }: { firstName: string; pdf: Uint8Array; role?: 'mentor' | 'volunteer' },
+  { firstName, pdf, role }: { firstName: string; pdf: Uint8Array; role?: ApplicationRole },
 ) {
   const thanks = role ? `Thanks for applying to ${role} at HackHive 2027!` : 'Thanks for applying to HackHive 2027!';
-  // Hackers get a decision email when their wave goes out; mentors and volunteers don't (yet).
+  // Hackers get a decision email when their wave goes out; judges, mentors and volunteers don't (yet).
   const next = role ? ". If we feel there's a fit, we'll be in touch." : ", and we'll email you once a decision has been made.";
   const body = `${thanks} Your application is in${next}`;
   const attached = 'A copy of the indemnification form you signed is attached for your records.';

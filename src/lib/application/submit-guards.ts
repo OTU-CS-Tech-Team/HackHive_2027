@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import type { z } from 'zod';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 
-// Checks shared by every application submit (hacker, mentor, volunteer). Not a
+// Checks shared by every application submit (hacker, judge, mentor, volunteer). Not a
 // 'use server' file, so none of these become callable server actions; only the
 // action files import them.
 

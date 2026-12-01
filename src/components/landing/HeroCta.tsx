@@ -18,6 +18,12 @@ const ctaClassName =
 const pillBase =
   "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[1rem] font-bold tracking-[0.01em] transition-[box-shadow,transform] duration-150 hover:-translate-y-px active:translate-y-[2px] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none lg:min-h-12 lg:px-6 lg:text-[1.05rem]";
 
+// Lavender, after the meadow's purple flowers and kept clear of the blue and
+// green pills beside it: #e0ccff at the top through #c7a3fa to #ad80f2 at the
+// bottom, on a deep violet edge (#6b3fb8). Deep purple #2b1052 label: about
+// 5.5:1 on the darkest stop, AA.
+const judgePillClassName = `${pillBase} bg-[linear-gradient(180deg,#e0ccff_0%,#c7a3fa_55%,#ad80f2_100%)] text-[#2b1052] [text-shadow:0_1px_0_rgba(245,235,255,0.55)] shadow-[inset_0_2px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(80,40,140,0.18),0_3px_0_#6b3fb8,0_6px_12px_rgba(40,15,80,0.22)] hover:shadow-[inset_0_2px_0_rgba(255,255,255,0.6),inset_0_-2px_0_rgba(80,40,140,0.18),0_4px_0_#6b3fb8,0_0_4px_rgba(248,240,255,0.9),0_0_18px_rgba(200,160,255,0.68),0_0_30px_rgba(170,120,245,0.62)] active:shadow-[inset_0_2px_0_rgba(255,255,255,0.4),inset_0_-1px_0_rgba(80,40,140,0.18),0_1px_0_#6b3fb8,0_2px_6px_rgba(40,15,80,0.2)] focus-visible:outline-[#2b1052]`;
+
 // Sky blue, lighter at the top (#8fd6ff) to deeper at the bottom (#3aa8e8),
 // on a dark blue edge (#1d6fa3). Navy #0b2a3d label: about 5.6:1 on the
 // darkest stop, AA.
@@ -34,6 +40,7 @@ function signupHref(next: string) {
 }
 
 function CtaGroup({ signedIn }: { signedIn: boolean }) {
+  const judgeHref = signedIn ? "/apply/judge" : signupHref("/apply/judge");
   const mentorHref = signedIn ? "/apply/mentor" : signupHref("/apply/mentor");
   const volunteerHref = signedIn ? "/apply/volunteer" : signupHref("/apply/volunteer");
 
@@ -43,6 +50,9 @@ function CtaGroup({ signedIn }: { signedIn: boolean }) {
         {signedIn ? "My Application" : "Apply as a Hacker"}
       </Link>
       <div className="mt-5 flex flex-wrap justify-center gap-3 md:justify-start">
+        <Link href={judgeHref} className={judgePillClassName}>
+          Apply as a Judge
+        </Link>
         <Link href={mentorHref} className={mentorPillClassName}>
           Apply as a Mentor
         </Link>

@@ -9,6 +9,7 @@ import {
   ChartColumn,
   Cpu,
   EyeOff,
+  Gavel,
   GraduationCap,
   Handshake,
   HeartHandshake,
@@ -54,8 +55,9 @@ const GROUPS: { title?: string; links: NavLink[] }[] = [
     ],
   },
   {
-    title: "Mentors & volunteers",
+    title: "Judges, mentors & volunteers",
     links: [
+      { href: "/admin/judges", label: "Judges", icon: Gavel },
       { href: "/admin/mentors", label: "Mentors", icon: GraduationCap },
       { href: "/admin/volunteers", label: "Volunteers", icon: HeartHandshake },
     ],

@@ -13,7 +13,7 @@ async function requireHubUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in");
-  // Accepted hackers, mentors and volunteers (and admins), the same rule as the dashboard's tabs.
+  // Accepted hackers, judges, mentors and volunteers (and admins), the same rule as the dashboard's tabs.
   const { data: hasDashboardAccess } = await supabase.rpc("has_dashboard_access");
   if (!hasDashboardAccess) throw new Error("Only accepted applicants can do this");
   return { supabase, user };
@@ -47,7 +47,7 @@ export async function saveProfile(formData: FormData) {
   const { supabase, user } = await requireHubUser();
   try {
     // Listing yourself is part of the teammate finder: accepted hackers (and admins) only.
-    // Mentors and volunteers don't see the checkbox; a stray "on" from them is dropped.
+    // Judges, mentors and volunteers don't see the checkbox; a stray "on" from them is dropped.
     const wantsListing = formData.get("looking_for_team") === "on";
     const lookingForTeam = wantsListing && (await supabase.rpc("has_hub_access")).data === true;
     if (lookingForTeam) {

@@ -3,7 +3,7 @@
 import { CheckboxField } from "./CheckboxField";
 import { linkClass } from "./styles";
 
-// Pieces every application form (hacker, mentor, volunteer) shares on its
+// Pieces every application form (hacker, judge, mentor, volunteer) shares on its
 // agreements step, so the wording only lives in one place.
 
 export const TSHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;

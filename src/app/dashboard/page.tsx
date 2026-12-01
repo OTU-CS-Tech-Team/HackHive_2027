@@ -123,7 +123,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   );
 }
 
-// Every application they've made: hacker, mentor and volunteer each get their own card.
+// Every application they've made: hacker, judge, mentor and volunteer each get their own card.
 async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
   const [result, { data: roleRows, error: roleError }] = await Promise.all([
     getMyApplication(),
@@ -152,7 +152,7 @@ async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId
       )}
       {roleError && (
         <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Your mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+          Your judge, mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
         </p>
       )}
       {roleApps.map((app) => (
@@ -411,7 +411,7 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-// teamFinder: accepted hackers and admins. Mentors and volunteers get the profile without the teammate bits.
+// teamFinder: accepted hackers and admins. Judges, mentors and volunteers get the profile without the teammate bits.
 async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),

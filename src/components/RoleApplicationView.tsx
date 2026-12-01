@@ -5,16 +5,17 @@ import {
   ROLE_LABELS,
   availabilityLabel,
   expertiseLabel,
+  isProfessionalRole,
   taskLabel,
   type ApplicationRole,
   type RoleApplicationRow,
 } from "@/lib/application/role-schema";
 import { formatDay } from "@/lib/time";
 
-// Mentor and volunteer applications, read-only. The same building blocks as the
+// Judge, mentor and volunteer applications, read-only. The same building blocks as the
 // hacker ApplicationView, so admins and applicants see one consistent layout.
 
-const ROLE_NAMES: Record<ApplicationRole, string> = { mentor: "Mentor", volunteer: "Volunteer" };
+const ROLE_NAMES: Record<ApplicationRole, string> = { judge: "Judge", mentor: "Mentor", volunteer: "Volunteer" };
 
 // Role rows only exist once submitted, so they start at "Pending review".
 const roleStatus = (app: Pick<RoleApplicationRow, "decision">) => applicantStatus({ status: "submitted", decision: app.decision });
@@ -31,7 +32,10 @@ export function roleAffiliation(app: Pick<RoleApplicationRow, "otu_student" | "p
 }
 
 export function RoleApplicationDetails({ application: app }: { application: RoleApplicationRow }) {
-  const mentor = app.role === "mentor";
+  const judge = app.role === "judge";
+  // Judges and mentors answer the same professional questions; volunteers their own.
+  const professional = isProfessionalRole(app.role);
+  const yesNo = (value: boolean | null) => (typeof value !== "boolean" ? undefined : value ? "Yes" : "No");
   return (
     <div>
       <Group title="Personal">
@@ -52,24 +56,25 @@ export function RoleApplicationDetails({ application: app }: { application: Role
           </>
         ) : (
           <>
-            <Field label={mentor ? "Organization" : "School or organization"}>{app.organization}</Field>
-            {mentor && <Field label="Job title">{app.job_title}</Field>}
+            <Field label={professional ? "Organization" : "School or organization"}>{app.organization}</Field>
+            {professional && <Field label="Job title">{app.job_title}</Field>}
           </>
         )}
       </Group>
 
-      <Group title={mentor ? "How they'd help" : "What they'd like to do"}>
-        {mentor ? (
+      <Group title={judge ? "How they'd judge" : professional ? "How they'd help" : "What they'd like to do"}>
+        {professional ? (
           <Field label="Expertise" wide>{list(app.expertise, expertiseLabel)}</Field>
         ) : (
           <Field label="Tasks" wide>{list(app.tasks, taskLabel)}</Field>
         )}
         <Field label="Availability" wide>{list(app.availability, availabilityLabel)}</Field>
-        <Field label="Resume">{app.resume_path ? "Uploaded" : mentor ? undefined : "Not attached"}</Field>
-        {mentor && <Field label="LinkedIn">{app.linkedin_url && <ExternalUrl url={app.linkedin_url} />}</Field>}
-        {mentor && <Field label="GitHub">{app.github_url && <ExternalUrl url={app.github_url} />}</Field>}
-        {!mentor && <Field label="Volunteered before">{app.prior_experience === null ? undefined : app.prior_experience ? "Yes" : "No"}</Field>}
-        <Field label={mentor ? "What they'd love to help a team with" : "Experience"} wide>
+        {judge && <Field label="Judged a hackathon before">{yesNo(app.judged_before)}</Field>}
+        <Field label="Resume">{app.resume_path ? "Uploaded" : professional ? undefined : "Not attached"}</Field>
+        {professional && <Field label="LinkedIn">{app.linkedin_url && <ExternalUrl url={app.linkedin_url} />}</Field>}
+        {professional && <Field label="GitHub">{app.github_url && <ExternalUrl url={app.github_url} />}</Field>}
+        {!professional && <Field label="Volunteered before">{yesNo(app.prior_experience)}</Field>}
+        <Field label={judge ? "Anything else" : professional ? "What they'd love to help a team with" : "Experience"} wide>
           {app.note && <span className="whitespace-pre-wrap">{app.note}</span>}
         </Field>
       </Group>

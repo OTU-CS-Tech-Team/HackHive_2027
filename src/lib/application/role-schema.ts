@@ -10,20 +10,40 @@ import {
 } from './schema';
 import { YEAR_OF_STUDY_OPTIONS } from './level-of-study';
 
-// Mentor and volunteer applications. Shared by the form (options, labels) and
-// the submit action (validation), so both always agree on what's allowed.
+// Judge, mentor and volunteer applications. Shared by the form (options, labels)
+// and the submit action (validation), so both always agree on what's allowed.
 
-export const APPLICATION_ROLES = ['mentor', 'volunteer'] as const;
+// In the order the homepage offers them.
+export const APPLICATION_ROLES = ['judge', 'mentor', 'volunteer'] as const;
 export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
 
-export const ROLE_LABELS: Record<ApplicationRole, { title: string; noun: string; professionalRole: 'Mentor' | 'Volunteer' }> = {
+export const ROLE_LABELS: Record<
+  ApplicationRole,
+  { title: string; noun: string; professionalRole: 'Judge' | 'Mentor' | 'Volunteer' }
+> = {
+  judge: { title: 'Apply as a Judge', noun: 'judge', professionalRole: 'Judge' },
   mentor: { title: 'Apply as a Mentor', noun: 'mentor', professionalRole: 'Mentor' },
   volunteer: { title: 'Apply as a Volunteer', noun: 'volunteer', professionalRole: 'Volunteer' },
+};
+
+/** Each role's applicant list in the admin. */
+export const ROLE_ADMIN_PATHS: Record<ApplicationRole, string> = {
+  judge: '/admin/judges',
+  mentor: '/admin/mentors',
+  volunteer: '/admin/volunteers',
 };
 
 export function isApplicationRole(value: unknown): value is ApplicationRole {
   return typeof value === 'string' && (APPLICATION_ROLES as readonly string[]).includes(value);
 }
+
+/**
+ * Judges and mentors are asked the same professional questions: where they work
+ * and their job title, their expertise, LinkedIn and GitHub, and a resume
+ * (required). Volunteers get tasks and an emergency contact instead.
+ */
+export const isProfessionalRole = (role: ApplicationRole): role is 'judge' | 'mentor' =>
+  role === 'judge' || role === 'mentor';
 
 export const EXPERTISE_OPTIONS = [
   { value: 'web', label: 'Web' },
@@ -133,16 +153,31 @@ function requireAffiliation(data: CommonData, ctx: z.RefinementCtx, organization
   }
 }
 
+// What judges and mentors share (see isProfessionalRole); each adds its own expertise wording.
+const professionalFields = {
+  job_title: optionalStringForSubmit(ROLE_FIELD_LIMITS.job_title, normalizeUnicode),
+  linkedin_url: linkedinUrlSchemaForSubmit,
+  github_url: githubUrlSchemaForSubmit,
+  note: optionalStringForSubmit(ROLE_FIELD_LIMITS.note, normalizeUnicode),
+  resume_path: z.string({ error: 'Resume is required' }).min(1, 'Resume is required').max(500),
+};
+
 export const mentorApplicationSchema = z
   .object({
     role: z.literal('mentor'),
     ...commonFields,
-    job_title: optionalStringForSubmit(ROLE_FIELD_LIMITS.job_title, normalizeUnicode),
+    ...professionalFields,
     expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can help with'),
-    linkedin_url: linkedinUrlSchemaForSubmit,
-    github_url: githubUrlSchemaForSubmit,
-    note: optionalStringForSubmit(ROLE_FIELD_LIMITS.note, normalizeUnicode),
-    resume_path: z.string({ error: 'Resume is required' }).min(1, 'Resume is required').max(500),
+  })
+  .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
+
+export const judgeApplicationSchema = z
+  .object({
+    role: z.literal('judge'),
+    ...commonFields,
+    ...professionalFields,
+    expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can judge'),
+    judged_before: yesNo('Let us know if you have judged a hackathon before'),
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
 
@@ -160,10 +195,12 @@ export const volunteerApplicationSchema = z
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'School or organization is required'));
 
 export const roleApplicationSchema = z.discriminatedUnion('role', [
+  judgeApplicationSchema,
   mentorApplicationSchema,
   volunteerApplicationSchema,
 ]);
 
+export type JudgeApplication = z.infer<typeof judgeApplicationSchema>;
 export type MentorApplication = z.infer<typeof mentorApplicationSchema>;
 export type VolunteerApplication = z.infer<typeof volunteerApplicationSchema>;
 export type RoleApplication = z.infer<typeof roleApplicationSchema>;
@@ -185,9 +222,11 @@ export type RoleIndemnificationPreview = z.infer<typeof roleIndemnificationPrevi
 export const ONTARIO_TECH = 'Ontario Tech University';
 
 /**
- * What the indemnification form says about a mentor or volunteer. Only current
- * Ontario Tech students sign as internal; alumni, staff and faculty answer
- * "No" to the student question and sign as external guests.
+ * What the indemnification form says about a judge, mentor or volunteer. Only
+ * current Ontario Tech students sign as internal; alumni, staff and faculty
+ * answer "No" to the student question and sign as external guests. Judges and
+ * mentors put their job title in front of their organization; volunteers aren't
+ * asked for one.
  */
 export function roleIndemnificationDetails(fields: {
   role: ApplicationRole;
@@ -197,7 +236,7 @@ export function roleIndemnificationDetails(fields: {
 }) {
   const internal = fields.otu_student === true;
   const organization = fields.organization?.trim() ?? '';
-  const jobTitle = fields.role === 'mentor' ? fields.job_title?.trim() ?? '' : '';
+  const jobTitle = isProfessionalRole(fields.role) ? fields.job_title?.trim() ?? '' : '';
   const affiliation = internal
     ? ONTARIO_TECH
     : [jobTitle, organization].filter(Boolean).join(', ');
@@ -238,6 +277,7 @@ export type RoleApplicationRow = {
   github_url: string | null;
   note: string | null;
   prior_experience: boolean | null;
+  judged_before: boolean | null;
   tshirt_size: string;
   dietary: string | null;
   accessibility: string | null;

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin/require-admin';
 import { createServiceClient } from '@/lib/supabase/server';
 
-// A mentor's or volunteer's resume, signed with the service role after the admin
+// A judge's, mentor's or volunteer's resume, signed with the service role after the admin
 // check, like their signed form.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await requireAdmin('/admin/mentors');

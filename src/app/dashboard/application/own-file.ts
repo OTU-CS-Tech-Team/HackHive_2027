@@ -1,13 +1,20 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { getVerifiedUser } from '@/lib/auth/helpers';
+import type { ApplicationRole } from '@/lib/application/role-schema';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 
-type FileSpec = { bucket: string; column: string; next: string; table: 'applications' | 'role_applications'; role?: 'mentor' | 'volunteer' };
+type FileSpec = { bucket: string; column: string; next: string; table: 'applications' | 'role_applications'; role?: ApplicationRole };
 
 const FILES = {
   resume: { bucket: 'resumes', column: 'resume_path', next: '/dashboard/application/resume', table: 'applications' },
   indemnification: { bucket: 'indemnifications', column: 'indemnification_path', next: '/dashboard/application/indemnification', table: 'applications' },
+  judge_resume: {
+    bucket: 'resumes', column: 'resume_path', next: '/dashboard/application/judge/resume', table: 'role_applications', role: 'judge',
+  },
+  judge_indemnification: {
+    bucket: 'indemnifications', column: 'indemnification_path', next: '/dashboard/application/judge/indemnification', table: 'role_applications', role: 'judge',
+  },
   mentor_indemnification: {
     bucket: 'indemnifications', column: 'indemnification_path', next: '/dashboard/application/mentor/indemnification', table: 'role_applications', role: 'mentor',
   },

@@ -9,7 +9,7 @@ import { signOut } from "@/app/actions/auth";
 import { HideSiteNavbar } from "@/components/PageStyle";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
 
-// The page around every application form (hacker, mentor, volunteer): sidebar
+// The page around every application form (hacker, judge, mentor, volunteer): sidebar
 // steps, header glow, step heading and the Back/Next/Submit footer. The form's
 // own state and fields stay with the form that renders this.
 
@@ -18,13 +18,16 @@ export const HEX = "[clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_
 const HONEYCOMB =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66zm0 34V66' fill='none' stroke='%23e0a52c' stroke-opacity='.4'/%3E%3C/svg%3E\")";
 
-export type ApplyTint = "hacker" | "mentor" | "volunteer";
+export type ApplyTint = "hacker" | "judge" | "mentor" | "volunteer";
 
-// Hackers keep honey on the left and sky on the right. Mentors lead with the
-// hero's sky blue, volunteers with the meadow's near grass (#4f8f3a).
+// Hackers keep honey on the left and sky on the right. Judges lead with the
+// lavender of their homepage button (#ad80f2), mentors with the hero's sky
+// blue, volunteers with the meadow's near grass (#4f8f3a).
 const GLOWS: Record<ApplyTint, string> = {
   hacker:
     "radial-gradient(55% 90% at 10% 0%, rgba(245,184,61,0.32), transparent 70%), radial-gradient(45% 80% at 92% 0%, rgba(98,192,245,0.22), transparent 70%)",
+  judge:
+    "radial-gradient(55% 90% at 10% 0%, rgba(173,128,242,0.28), transparent 70%), radial-gradient(45% 80% at 92% 0%, rgba(245,184,61,0.18), transparent 70%)",
   mentor:
     "radial-gradient(55% 90% at 10% 0%, rgba(98,192,245,0.34), transparent 70%), radial-gradient(45% 80% at 92% 0%, rgba(245,184,61,0.18), transparent 70%)",
   volunteer:
