@@ -132,7 +132,7 @@ const judgeFields = {
   judged_before: false,
   note: 'Happy to judge on Sunday',
   resume_path: JUDGE_RESUME,
-  availability: ['sun_judging'],
+  sunday_available: true,
   tshirt_size: 'L',
   ...consents,
 };
@@ -228,6 +228,8 @@ describe('submitRoleApplication', () => {
       program: null,
       expertise: ['ai_ml', 'pitching_business'],
       judged_before: false,
+      sunday_available: true,
+      availability: null,
       tasks: null,
       prior_experience: null,
       emergency_name: null,
@@ -255,6 +257,14 @@ describe('submitRoleApplication', () => {
     const [, bytes] = upload.mock.calls[0] as unknown as [string, Uint8Array];
     expect(await pageText(bytes, 1)).toContain('Ontario Tech University');
     expect(await pageText(bytes, 4)).not.toContain('Margaret Hamilton');
+  });
+
+  it('takes a judge who cannot come on Sunday, so admins can flag them', async () => {
+    const { inserts } = setup({
+      resumeFiles: [{ name: JUDGE_RESUME.split('/')[1], metadata: { mimetype: 'application/pdf', size: 1000 } }],
+    });
+    expect(await submit('judge', { fields: { ...judgeFields, sunday_available: false } })).toMatchObject({ ok: true });
+    expect(inserts[0]).toMatchObject({ sunday_available: false, availability: null });
   });
 
   it('asks judges whether they have judged before', async () => {

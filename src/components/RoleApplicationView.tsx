@@ -68,7 +68,11 @@ export function RoleApplicationDetails({ application: app }: { application: Role
         ) : (
           <Field label="Tasks" wide>{list(app.tasks, taskLabel)}</Field>
         )}
-        <Field label="Availability" wide>{list(app.availability, availabilityLabel)}</Field>
+        {judge ? (
+          <Field label="Available in person Sunday, Jan 31">{yesNo(app.sunday_available)}</Field>
+        ) : (
+          <Field label="Availability" wide>{list(app.availability, availabilityLabel)}</Field>
+        )}
         {judge && <Field label="Judged a hackathon before">{yesNo(app.judged_before)}</Field>}
         <Field label="Resume">{app.resume_path ? "Uploaded" : professional ? undefined : "Not attached"}</Field>
         {professional && <Field label="LinkedIn">{app.linkedin_url && <ExternalUrl url={app.linkedin_url} />}</Field>}

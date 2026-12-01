@@ -9,6 +9,9 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const ADMIN = '33333333-3333-4333-8333-333333333333';
 
 let counter = 0;
+// Judges answer the Sunday question instead of picking blocks.
+const judgeAvailability = { sunday_available: true, availability: null };
+
 async function insert(overrides: Record<string, unknown> = {}) {
   counter += 1;
   const row: Record<string, unknown> = {
@@ -75,6 +78,7 @@ beforeAll(async () => {
   `);
   await db.exec(await migration('20261201000000_team_finder_hackers_only'));
   await db.exec(await migration('20261202000000_judge_applications'));
+  await db.exec(await migration('20261203000000_judge_sunday_available'));
   await db.exec(`insert into auth.users values ('${USER}'), ('${OTHER}'), ('${ADMIN}');
     insert into public.reg_admins(user_id) values ('${ADMIN}');
     set role service_role;`);
@@ -84,7 +88,7 @@ afterAll(async () => { await db.close(); });
 
 describe('role_applications', () => {
   it('lets one person hold a judge, a mentor and a volunteer application', async () => {
-    await insert({ role: 'judge', judged_before: true });
+    await insert({ role: 'judge', judged_before: true, ...judgeAvailability });
     await insert({ role: 'mentor' });
     await insert({ role: 'volunteer' });
     const { rows } = await db.query<{ role: string; judged_before: boolean | null }>(
@@ -108,6 +112,14 @@ describe('role_applications', () => {
   it('refuses a reused submission id', async () => {
     await insert({ submission_id: 'same' });
     await expect(insert({ user_id: OTHER, submission_id: 'same' })).rejects.toThrow(/submission_id/);
+  });
+
+  it('stores Sunday for judges and availability blocks for everyone else', async () => {
+    await insert({ role: 'judge', sunday_available: false, availability: null });
+    await expect(insert({ role: 'judge', availability: null })).rejects.toThrow(/role_applications_availability_by_role/);
+    await expect(insert({ role: 'judge', sunday_available: true })).rejects.toThrow(/role_applications_availability_by_role/);
+    await expect(insert({ role: 'mentor', availability: null })).rejects.toThrow(/role_applications_availability_by_role/);
+    await expect(insert({ role: 'volunteer', sunday_available: true })).rejects.toThrow(/role_applications_availability_by_role/);
   });
 
   it('refuses an empty availability list', async () => {
@@ -151,12 +163,12 @@ describe('role_applications', () => {
 
   it('requires a resume from mentors and judges but not volunteers', async () => {
     await expect(insert({ role: 'mentor', resume_path: null })).rejects.toThrow(/role_applications_resume_required/);
-    await expect(insert({ role: 'judge', resume_path: null })).rejects.toThrow(/role_applications_resume_required/);
+    await expect(insert({ role: 'judge', resume_path: null, ...judgeAvailability })).rejects.toThrow(/role_applications_resume_required/);
     await insert({ role: 'volunteer', resume_path: null });
   });
 
   it('opens the dashboard for an accepted judge too', async () => {
-    await insert({ role: 'judge', decision: 'accepted' });
+    await insert({ role: 'judge', decision: 'accepted', ...judgeAvailability });
     const ok = await asUser(USER, async () =>
       (await db.query<{ ok: boolean }>('select public.has_dashboard_access() as ok')).rows[0].ok);
     expect(ok).toBe(true);

@@ -78,16 +78,6 @@ export const AVAILABILITY_OPTIONS = [
   { value: 'sun_morning', label: 'Sunday morning (Jan 31)' },
 ] as const;
 
-// Judges are only needed for judging on the last day, in person, so they confirm
-// that one block instead of picking from the list above. Stored in the same
-// availability column, so admins see it like any other block.
-export const JUDGE_AVAILABILITY_OPTIONS = [
-  { value: 'sun_judging', label: 'Sunday, January 31, in person for judging' },
-] as const;
-
-export const JUDGE_AVAILABILITY_MESSAGE =
-  'Judging happens in person on Sunday, January 31, so you need to be able to come';
-
 // Ontario Tech students can be in grad school too, so "Graduate" is offered here.
 export const ROLE_YEAR_OF_STUDY_OPTIONS = [...YEAR_OF_STUDY_OPTIONS, { value: '6', label: 'Graduate' }] as const;
 
@@ -113,6 +103,9 @@ export const ROLE_FIELD_LIMITS = {
 
 const yesNo = (message: string) => z.boolean({ error: message });
 
+// Mentors and volunteers pick the blocks they can make; judges are asked about Sunday instead.
+const availability = pickList(AVAILABILITY_OPTIONS, 'Pick at least one time you can be there');
+
 const commonFields = {
   first_name: requiredName,
   last_name: requiredName,
@@ -124,8 +117,6 @@ const commonFields = {
   program: optionalStringForSubmit(ROLE_FIELD_LIMITS.program, normalizeUnicode),
   year_of_study: optionalStringForSubmit(50),
   organization: optionalStringForSubmit(ROLE_FIELD_LIMITS.organization, normalizeUnicode),
-
-  availability: pickList(AVAILABILITY_OPTIONS, 'Pick at least one time you can be there'),
 
   tshirt_size: requiredText(20),
   dietary: optionalStringForSubmit(500),
@@ -178,6 +169,7 @@ export const mentorApplicationSchema = z
     ...commonFields,
     ...professionalFields,
     expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can help with'),
+    availability,
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
 
@@ -187,7 +179,9 @@ export const judgeApplicationSchema = z
     ...commonFields,
     ...professionalFields,
     expertise: pickList(EXPERTISE_OPTIONS, 'Pick at least one area you can judge'),
-    availability: pickList(JUDGE_AVAILABILITY_OPTIONS, JUDGE_AVAILABILITY_MESSAGE),
+    // Judging is only on Sunday, so judges answer that instead of picking blocks.
+    // "No" is allowed: admins see a flag and decide.
+    sunday_available: yesNo('Let us know if you can come in person on Sunday, January 31'),
     judged_before: yesNo('Let us know if you have judged a hackathon before'),
   })
   .superRefine((data, ctx) => requireAffiliation(data, ctx, 'Organization is required'));
@@ -197,6 +191,7 @@ export const volunteerApplicationSchema = z
     role: z.literal('volunteer'),
     ...commonFields,
     tasks: pickList(TASK_OPTIONS, 'Pick at least one way you would like to help'),
+    availability,
     prior_experience: yesNo('Let us know if you have volunteered at an event before'),
     note: optionalStringForSubmit(ROLE_FIELD_LIMITS.experience_note, normalizeUnicode),
     emergency_name: requiredText(ROLE_FIELD_LIMITS.emergency_name).transform(normalizeUnicode),
@@ -255,7 +250,7 @@ export function roleIndemnificationDetails(fields: {
 }
 
 export function availabilityLabel(value: string): string {
-  return [...AVAILABILITY_OPTIONS, ...JUDGE_AVAILABILITY_OPTIONS].find((o) => o.value === value)?.label ?? value;
+  return AVAILABILITY_OPTIONS.find((o) => o.value === value)?.label ?? value;
 }
 
 const labelFrom = (options: readonly { value: string; label: string }[]) => (value: string) =>
@@ -283,7 +278,10 @@ export type RoleApplicationRow = {
   year_of_study: string | null;
   expertise: string[] | null;
   tasks: string[] | null;
-  availability: string[];
+  /** Mentors and volunteers only; null for judges. */
+  availability: string[] | null;
+  /** Judges only: can they come in person on Sunday, January 31? */
+  sunday_available: boolean | null;
   linkedin_url: string | null;
   github_url: string | null;
   note: string | null;
