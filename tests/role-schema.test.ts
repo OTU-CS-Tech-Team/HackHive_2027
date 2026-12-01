@@ -40,7 +40,7 @@ const judge = {
   linkedin_url: 'https://linkedin.com/in/margaret',
   judged_before: true,
   resume_path: 'user/judge-resume-1.pdf',
-  availability: ['sun_judging'],
+  sunday_available: true,
   tshirt_size: 'L',
   ...consents,
 };
@@ -133,10 +133,12 @@ describe('roleApplicationSchema', () => {
     expect(errorPaths({ ...judge, linkedin_url: 'https://example.com/me' })).toEqual(['linkedin_url']);
   });
 
-  it('requires judges to confirm in-person Sunday judging', () => {
-    expect(errorPaths({ ...judge, availability: [] })).toEqual(['availability']);
-    expect(errorPaths({ ...judge, availability: ['sun_morning'] })).toEqual(['availability.0']);
-    expect(errorPaths({ ...mentor, availability: ['sun_judging'] })).toEqual(['availability.0']);
+  it('asks judges yes or no about Sunday instead of availability blocks, and accepts No', () => {
+    expect(errorPaths({ ...judge, sunday_available: undefined })).toEqual(['sunday_available']);
+    expect(errorPaths({ ...judge, sunday_available: false })).toEqual([]);
+    const parsed = roleApplicationSchema.parse({ ...judge, availability: ['sat_morning'] });
+    expect(parsed).not.toHaveProperty('availability');
+    expect(roleApplicationSchema.parse({ ...mentor, sunday_available: true })).not.toHaveProperty('sunday_available');
   });
 
   it('keeps the judged-before answer for judges only', () => {

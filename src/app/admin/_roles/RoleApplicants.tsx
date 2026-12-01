@@ -160,6 +160,11 @@ function RoleApplicantRow({ app }: { app: RoleApplicationRow }) {
               <span className={`${pill} ${app.otu_student ? "bg-blue-50 text-blue-800 ring-blue-300" : "bg-neutral-100 text-neutral-700 ring-neutral-300"}`}>
                 {app.otu_student ? "Internal" : "External"}
               </span>
+              {app.role === "judge" && app.sunday_available === false && (
+                <span className={`${pill} bg-red-50 text-red-800 ring-red-300`} title="Answered No to judging in person on Sunday, January 31">
+                  ⚠ Can&apos;t come Sunday
+                </span>
+              )}
             </div>
             <p className="text-sm break-words text-neutral-600">{app.email}</p>
             {affiliation && <p className="text-sm break-words text-neutral-600">{affiliation}</p>}

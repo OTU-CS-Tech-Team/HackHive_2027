@@ -19,7 +19,7 @@ const complete: RoleFormData = {
   otu_student: 'no', program: '', year_of_study: '', organization: 'Navy', job_title: '',
   expertise: ['web'], linkedin_url: '', github_url: '', note: '',
   resume_path: 'user/mentor-resume-1.pdf',
-  tasks: ['food'], prior_experience: 'no', judged_before: 'no', emergency_name: 'Mary', emergency_phone: '4165550111',
+  tasks: ['food'], prior_experience: 'no', judged_before: 'no', sunday_available: 'yes', emergency_name: 'Mary', emergency_phone: '4165550111',
   availability: ['sat_morning'], tshirt_size: 'M', dietary: '', accessibility: '',
   consent_coc: true, consent_privacy: true, consent_indemnification: true, consent_esignature: true,
   consent_mlh_coc: true, consent_mlh_share: true, consent_mlh_emails: false,
@@ -72,9 +72,8 @@ describe('RoleApplyForm', () => {
 
 describe('getRoleErrors', () => {
   it('passes complete judge, mentor and volunteer answers', () => {
-    const judge = { ...complete, availability: ['sun_judging'] };
-    expect(getRoleErrors(judge, 'judge')).toEqual({});
-    expect(getRoleErrors({ ...judge, resume_path: null }, 'judge')).toEqual({ resume_path: 'Resume is required' });
+    expect(getRoleErrors(complete, 'judge')).toEqual({});
+    expect(getRoleErrors({ ...complete, resume_path: null }, 'judge')).toEqual({ resume_path: 'Resume is required' });
     expect(getRoleErrors(complete, 'mentor')).toEqual({});
     expect(getRoleErrors(complete, 'volunteer')).toEqual({});
     expect(getRoleErrors({ ...complete, resume_path: null }, 'mentor')).toEqual({ resume_path: 'Resume is required' });
@@ -89,7 +88,7 @@ describe('getRoleErrors', () => {
 
   it('checks only the fields each role is asked', () => {
     const empty = { ...complete, expertise: [], tasks: [], emergency_name: '', prior_experience: '' as const, judged_before: '' as const };
-    expect(Object.keys(getRoleErrors({ ...empty, availability: ['sun_judging'] }, 'judge'))).toEqual(['expertise', 'judged_before']);
+    expect(Object.keys(getRoleErrors(empty, 'judge'))).toEqual(['expertise', 'judged_before']);
     expect(Object.keys(getRoleErrors(empty, 'mentor'))).toEqual(['expertise']);
     expect(Object.keys(getRoleErrors(empty, 'volunteer'))).toEqual(['tasks', 'prior_experience', 'emergency_name']);
   });
@@ -97,17 +96,16 @@ describe('getRoleErrors', () => {
   it('uses the hacker link rules', () => {
     expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g', github_url: 'https://github.com/g' }, 'mentor')))
       .toEqual(['linkedin_url']);
-    expect(Object.keys(getRoleErrors({ ...complete, availability: ['sun_judging'], linkedin_url: 'https://x.com/g' }, 'judge'))).toEqual(['linkedin_url']);
+    expect(Object.keys(getRoleErrors({ ...complete, linkedin_url: 'https://x.com/g' }, 'judge'))).toEqual(['linkedin_url']);
   });
 
-  it('makes judges confirm they can come in person on Sunday', () => {
-    expect(getRoleErrors({ ...complete, availability: [] }, 'judge')).toEqual({
-      availability: 'Let us know if you can come in person on Sunday, January 31',
+  it('makes judges answer the Sunday question, and lets No through', () => {
+    expect(getRoleErrors({ ...complete, sunday_available: '' }, 'judge')).toEqual({
+      sunday_available: 'Let us know if you can come in person on Sunday, January 31',
     });
-    expect(getRoleErrors({ ...complete, availability: ['no_sunday'] }, 'judge')).toEqual({
-      availability: 'Judging happens in person on Sunday, January 31, so you need to be able to come',
-    });
-    // The other roles' blocks don't count for a judge.
-    expect(Object.keys(getRoleErrors({ ...complete, availability: ['sun_morning'] }, 'judge'))).toEqual(['availability']);
+    expect(getRoleErrors({ ...complete, sunday_available: 'no' }, 'judge')).toEqual({});
+    // Judges aren't asked for blocks, and the others aren't asked about Sunday.
+    expect(getRoleErrors({ ...complete, availability: [] }, 'judge')).toEqual({});
+    expect(getRoleErrors({ ...complete, sunday_available: '' }, 'mentor')).toEqual({});
   });
 });

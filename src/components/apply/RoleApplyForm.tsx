@@ -22,8 +22,6 @@ import { generateSubmissionId } from "@/lib/application/form-utils";
 import { FIELD_LIMITS } from "@/lib/constants";
 import {
   AVAILABILITY_OPTIONS,
-  JUDGE_AVAILABILITY_MESSAGE,
-  JUDGE_AVAILABILITY_OPTIONS,
   EXPERTISE_OPTIONS,
   ONTARIO_TECH,
   ROLE_FIELD_LIMITS,
@@ -55,6 +53,7 @@ export type RoleFormData = {
   tasks: string[];
   prior_experience: YesNo;
   judged_before: YesNo;
+  sunday_available: YesNo;
   emergency_name: string;
   emergency_phone: string;
   availability: string[];
@@ -89,6 +88,7 @@ const initialRoleFormData: RoleFormData = {
   tasks: [],
   prior_experience: "",
   judged_before: "",
+  sunday_available: "",
   emergency_name: "",
   emergency_phone: "",
   availability: [],
@@ -113,9 +113,6 @@ const CONSENT_FIELDS = [
   "consent_mlh_coc",
   "consent_mlh_share",
 ] as const;
-
-// A judge's "No" to Sunday. Never a stored value: getRoleErrors stops it submitting.
-const NO_SUNDAY = "no_sunday";
 
 const YES_NO = [
   { value: "yes", label: "Yes" },
@@ -187,7 +184,7 @@ function stepsFor(role: ApplicationRole): Step[] {
             "github_url",
             "note",
             "resume_path",
-            "availability",
+            judge ? "sunday_available" : "availability",
             "tshirt_size",
             "dietary",
             "accessibility",
@@ -257,10 +254,7 @@ export function getRoleErrors(data: RoleFormData, role: ApplicationRole): Record
   }
 
   if (role === "judge") {
-    // "No" is kept in the form only, as NO_SUNDAY, so the radio stays ticked; it never submits.
-    if (data.availability.includes(NO_SUNDAY)) errors.availability = JUDGE_AVAILABILITY_MESSAGE;
-    else if (!data.availability.includes("sun_judging"))
-      errors.availability = "Let us know if you can come in person on Sunday, January 31";
+    if (!data.sunday_available) errors.sunday_available = "Let us know if you can come in person on Sunday, January 31";
   } else if (data.availability.length === 0) errors.availability = "Pick at least one time you can be there";
   if (!data.tshirt_size) errors.tshirt_size = "T-shirt size is required";
 
@@ -464,7 +458,10 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                 expertise: formData.expertise,
                 linkedin_url: formData.linkedin_url || null,
                 github_url: formData.github_url || null,
-                ...(judge && { judged_before: formData.judged_before === "yes" }),
+                ...(judge && {
+                  judged_before: formData.judged_before === "yes",
+                  sunday_available: formData.sunday_available === "yes",
+                }),
               }
             : {
                 tasks: formData.tasks,
@@ -475,7 +472,7 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
           // The volunteer note only shows after "Yes", so a hidden one isn't sent.
           note: (professional || formData.prior_experience === "yes" ? formData.note : "") || null,
           resume_path: formData.resume_path,
-          availability: formData.availability,
+          ...(!judge && { availability: formData.availability }),
           tshirt_size: formData.tshirt_size,
           dietary: formData.dietary || null,
           accessibility: formData.accessibility || null,
@@ -882,19 +879,13 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
             {judge ? (
               <RadioGroupField
                 label="Are you available to judge in person on Sunday, January 31?"
-                name="availability"
-                value={
-                  formData.availability.includes("sun_judging")
-                    ? "yes"
-                    : formData.availability.includes(NO_SUNDAY)
-                      ? "no"
-                      : ""
-                }
-                onChange={(v) => updateField("availability", [v === "yes" ? "sun_judging" : NO_SUNDAY])}
+                name="sunday_available"
+                value={formData.sunday_available}
+                onChange={(v) => updateField("sunday_available", v as YesNo)}
                 options={YES_NO}
                 required
                 description="Judging takes place in person on the last day of HackHive."
-                error={errors.availability}
+                error={errors.sunday_available}
               />
             ) : (
               <CheckboxGroupField
@@ -983,7 +974,12 @@ export function RoleApplyForm({ role, userEmail, serverNow, deadlinePassed, dead
                           ["GitHub", formData.github_url],
                           [judge ? "Anything else" : "Would love to help with", formData.note],
                           ["Resume", formData.resume_path ? "Uploaded" : ""],
-                          ["Availability", labelsFor(judge ? JUDGE_AVAILABILITY_OPTIONS : AVAILABILITY_OPTIONS, formData.availability)],
+                          judge
+                            ? [
+                                "Available Sunday, Jan 31",
+                                formData.sunday_available === "yes" ? "Yes" : formData.sunday_available === "no" ? "No" : "",
+                              ]
+                            : ["Availability", labelsFor(AVAILABILITY_OPTIONS, formData.availability)],
                           ["T-shirt", formData.tshirt_size],
                           ["Dietary", formData.dietary],
                           ["Accessibility", formData.accessibility],
