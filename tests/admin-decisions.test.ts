@@ -114,6 +114,7 @@ vi.mock('@/lib/email', () => ({
   firstNameOf: (name: string | null) => name?.split(' ')[0] ?? null,
 }));
 vi.mock('@/lib/hive/openai', () => ({ hiveDeps: vi.fn() }));
+vi.mock('@/lib/indemnification/drive-mirror', () => ({ syncDriveBacklog: vi.fn() }));
 
 async function actions() {
   return import('../src/app/admin/actions');

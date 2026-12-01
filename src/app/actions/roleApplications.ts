@@ -7,6 +7,7 @@ import { sendApplicationReceivedEmail } from '@/lib/email';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getVerifiedUser } from '@/lib/auth/helpers';
 import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
+import { mirrorIndemnificationInBackground } from '@/lib/indemnification/drive-mirror';
 import type { GetResumeUploadUrlResult, PreviewIndemnificationResult, SubmitApplicationResult } from '@/lib/application/schema';
 import {
   isApplicationRole,
@@ -338,6 +339,19 @@ export async function submitRoleApplication(input: {
 
     const to = user.email;
     after(() => sendApplicationReceivedEmail(to, { firstName: data.first_name, pdf: indemnificationPdf, role }));
+    // Best-effort copy into Google Drive; Supabase storage keeps the real one.
+    const userId = user.id;
+    after(() =>
+      mirrorIndemnificationInBackground({
+        table: 'role_applications',
+        rowId: inserted.id,
+        role,
+        userId,
+        firstName: data.first_name,
+        lastName: data.last_name,
+        pdf: indemnificationPdf,
+      }),
+    );
 
     return { ok: true, applicationId: inserted.id, submittedAt: inserted.submitted_at };
   } catch (error) {

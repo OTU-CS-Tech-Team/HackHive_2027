@@ -78,6 +78,7 @@ vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/lib/email', () => ({ sendApplicationReceivedEmail: vi.fn() }));
 vi.mock('@/lib/hive/openai', () => ({ scoreInBackground: vi.fn() }));
+vi.mock('@/lib/indemnification/drive-mirror', () => ({ mirrorIndemnificationInBackground: vi.fn() }));
 vi.mock('@/lib/auth/helpers', () => ({
   getVerifiedUser: async () => ({ id: 'user-1', email: 'Hacker@Test.com' }),
 }));

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { sendApplicationReceivedEmail } from '@/lib/email';
 import { scoreInBackground } from '@/lib/hive/openai';
+import { mirrorIndemnificationInBackground } from '@/lib/indemnification/drive-mirror';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { getVerifiedUser } from '@/lib/auth/helpers';
 import {
@@ -469,6 +470,18 @@ export async function submitApplication(input: {
         // Hive Mind grading: only writes a suggested tier for admins, never a decision.
         const applicationId = response.application_id;
         after(() => scoreInBackground(applicationId));
+        // Best-effort copy into Google Drive; Supabase storage keeps the real one.
+        after(() =>
+          mirrorIndemnificationInBackground({
+            table: 'applications',
+            rowId: applicationId,
+            role: 'hacker',
+            userId: user.id,
+            firstName: data.first_name,
+            lastName: data.last_name,
+            pdf: indemnificationPdf,
+          }),
+        );
       }
       return {
         ok: true,

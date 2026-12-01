@@ -7,6 +7,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/server', () => ({ after: (task: () => unknown) => task() }));
 vi.mock('@/lib/email', () => ({ sendApplicationReceivedEmail: vi.fn() }));
 vi.mock('@/lib/hive/openai', () => ({ scoreInBackground: vi.fn() }));
+vi.mock('@/lib/indemnification/drive-mirror', () => ({ mirrorIndemnificationInBackground: vi.fn() }));
 vi.mock('@/lib/auth/helpers', () => ({ getVerifiedUser: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createServiceClient: vi.fn() }));
 vi.mock('@/lib/indemnification', async (importOriginal) => {
@@ -18,6 +19,7 @@ import { getVerifiedUser } from '@/lib/auth/helpers';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { previewFilledForm } from '@/lib/indemnification';
 import { sendApplicationReceivedEmail } from '@/lib/email';
+import { mirrorIndemnificationInBackground } from '@/lib/indemnification/drive-mirror';
 import { previewIndemnification, submitApplication } from '@/app/actions/applications';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -148,6 +150,9 @@ describe('submitApplication with the indemnification form', () => {
     expect(await guestLine(bytes)).toBe(`Ada Lovelace Date: ${torontoDate}`);
     expect(result.ok && result.submittedAt).toBe(args.p_stamped_at);
     expect(sendApplicationReceivedEmail).toHaveBeenCalledWith('Ada@Example.com', { firstName: 'Ada', pdf: bytes });
+    expect(mirrorIndemnificationInBackground).toHaveBeenCalledWith({
+      table: 'applications', rowId: 'app-1', role: 'hacker', userId: USER_ID, firstName: 'Ada', lastName: 'Lovelace', pdf: bytes,
+    });
   });
 
   it('does not email again when the RPC reports an earlier submission', async () => {
@@ -155,6 +160,7 @@ describe('submitApplication with the indemnification form', () => {
 
     expect(await submit()).toMatchObject({ ok: true, submittedAt: '2027-01-02T03:04:05+00:00' });
     expect(sendApplicationReceivedEmail).not.toHaveBeenCalled();
+    expect(mirrorIndemnificationInBackground).not.toHaveBeenCalled();
   });
 
   it('returns the original success without rendering or uploading when the path is already set', async () => {

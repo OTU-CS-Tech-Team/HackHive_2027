@@ -8,6 +8,7 @@ import { formatDateTime, fromLocalInput } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
 import { hiveDeps } from "@/lib/hive/openai";
+import { syncDriveBacklog } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
 import { scoreApplication, scoreUnscored } from "@/lib/hive/score";
 import { TIER_LABELS, isTier, type Tier } from "@/lib/hive/tier";
@@ -561,4 +562,22 @@ export async function overrideTier(id: string, tier: Tier | null, reason: string
   if (!data.length) return { ok: false, message: "Score them first, then move their tier." };
   revalidatePath("/admin", "layout");
   return { ok: true, message: tier ? `Moved to ${TIER_LABELS[tier]}.` : "Back to the suggested tier." };
+}
+
+// Google Drive mirror --------------------------------------------------------
+
+export type DriveSyncResult = ActionResult & { synced: number; failed: number; remaining: number };
+
+/** Copies the next batch of indemnification PDFs that aren't in Google Drive yet. */
+export async function syncIndemnificationsToDrive(): Promise<DriveSyncResult> {
+  await requireAdmin();
+  try {
+    const result = await syncDriveBacklog();
+    if (!result.ok) return { ok: false, message: result.error, synced: 0, failed: 0, remaining: -1 };
+    const { synced, failed, remaining } = result;
+    revalidatePath("/admin");
+    return { ok: failed === 0, message: `Synced ${synced}${failed ? `, ${failed} failed` : ""}. ${remaining} left.`, synced, failed, remaining };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Drive sync failed.", synced: 0, failed: 0, remaining: -1 };
+  }
 }
