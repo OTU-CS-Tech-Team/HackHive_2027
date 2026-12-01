@@ -1,8 +1,8 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Resend } from 'resend';
-import { formatDateTime } from '@/lib/time';
 
 // Sends HackHive's own emails (application and item request updates) through Resend, the same way
 // the CS Club website does. Supabase only sends its fixed sign-in emails, not these.
@@ -68,7 +68,10 @@ export function emailLogos() {
 
 // The one place the branded shell lives, so every HackHive email looks the same.
 export function emailShell(bodyHtml: string) {
-  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '') ?? '';
+  const url = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '') ?? '';
+  // A local dev address means nothing to the person reading the email, so the footer
+  // leaves it out and only ever shows the real site.
+  const site = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url) ? '' : url;
   return `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${INK}" style="background:${INK};font-family:${FONT};">
   <tr><td style="padding:32px 12px;">
@@ -109,24 +112,30 @@ type Part = string | { html: string; text: string } | { button: string; href: st
 
 const TEXT_ENTITIES = Object.fromEntries(Object.entries(HTML_ENTITIES).map(([char, entity]) => [entity, char]));
 
-// A paragraph's HTML as plain text: drops the honey <strong> and undoes escapeHtml.
-const htmlToText = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (entity) => TEXT_ENTITIES[entity]);
+// A paragraph's HTML as plain text: drops the honey <strong>, undoes escapeHtml, and
+// turns &nbsp; back into plain spaces.
+const htmlToText = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&(amp|lt|gt|quot|#39);/g, (entity) => TEXT_ENTITIES[entity]);
 
-function composeEmail(firstName: string | null | undefined, parts: Part[]) {
+// `closing` is an optional line above "The HackHive team", e.g. "See you soon,".
+function composeEmail(firstName: string | null | undefined, parts: Part[], closing?: string) {
   const name = firstName?.trim() || 'there';
   const html = [
     emailParagraph(`<strong style="color:#ffffff;">Hi ${escapeHtml(name)}! 👋</strong>`),
     ...parts.map((part) =>
       typeof part === 'string' ? emailParagraph(part) : 'button' in part ? emailButton(part.href, part.button) : part.html,
     ),
-    emailParagraph('The HackHive team'),
+    emailParagraph(closing ? `${escapeHtml(closing)}<br>The HackHive team` : 'The HackHive team'),
   ].join('\n');
   const text = [
     `Hi ${name},`,
     ...parts.map((part) =>
       typeof part === 'string' ? htmlToText(part) : 'button' in part ? `${part.button}: ${part.href}` : part.text,
     ),
-    'The HackHive team',
+    closing ? `${closing}\nThe HackHive team` : 'The HackHive team',
   ].join('\n\n');
   return { html, text };
 }
@@ -169,6 +178,10 @@ async function sendEmail(
       html: emailShell(html),
       text,
       attachments: [...(await emailLogos()), ...(attachments ?? [])],
+      // Gmail groups emails with the same subject into one thread and hides the parts that
+      // match an earlier one behind "•••". A different X-Entity-Ref-ID on every email keeps
+      // each one in its own thread, so the whole email always shows.
+      headers: { 'X-Entity-Ref-ID': randomUUID() },
     });
     if (error) {
       console.error('Resend error:', error);
@@ -250,18 +263,30 @@ export function sendItemRequestReviewedEmail(
   return sendEmail(to, accepted ? 'Your HackHive item request was accepted ✅' : 'Your HackHive item request', html, text);
 }
 
+// The deadline the way the apply page shows it: "December 23, 2026 at 11:59 PM ET".
+// nowrap (with non-breaking spaces as a backup, since Gmail turns those into plain
+// spaces) keeps it on one line, so "ET" never ends up alone on the next one.
+const formatDeadline = (deadline: string) =>
+  `<span style="white-space:nowrap;">${escapeHtml(
+    `${new Date(deadline).toLocaleString('en-US', { timeZone: 'America/Toronto', dateStyle: 'long', timeStyle: 'short' })} ET`,
+  ).replace(/\s/g, '&nbsp;')}</span>`;
+
 // Sent from the admin Drafts page to everyone who started an application but never
-// submitted it. `deadline` (ISO) is mentioned when applications have one.
+// submitted it. `deadline` (ISO) is when applications close.
 export function draftReminderEmail(firstName: string | null | undefined, applyUrl: string, deadline?: string | null) {
   return {
-    subject: 'Finish your HackHive 2027 application ⏰',
-    ...composeEmail(firstName, [
-      `We noticed ${emailHighlight("you haven't submitted your HackHive 2027 application yet")}. This is just a friendly reminder to finish it!`,
-      deadline
-        ? `Your progress is saved, so you can pick up right where you left off. Applications close ${emailHighlight(escapeHtml(formatDateTime(deadline)))} (Toronto time).`
-        : 'Your progress is saved, so you can pick up right where you left off.',
-      { button: 'Finish your application', href: applyUrl },
-    ]),
+    subject: 'Your HackHive application is almost done 🐝',
+    ...composeEmail(
+      firstName,
+      [
+        `You started your HackHive 2027 application, and ${emailHighlight("it's still waiting for you")}. Your progress is saved, so it should only take a few minutes to wrap up.`,
+        deadline
+          ? `Applications close ${emailHighlight(formatDeadline(deadline))}. We'd love to see you there building with us.`
+          : "We'd love to see you there building with us.",
+        { button: 'Finish my application', href: applyUrl },
+      ],
+      'See you soon,',
+    ),
   };
 }
 

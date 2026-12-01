@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { firstNameOf, sendDraftReminderEmail, sendItemRequestReviewedEmail } from "@/lib/email";
 import { formatDateTime, fromLocalInput } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
+import { APPLICATION_DEADLINE } from "@/lib/constants";
 import { hiveDeps } from "@/lib/hive/openai";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
 import { scoreApplication, scoreUnscored } from "@/lib/hive/score";
@@ -209,8 +210,11 @@ export async function sendDraftReminders(ids: string[], runId: string): Promise<
   // reused to get around it.
   const runEnds = nextReminderAt(thisRun?.started_at);
   if (!runEnds || runEnds <= Date.now()) return { ok: false, message: "This reminder run has ended. Refresh and start a new one." };
-  // Only mention a deadline that hasn't passed yet.
-  const deadline = settings?.deadline && new Date(settings.deadline) > new Date() ? (settings.deadline as string) : null;
+  // The date the apply page counts down to, or the admin's reg_settings deadline if
+  // that's earlier (submitting stops at whichever comes first). Only mentioned while
+  // it hasn't passed.
+  const closes = Math.min(APPLICATION_DEADLINE.getTime(), settings?.deadline ? Date.parse(settings.deadline) : Infinity);
+  const deadline = closes > Date.now() ? new Date(closes).toISOString() : null;
 
   let sent = 0;
   const failed: { email: string; error: string }[] = [];
