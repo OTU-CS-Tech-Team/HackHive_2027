@@ -1,28 +1,32 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./RiddleScroll.module.css";
 
-const DEFAULT_RIDDLE = [
-  "I have cities, but no houses.",
-  "I have mountains, but no trees.",
-  "I have water, but no fish.",
-  "I have a trail of red, but never a wound.",
-  "What am I?",
-];
+export interface ScrollStage {
+  title: string;
+  lines: string[];
+}
 
-// A parchment scroll docked to the bottom of the screen. Closed, only the top roll peeks above the
-// bottom edge. Click it and the whole scroll slides up into view with the riddle on it. Click the roll
-// again (or press Escape) to tuck it away.
+const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+
+// A parchment scroll that rises from the bottom of the SCREEN. Closed, the top roll (with the title on it)
+// peeks above the bottom edge. Click it and the scroll slides up into view, resting a little above the
+// bottom edge so the strip underneath stays clear. It lists the hunt's stages; each one gets struck out
+// as `completed` goes up. Click the roll again, press Escape, or press anywhere outside the scroll to
+// tuck it away.
 export function RiddleScroll({
-  title = "A Riddle, Matey",
-  riddle = DEFAULT_RIDDLE,
-  footer = "Answer true, and the first egg be yours.",
+  title = "A Puzzle for Sore Eyes",
+  stages,
+  completed = 0,
+  footer,
   defaultOpen = false,
 }: {
   title?: string;
-  riddle?: string[];
-  footer?: string;
+  stages: ScrollStage[];
+  completed?: number; // how many stages are done (0..stages.length)
+  footer?: ReactNode;
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -30,7 +34,6 @@ export function RiddleScroll({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // While open: Escape closes the scroll, and so does pressing anywhere outside it.
-  // (Pressing the scroll itself is left alone, so reading or scrolling the text is safe.)
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent): void => {
@@ -73,25 +76,48 @@ export function RiddleScroll({
           aria-label={open ? "Roll the scroll back up" : "Unroll the scroll"}
         >
           <span className={styles.rollFace} />
-          <span className={styles.rollHint} aria-hidden="true">
+          {/* the title is always visible, even while the scroll is closed */}
+          <span className={styles.rollLabel}>
+            <span className={styles.rollTitle}>{title}</span>
+            <span className={styles.rollHint} aria-hidden="true">
+              {open ? "click to roll up" : "click to unroll"}
+            </span>
           </span>
         </button>
 
         {/* The sheet that hangs below the roll */}
-        <div id={bodyId} className={styles.sheet} inert={!open} role="region" aria-label="Riddle">
+        <div id={bodyId} className={styles.sheet} inert={!open} role="region" aria-label="Riddles">
           <div className={styles.paper} />
           <div className={styles.text}>
-            <p className={styles.title}>{title}</p>
+            {stages.map((stage, i) => {
+              const done = i < completed;
+              return (
+                <section
+                  key={i}
+                  className={`${styles.stage} ${done ? styles.done : ""}`}
+                  style={{ transitionDelay: `${0.35 + i * 0.18}s` }}
+                  aria-label={`Riddle ${ROMAN[i] ?? i + 1}${done ? " (solved)" : ""}`}
+                >
+                  <p className={styles.stageTitle}>
+                    {ROMAN[i] ?? i + 1}. {stage.title}
+                  </p>
+                  <p className={styles.stageText}>
+                    {/* one inline span, so the strike-through draws across every line in turn */}
+                    <span className={styles.struck}>
+                      {stage.lines.map((line, k) => (
+                        <span key={k}>
+                          {line}
+                          {k < stage.lines.length - 1 && <br />}
+                        </span>
+                      ))}
+                    </span>
+                  </p>
+                </section>
+              );
+            })}
+
             <div className={styles.rule} aria-hidden="true" />
-            <div className={styles.lines}>
-              {riddle.map((line, i) => (
-                <p key={i} style={{ transitionDelay: `${0.35 + i * 0.12}s` }}>
-                  {line}
-                </p>
-              ))}
-            </div>
-            <div className={styles.rule} aria-hidden="true" />
-            <p className={styles.footer}>{footer}</p>
+            {footer && <p className={styles.footer}>{footer}</p>}
           </div>
         </div>
 

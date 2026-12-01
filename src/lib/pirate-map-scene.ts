@@ -49,7 +49,13 @@ export interface EmptyPatch {
     rx: number;
     ry: number;
 }
-
+export interface HuntRect { x: number; y: number; w: number; h: number }
+export interface HuntTargets {
+    lavender: HuntRect;
+    relics: { id: number; kind: EasterEggKind; x: number; y: number; r: number }[];
+    compass: { letter: "N" | "E" | "S" | "W"; order: number; x: number; y: number; r: number }[];
+}
+interface Relic { id: number; kind: EasterEggKind; x: number; y: number; r: number; size: number; phase: number }
 type RGB = [number, number, number];
 type RNG = () => number;
 
@@ -63,7 +69,17 @@ const LOOP_WIDTH_RATIO = 0.55;
 const LOOP_ADVANCE = 0.11;
 /** At or below this width (and in portrait) the map is laid on its side. 768 = Tailwind's "md". */
 const MEDIUM_BREAKPOINT = 768;
-
+const RELIC_REF_W = 1919;
+const RELIC_REF_H = 846;
+const RELIC_SPOTS: { kind: EasterEggKind; x: number; y: number }[] = [
+    { kind: "feather", x: 134, y: 326 },
+    { kind: "coin", x: 454, y: 554 },
+    { kind: "star", x: 1002, y: 360 },
+    { kind: "bottle", x: 1717, y: 208 },
+    { kind: "compass", x: 1444, y: 641 },
+    { kind: "lantern", x: 1020, y: 748 },
+];
+const RELIC_TINT = "rgba(70, 176, 96, 0.55)";
 // ===========================================================================
 // Helpers
 // ===========================================================================
@@ -224,6 +240,7 @@ export class PolonskyPirateMapScene {
     private rollW = 30;
     private yOffset = 0;
     private isoScaleY = 0.91;
+    private mapShift = 0;
 
     // 6 natural empty patches blended seamlessly with the background
     private emptyPatches: EmptyPatch[] = [];
@@ -253,6 +270,16 @@ export class PolonskyPirateMapScene {
     private screenW = 0;
     private screenH = 0;
     private rotated = false;
+
+    //relics
+    private relics: Relic[] = [];
+    private relicSprites: HTMLCanvasElement[] = [];
+    private collected = new Set<number>();
+    private rose = { x: 0, y: 0, r: 0 };
+    private hintOn = false;
+    private hintStart = 0;
+
+    onLayout?: () => void; // the page re-measures the click targets when this fires
     constructor(canvas: HTMLCanvasElement, seed = 42, easterEggCount = MAX_EASTER_EGGS) {
         this.canvas = canvas;
         this.seed = seed;
@@ -283,6 +310,7 @@ export class PolonskyPirateMapScene {
             this.time += Math.min(0.05, (now - this.last) / 1000);
             this.last = now;
             this.draw(this.time);
+
         };
         this.raf = requestAnimationFrame(loop);
     }
@@ -309,8 +337,48 @@ export class PolonskyPirateMapScene {
         return this.emptyPatches;
     }
     /** Converts a point in scene space (e.g. an egg's x, y) to real screen pixels. */
-    toScreen(x: number, y: number): [number, number] {
+    private toScreen(x: number, y: number): [number, number] {
         return this.rotated ? [this.screenW - y, x] : [x, y];
+    }
+    setCollectedRelics(ids: ReadonlyArray<number>): void {
+        this.collected = new Set(ids);
+        this.draw(this.time);
+    }
+
+    setRelicHint(on: boolean): void {
+        this.hintOn = on;
+        this.hintStart = this.time;
+        this.draw(this.time);
+    }
+    getHuntTargets(): HuntTargets {
+        // stage 1: the lavender square, centred on the red X
+        const [tx, ty] = this.toScreen(this.treasurePos[0], this.treasurePos[1]);
+        const hw = this.giantXRadius * 1.6;
+        const hh = this.giantXRadius * 1.4;
+        const w = (this.rotated ? hh : hw) * 2;
+        const h = (this.rotated ? hw : hh) * 2;
+
+        // stage 2: the six relics
+        const relics = this.relics.map((rl) => {
+            const [x, y] = this.toScreen(rl.x, rl.y);
+            return { id: rl.id, kind: rl.kind, x, y, r: rl.r * 1.25 };
+        });
+
+        // stage 3: the rose is upside down, so W is on the right, N at the bottom, S on top, E on the left
+        const d = this.rose.r * 1.5;
+        const letters: { letter: "N" | "E" | "S" | "W"; order: number; dx: number; dy: number }[] = [
+            { letter: "W", order: 1, dx: d, dy: 0 },
+            { letter: "N", order: 2, dx: 0, dy: d },
+            { letter: "S", order: 3, dx: 0, dy: -d },
+            { letter: "E", order: 4, dx: -d, dy: 0 },
+        ];
+        const compass = letters.map((l) => {
+            const [px, py] = this.toYPlane(this.rose.x + l.dx, this.rose.y + l.dy);
+            const [x, y] = this.toScreen(px, py);
+            return { letter: l.letter, order: l.order, x, y, r: Math.max(20, this.rose.r * 0.55) };
+        });
+
+        return { lavender: { x: tx - w / 2, y: ty - h / 2, w, h }, relics, compass };
     }
     resize(): void {
         const sw = Math.max(320, Math.round(this.canvas.clientWidth || window.innerWidth));
@@ -332,6 +400,7 @@ export class PolonskyPirateMapScene {
         this.canvas.height = Math.round(sh * this.dpr);
         this.build();
         this.draw(this.time);
+        this.onLayout?.();
     }
 
     private onResize = (): void => {
@@ -357,18 +426,19 @@ export class PolonskyPirateMapScene {
         this.yOffset = clamp(10 * u, 6, 18);
 
         // Extends to just before the edges of the page, centered on X
+        this.mapShift = Math.round(clamp(H * 0.06, 24, 70));
         const marginX = clamp(Math.min(W * 0.018, 14 * u), 6, 22);
         const marginY = clamp(Math.min(H * 0.035, 24 * u), 10, 36);
         this.mapW = Math.max(180, W - marginX * 2);
         this.mapH = Math.max(180, H - marginY * 2);
         this.mapX = (W - this.mapW) * 0.5;
-        this.mapY = marginY;
+        this.mapY = marginY + this.mapShift;
         this.rollW = clamp(42 * u, 28, 62);
 
-        const sideInset = (18 + 46) * u; // <-- Single control for all horizontal inner margins
+        const sideInset = (18 + 28) * u; // <-- Single control for all horizontal inner margins
         const innerLeft = this.mapX + this.rollW + sideInset;
         const innerRight = this.mapX + this.mapW - this.rollW - sideInset;
-        const innerTop = this.mapY + 14 * u;
+        const innerTop = this.mapY + 15 * u;
         const innerBottom = this.mapY + this.mapH - 14 * u;
 
         // 1. 6 natural empty patches (blended with background)
@@ -398,7 +468,7 @@ export class PolonskyPirateMapScene {
 
         // 3. Head-on treasure-map trees throughout the field
         this.trees = [];
-        const wantTrees = clamp(Math.round((this.mapW * this.mapH) / 42000), 15, 26);
+        const wantTrees = clamp(Math.round((this.mapW * this.mapH) / 30000), 15, 22);
         const fieldPadY = 58 * u;
         for (let tries = 0; tries < wantTrees * 45 && this.trees.length < wantTrees; tries++) {
             const rawX = between(rng, innerLeft, innerRight);
@@ -410,7 +480,7 @@ export class PolonskyPirateMapScene {
             this.trees.push(this.makeHeadOnTree(rng, tx, ty, between(rng, 28, 38) * u));
         }
         this.trees.sort((a, b) => a.y - b.y);
-
+        
         // 4. Grass triplets across the field (fewer clusters since each is 3 blades)
         this.grassBlades = [];
         const wantTriplets = clamp(Math.round((this.mapW * this.mapH) / 24000), 28, 82);
@@ -447,7 +517,7 @@ export class PolonskyPirateMapScene {
         }
 
         this.pebbles = [];
-        const wantPebbles = clamp(Math.round((this.mapW * this.mapH) / 45000), 14, 40);
+        const wantPebbles = clamp(Math.round((this.mapW * this.mapH) / 45000), 14, 20);
         for (let tries = 0; tries < wantPebbles * 12 && this.pebbles.length < wantPebbles; tries++) {
             const rawX = between(rng, innerLeft + 16 * u, innerRight - 16 * u);
             const rawY = between(rng, innerTop + 16 * u, innerBottom - 12 * u);
@@ -484,7 +554,7 @@ export class PolonskyPirateMapScene {
 
             for (let attempt = 0; attempt < 300; attempt++) {
                 const rawX = between(rng, innerLeft + 18 * u, innerRight - 18 * u);
-                const rawY = between(rng, this.mapY + 18 * u, this.mapY + this.mapH - 18 * u);
+                const rawY = between(rng, this.mapY + 21 * u, this.mapY + this.mapH - 21 * u);
                 const [candX, candY] = this.toYPlane(rawX, rawY);
                 if (this.nearRedMarkings(candX, candY, RED_MARKING_CLEARANCE_PX)) continue;
                 if (this.underAnyTree(candX, candY, 14 * u)) continue;
@@ -519,7 +589,11 @@ export class PolonskyPirateMapScene {
                 onMap: ex > this.mapX + this.rollW && ex < this.mapX + this.mapW - this.rollW,
             });
         }
-
+        this.relics = RELIC_SPOTS.map((s, i) => {
+            const r = clamp(15 * u, 11, 23);
+            return { id: i + 1, kind: s.kind, x: (s.x / RELIC_REF_W) * W, y: (s.y / RELIC_REF_H) * H + this.mapShift, r, size: Math.ceil(r * 3.2), phase: i * 1.3 };
+        });
+        this.relicSprites = this.relics.map((rl) => this.makeRelicSprite(rl));
         this.motes = Array.from({ length: 16 }, (_, i) => ({
             x: hash(i * 3.7 + this.seed) * W,
             y: hash(i * 7.1 + this.seed) * H,
@@ -566,9 +640,62 @@ export class PolonskyPirateMapScene {
         for (const tree of this.trees) {
             this.drawHeadOnTree(c, tree, t);
         }
-
+        if (this.hintOn) this.drawRelicGlimmer(c, t);
+        for (let i = 0; i < this.relics.length; i++) {
+            const rl = this.relics[i];
+            if (this.collected.has(rl.id)) continue;
+            c.save();
+            c.translate(rl.x, rl.y);
+            if (this.rotated) c.rotate(-Math.PI / 2);
+            c.globalAlpha = 0.9 + 0.1 * Math.sin(t * 2.1 + rl.phase);
+            c.drawImage(this.relicSprites[i], -rl.size / 2, -rl.size / 2, rl.size, rl.size);
+            c.restore();
+        }
         this.drawMotes(c, t);
         this.drawVignette(c);
+    }
+
+    private drawRelicGlimmer(c: CanvasRenderingContext2D, t: number): void {
+        const fade = clamp((t - this.hintStart) / 2.5, 0, 1); // eases in over 2.5 seconds
+        for (const rl of this.relics) {
+            if (this.collected.has(rl.id)) continue;
+            for (let k = 0; k < 1; k++) {
+                const seed = rl.id * 31 + k * 7.7;
+                const cycle = 1.4 + hash(seed) * 1.6;               // seconds per twinkle
+                const shifted = t + hash(seed + 1) * cycle;
+                const ph = (shifted % cycle) / cycle;               // 0..1 through this twinkle
+                const life = Math.sin(ph * Math.PI);                // fades in, then out
+                const n = Math.floor(shifted / cycle);              // each twinkle appears at a fresh spot
+                const ang = hash(seed + n * 13.1) * TAU;
+                const dist = rl.r * (0.3 + hash(seed + n * 5.3) * 1.5);
+                const x = rl.x + Math.cos(ang) * dist;
+                const y = rl.y + Math.sin(ang) * dist - ph * 6 * this.u; // drifts upward as it fades
+                const size = (.3 + hash(seed + 3) * 2.6) * this.u * (0.6 + 0.4 * life);
+                const a = life * fade;
+                if (a < 0.02) continue;
+
+                const halo = c.createRadialGradient(x, y, 0, x, y, size * 3);
+                halo.addColorStop(0, `rgba(255, 250, 200, ${0.55 * a})`);
+                halo.addColorStop(1, "rgba(255, 250, 200, 0)");
+                c.fillStyle = halo;
+                c.beginPath();
+                c.arc(x, y, size * 3, 0, TAU);
+                c.fill();
+
+                c.fillStyle = `rgba(255, 255, 235, ${0.95 * a})`; // four-point sparkle
+                c.beginPath();
+                c.moveTo(x, y - size * 1.8);
+                c.lineTo(x + size * 0.4, y - size * 0.4);
+                c.lineTo(x + size * 1.8, y);
+                c.lineTo(x + size * 0.4, y + size * 0.4);
+                c.lineTo(x, y + size * 1.8);
+                c.lineTo(x - size * 0.4, y + size * 0.4);
+                c.lineTo(x - size * 1.8, y);
+                c.lineTo(x - size * 0.4, y - size * 0.4);
+                c.closePath();
+                c.fill();
+            }
+        }
     }
     private buildLoopedRedJourney(
         rng: RNG,
@@ -926,7 +1053,19 @@ export class PolonskyPirateMapScene {
         const projY = y1 + t * vy;
         return Math.hypot(px - projX, py - projY);
     }
-
+    private makeRelicSprite(rl: Relic): HTMLCanvasElement {
+        const spr = document.createElement("canvas");
+        spr.width = Math.round(rl.size * this.dpr);
+        spr.height = Math.round(rl.size * this.dpr);
+        const sc = spr.getContext("2d");
+        if (!sc) return spr;
+        sc.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.drawEasterEgg(sc, { id: 0, kind: rl.kind, x: rl.size / 2, y: rl.size / 2, r: rl.r, rot: 0, phase: Math.PI / 2, onMap: true }, 0);
+        sc.globalCompositeOperation = "source-atop"; // only recolours pixels the egg actually drew
+        sc.fillStyle = RELIC_TINT;
+        sc.fillRect(0, 0, rl.size, rl.size);
+        return spr;
+    }
     private makeHeadOnTree(rng: RNG, x: number, y: number, h: number): Tree {
         return {
             x,
@@ -947,7 +1086,7 @@ export class PolonskyPirateMapScene {
     // Static layer: wooden table, roughed-up rolled map, Polonsky Commons
     // =========================================================================
     private buildStaticLayer(rng: RNG, nGrass: (x: number, y: number) => number): void {
-        const { W, H, dpr, u, mapX, mapY, mapW, mapH,  } = this;
+        const { W, H, dpr, u, mapX, mapY, mapW, mapH, } = this;
         const layer = document.createElement("canvas");
         layer.width = Math.round(W * dpr);
         layer.height = Math.round(H * dpr);
@@ -1096,10 +1235,11 @@ export class PolonskyPirateMapScene {
         const margin = clamp(26 * u, 12, 24);     // clearance from the torn edges
         const roseX = fieldX + margin + reach;
         const roseY = fieldY + fieldH - margin - reach;
+        this.rose = { x: roseX, y: roseY, r: roseR };
         c.translate(roseX, roseY);
         // c.rotate(Math.PI);          // whole compass upside down
         c.translate(-roseX, -roseY);
-        
+
         c.save();
         c.strokeStyle = css(PARCHMENT.ink, 0.34);
         c.lineWidth = 1.2 * u;
@@ -1590,16 +1730,55 @@ export class PolonskyPirateMapScene {
                 break;
             }
             case "feather": {
-                c.fillStyle = "#69b062";
-                c.strokeStyle = "#366934";
+                const ang = -0.45;
+                const cos = Math.cos(ang);
+                const sin = Math.sin(ang);
+
+                const toFeather = (lx: number, ly: number): [number, number] => [
+                    lx * cos - ly * sin,
+                    lx * sin + ly * cos,
+                ];
+
+                // Plume body with a slight taper toward the tip
+                const [tipX, tipY] = toFeather(r * 0.88, 0);
+                const [baseX, baseY] = toFeather(-r * 0.48, 0);
+                const [topCtrlX, topCtrlY] = toFeather(r * 0.16, -r * 0.46);
+                const [botCtrlX, botCtrlY] = toFeather(r * 0.16, r * 0.44);
+
+                c.fillStyle = "#e1e1e1";
+                c.strokeStyle = "#949494";
                 c.lineWidth = 1.2 * this.u;
                 c.beginPath();
-                c.ellipse(0, 0, r * 0.92, r * 0.42, -0.45, 0, TAU);
+                c.moveTo(baseX, baseY);
+                c.quadraticCurveTo(topCtrlX, topCtrlY, tipX, tipY);
+                c.quadraticCurveTo(botCtrlX, botCtrlY, baseX, baseY);
+                c.closePath();
                 c.fill();
                 c.stroke();
+
+                // Two subtle barb lines off the shaft
+                c.strokeStyle = "rgba(148, 148, 148, 0.55)";
+                c.lineWidth = 0.85 * this.u;
+                for (const frac of [-0.15, 0.22]) {
+                    const [sx, sy] = toFeather(r * frac, 0);
+                    const [ux, uy] = toFeather(r * (frac + 0.14), -r * 0.22);
+                    const [dx, dy] = toFeather(r * (frac + 0.14), r * 0.22);
+                    c.beginPath();
+                    c.moveTo(sx, sy);
+                    c.lineTo(ux, uy);
+                    c.moveTo(sx, sy);
+                    c.lineTo(dx, dy);
+                    c.stroke();
+                }
+
+                // Stem extending past the base of the feather
+                const [stemEndX, stemEndY] = toFeather(-r * 0.96, 0);
+                c.strokeStyle = "#949494";
+                c.lineWidth = 1.25 * this.u;
+                c.lineCap = "round";
                 c.beginPath();
-                c.moveTo(-r * 0.75, r * 0.35);
-                c.lineTo(r * 0.72, -r * 0.34);
+                c.moveTo(stemEndX, stemEndY);
+                c.lineTo(tipX * 0.92, tipY * 0.92);
                 c.stroke();
                 break;
             }

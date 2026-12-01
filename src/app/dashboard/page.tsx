@@ -21,8 +21,8 @@ import { WaterfallBackdrop } from "@/components/WaterfallBackdrop";
 import { PcbBackdrop } from "@/components/PcbBackdrop";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
 import { PrizeWallBackdrop } from "@/components/PrizeWallBackdrop";
-import { PolonskyMapBackdrop } from "@/components/PolonskyMapBackdrop";
-import { RiddleScroll } from "@/components/RiddleScroll";
+import { PirateMapHunt } from "@/components/PirateMapHunt";
+// import { RiddleScroll } from "@/components/RiddleScroll";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -93,8 +93,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
       {region && <WaterfallBackdrop region={region} />}
       {tab === "checkout" && <PcbBackdrop />}
       {tab === "shop" && <PrizeWallBackdrop />}
-      {tab === "hunt" && <PolonskyMapBackdrop />}
-      {tab === "hunt" && <RiddleScroll />}
+      {tab === "hunt" && <PirateMapHunt />}
+      {/* {tab === "hunt" && <RiddleScroll />} */}
       {framed && <BackgroundToggle />}
       <DashboardSidebar allowed={allowed} active={tab} />
 

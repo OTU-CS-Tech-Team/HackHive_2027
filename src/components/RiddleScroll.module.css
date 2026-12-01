@@ -1,10 +1,12 @@
 /* Sizes, all in one place */
 .dock {
-  --roll-h: 86px;      /* height of each roll */
-  --peek: 74px;        /* how much of the top roll shows while the scroll is closed */
-  --sheet-h: min(62dvh, 560px);
+  --roll-h: 96px;                     /* height of each roll */
+  --peek: calc(var(--roll-h) + 22px); /* how much shows while closed: the whole top roll + a sliver of paper */
+  --open-gap: 96px;                   /* when open, how far the scroll's bottom sits above the bottom of the screen */
+  --sheet-h: clamp(220px, calc(100dvh - 2 * var(--roll-h) - var(--open-gap) - 110px), 560px);
   --ink: #4a2a12;
 
+  /* anchored to the bottom of the SCREEN, so the scroll always slides up from below the screen edge */
   position: fixed;
   inset: auto 0 0 0;
   z-index: 1;
@@ -17,13 +19,14 @@
 
 .scroll {
   width: min(94vw, 560px);
-  /* closed: slide down until only --peek of the top roll is left above the bottom edge */
-  transform: translateY(calc(100% - var(--peek) - env(safe-area-inset-bottom, 0px)));
+  /* closed: slide down until only --peek of the scroll is left above the bottom of the screen */
+  transform: translateY(calc(100% - var(--peek)));
   transition: transform 0.95s cubic-bezier(0.22, 0.9, 0.24, 1);
   will-change: transform;
 }
 .scroll.open {
-  transform: translateY(-12px);
+  /* open: float up so the bottom roll rests --open-gap above the screen bottom, leaving that strip clear */
+  transform: translateY(calc(-1 * var(--open-gap)));
 }
 
 /* ---------- rolls ---------- */
@@ -58,17 +61,33 @@
   filter: url(#riddle-scroll-rag);
 }
 
-.rollHint {
+.rollLabel {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding-bottom: 6px;
-  font: italic 600 0.95rem/1 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  letter-spacing: 0.18em;
+  pointer-events: none; /* the whole roll is the button */
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgb(255 245 215 / 0.55);
+}
+.rollTitle {
+  font-size: clamp(1.05rem, 4vw, 1.35rem);
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.07em;
+}
+.rollHint {
+  font-size: 0.68rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgb(74 42 18 / 0.75);
-  text-shadow: 0 1px 0 rgb(255 245 215 / 0.5);
+  opacity: 0.7;
 }
 
 /* ---------- the sheet ---------- */
@@ -100,7 +119,7 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  padding: 34px 11% 28px;
+  padding: 30px 11% 22px;
   text-align: center;
   color: var(--ink);
   font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -110,41 +129,60 @@
 }
 .scroll.open .text { opacity: 1; }
 
-.title {
-  margin: 0;
-  font-size: clamp(1.25rem, 4.6vw, 1.7rem);
-  font-weight: 700;
-  font-variant: small-caps;
-  letter-spacing: 0.06em;
-}
 .rule {
   height: 10px;
-  margin: 12px auto;
+  margin: 10px auto;
   width: 60%;
   background:
     linear-gradient(90deg, transparent, rgb(74 42 18 / 0.55), transparent) center / 100% 1px no-repeat,
     radial-gradient(circle, rgb(74 42 18 / 0.7) 0 2.5px, transparent 3px) center / 10px 10px no-repeat;
 }
 
-.lines p {
-  margin: 0 0 0.55em;
-  font-size: clamp(1rem, 3.9vw, 1.2rem);
-  font-style: italic;
-  line-height: 1.5;
-  /* each line fades up in turn (the delay is set inline) */
+/* ---------- one block per stage ---------- */
+.stage {
+  margin: 0 0 14px;
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
-.scroll.open .lines p {
+.scroll.open .stage {
   opacity: 1;
   transform: none;
 }
-.lines p:last-child { margin-top: 0.7em; font-weight: 700; font-style: normal; }
+
+.stageTitle {
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.14em;
+  color: rgb(120 30 20 / 0.9);
+}
+.stageText {
+  margin: 0;
+  font-size: clamp(0.92rem, 3.5vw, 1.08rem);
+  font-style: italic;
+  line-height: 1.55;
+}
+
+/* the strike-through: a line that draws itself across the text when the stage is solved */
+.struck {
+  background-image: linear-gradient(rgb(150 28 20 / 0.9), rgb(150 28 20 / 0.9));
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 0% 2.5px;
+  transition: background-size 0.9s ease 0.2s, opacity 0.6s ease 0.2s;
+}
+.done .struck {
+  background-size: 100% 2.5px;
+  opacity: 0.55;
+}
+.done .stageTitle { opacity: 0.55; }
 
 .footer {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
+  font-weight: 700;
   font-variant: small-caps;
   letter-spacing: 0.05em;
   color: rgb(120 30 20);
@@ -159,5 +197,5 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll { transition: none; }
   .roll { animation: none; }
-  .text, .lines p { transition: none; }
+  .text, .stage, .struck { transition: none; }
 }

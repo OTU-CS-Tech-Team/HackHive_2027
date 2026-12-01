@@ -1,0 +1,280 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
+import { PolonskyPirateMapScene, type HuntTargets } from "@/lib/pirate-map-scene";
+import { claimHuntPoints } from "@/app/dashboard/hunt-actions";
+import { RiddleScroll, type ScrollStage } from "./RiddleScroll";
+import styles from "./PirateMapHunt.module.css";
+
+// ---------------------------------------------------------------------------
+// The three stages, in order. Progress lives only in React state, so it resets as soon as the
+// player leaves the page (or reloads).
+//   1. click the lavender square around the X
+//   2. click all six green-tinted relics
+//   3. click the compass letters in the order W, N, S, E
+// ---------------------------------------------------------------------------
+const STAGES: ScrollStage[] = [
+  {
+    title: "Where the trail ends",
+    lines: [
+      "Without a shovel you would not need me on a map (1)"
+    ],
+  },
+  {
+    title: "Six odd relics",
+    lines: [
+      "Six relics wear a greener hue:",
+      "a star, a feather, a compass true,",
+      "a coin, a lantern, a bottle from sea.",
+      "Gather them all and set them free. (6)" ,
+    ],
+  },
+  {
+    title: "New Direction",
+    lines: [
+      "The Wheat is Now Shreded and its time to Eat, I suppose. Order the ends found on the rose (4)",
+    ],
+  },
+];
+
+type Award = "idle" | "pending" | "done" | "already" | "error";
+
+const subscribeNoop = (): (() => void) => () => {};
+
+// True while the page's content panels are hidden (the hide/show-panels button sets this attribute on <html>).
+function subscribePanels(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-hide-panel"] });
+  return () => observer.disconnect();
+}
+const panelsHiddenNow = (): boolean => document.documentElement.hasAttribute("data-hide-panel");
+
+export function PirateMapHunt({
+  seed = 0,
+  easterEggs = 30,
+  hintAfterMs = 60_000, // how long stage 2 runs before the relics start to glimmer
+}: {
+  seed?: number;
+  easterEggs?: number;
+  hintAfterMs?: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<PolonskyPirateMapScene | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const panelsHidden = useSyncExternalStore(subscribePanels, panelsHiddenNow, () => false);
+
+  const [targets, setTargets] = useState<HuntTargets | null>(null);
+  const [cleared, setCleared] = useState(0); // stages finished: 0..3
+  const [collected, setCollected] = useState<number[]>([]); // relic ids picked up in stage 2
+  const [compassStep, setCompassStep] = useState(0); // letters clicked correctly so far in stage 3
+  const [award, setAward] = useState<Award>("idle");
+  const [, startTransition] = useTransition();
+
+  // ---- the canvas scene ----
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!mounted || !canvas) return;
+    const scene = new PolonskyPirateMapScene(canvas, seed, easterEggs);
+    sceneRef.current = scene;
+    scene.onLayout = () => setTargets(scene.getHuntTargets()); // re-measure the click targets whenever the layout changes
+    scene.start();
+    return () => {
+      scene.onLayout = undefined;
+      scene.stop();
+      sceneRef.current = null;
+    };
+  }, [mounted, seed, easterEggs]);
+
+  // Stage 2 hint: if the player is still hunting after `hintAfterMs`, the relics left on the map start
+  // giving off glimmering particles. The timer starts when stage 2 starts and is cancelled (and the
+  // glimmer switched off) as soon as stage 2 ends or the player leaves the page.
+  useEffect(() => {
+    if (cleared !== 1) return;
+    const timer = window.setTimeout(() => sceneRef.current?.setRelicHint(true), hintAfterMs);
+    return () => {
+      window.clearTimeout(timer);
+      sceneRef.current?.setRelicHint(false);
+    };
+  }, [cleared, hintAfterMs]);
+
+  // hide relics on the canvas as they are collected
+  useEffect(() => {
+    sceneRef.current?.setCollectedRelics(collected);
+  }, [collected, targets]);
+
+  // ---- the "ding" (Web Audio, so no sound file is needed) ----
+  const ding = useCallback((): void => {
+    try {
+      const AudioCtor =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return;
+      const ac = audioRef.current ?? new AudioCtor();
+      audioRef.current = ac;
+      if (ac.state === "suspended") void ac.resume();
+      const now = ac.currentTime;
+      // a bright bell: a fundamental plus two quieter overtones, quick attack, long fade
+      const partials: Array<[number, number]> = [
+        [1318.5, 0.26],
+        [2637, 0.1],
+        [3951, 0.05],
+      ];
+      for (const [freq, peak] of partials) {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 1.6);
+      }
+    } catch {
+      // audio blocked or unavailable: the hunt still works silently
+    }
+  }, []);
+  useEffect(() => {
+    return () => {
+      void audioRef.current?.close();
+      audioRef.current = null;
+    };
+  }, []);
+
+  // ---- stage logic ----
+  const finishStage = (n: number): void => {
+    setCleared(n);
+    ding();
+  };
+
+  const claim = (): void => {
+    setAward("pending");
+    startTransition(async () => {
+      try {
+        const result = await claimHuntPoints();
+        setAward(result.ok ? (result.awarded > 0 ? "done" : "already") : "error");
+      } catch {
+        setAward("error");
+      }
+    });
+  };
+
+  const onLavender = (): void => {
+    if (cleared !== 0) return; // stage 1 only
+    finishStage(1);
+  };
+
+  const onRelic = (id: number): void => {
+    if (cleared !== 1 || collected.includes(id)) return; // stage 2 only
+    const next = [...collected, id];
+    setCollected(next);
+    if (targets && next.length >= targets.relics.length) finishStage(2);
+  };
+
+  const onLetter = (order: number): void => {
+    if (cleared !== 2) return; // stage 3 only
+    if (order === compassStep + 1) {
+      const next = compassStep + 1;
+      setCompassStep(next);
+      if (next >= 4) {
+        finishStage(3);
+        claim();
+      }
+    } else {
+      setCompassStep(0); // wrong letter: start the sequence again
+    }
+  };
+
+  const footer =
+    cleared < 3
+      ? cleared === 0
+        ? "Three riddles. Solve them in order."
+        : "Well done. On to the next."
+      : award === "done"
+        ? "The hoard is yours: +100 pts!"
+        : award === "already"
+          ? "Ye already claimed this hoard."
+          : award === "error"
+            ? "The treasure got lost at sea. Reload to try again."
+            : "Counting yer coins...";
+
+  if (!mounted) return null;
+
+  // relic counter: appears when stage 2 starts and ticks up with every relic that is clicked
+  const relicTotal = targets?.relics.length ?? 6;
+  const showCounter = cleared === 1 || cleared === 2;
+
+  return (
+    <>
+      {/* The scene canvas, portaled into <body> so no layout wrapper can clip or cover it */}
+      {createPortal(
+        <canvas
+          ref={canvasRef}
+          data-polonsky-backdrop=""
+          aria-hidden
+          style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: -1, pointerEvents: "none" }}
+        />,
+        document.body,
+      )}
+
+      {/* Invisible click targets. Each exists only during its own stage, so nothing can be done out of order. */}
+      {targets && (
+        <div className={styles.layer} data-enabled={panelsHidden ? "" : undefined}>
+          {cleared === 0 && (
+            <button
+              type="button"
+              className={`${styles.hit} ${styles.rect}`}
+              style={{ left: targets.lavender.x, top: targets.lavender.y, width: targets.lavender.w, height: targets.lavender.h }}
+              onClick={onLavender}
+              tabIndex={panelsHidden ? 0 : -1}
+              aria-label="Marked spot"
+            />
+          )}
+
+          {cleared === 1 &&
+            targets.relics
+              .filter((relic) => !collected.includes(relic.id))
+              .map((relic) => (
+                <button
+                  key={relic.id}
+                  type="button"
+                  className={styles.hit}
+                  style={{ left: relic.x - relic.r, top: relic.y - relic.r, width: relic.r * 2, height: relic.r * 2 }}
+                  onClick={() => onRelic(relic.id)}
+                  tabIndex={panelsHidden ? 0 : -1}
+                  aria-label="Odd relic"
+                />
+              ))}
+
+          {cleared === 2 &&
+            targets.compass.map((letter) => (
+              <button
+                key={letter.letter}
+                type="button"
+                className={styles.hit}
+                style={{ left: letter.x - letter.r, top: letter.y - letter.r, width: letter.r * 2, height: letter.r * 2 }}
+                onClick={() => onLetter(letter.order)}
+                tabIndex={panelsHidden ? 0 : -1}
+                aria-label={`Compass point ${letter.letter}`}
+              />
+            ))}
+        </div>
+      )}
+
+      {showCounter && (
+        <div className={styles.counter} role="status" aria-live="polite">
+          <span className={styles.counterLabel}>Relics</span>
+          {/* keyed on the count so the number pops each time it changes */}
+          <span key={collected.length} className={styles.counterNum}>
+            {collected.length}/{relicTotal}
+          </span>
+        </div>
+      )}
+
+      <RiddleScroll stages={STAGES} completed={cleared} footer={footer} />
+    </>
+  );
+}
