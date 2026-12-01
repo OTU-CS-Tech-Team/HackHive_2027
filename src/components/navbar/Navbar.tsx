@@ -17,10 +17,7 @@ export async function Navbar() {
     <>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <MobileNavMenu links={links} accountLinks={accountLinks} />
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <MobileNavMenu links={links} accountLinks={accountLinks} />
-          <DashboardLogo />
-        </div>
+        <DashboardLogo />
       </div>
       {/* Full height of the bar, so the MLH badge's slot starts at the very top of the screen. */}
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-4">
