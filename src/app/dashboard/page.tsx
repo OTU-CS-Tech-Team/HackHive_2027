@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, MapPin, ShoppingBag, Users, type LucideIcon } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
+import { ArrowLeft, Hexagon } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
 import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
 import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
+import { avatarOf, beeName } from "@/lib/avatar";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,9 @@ import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
-import { DashboardSidebar, getAccess, TABS, type Tab } from "@/components/DashboardSidebar";
+import { AvatarPicker } from "./avatar/AvatarPicker";
+import beeStyles from "./avatar/avatar.module.css";
+import { DashboardSidebar, getAccess, idle, idleIcon, TABS, type Tab } from "@/components/DashboardSidebar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -27,22 +29,6 @@ const input = "w-full rounded border border-neutral-300 px-3 py-2";
 const muted = "text-sm text-neutral-600";
 // Status pills, the same shape as the admin pages' badges.
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
-
-// Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
-
-
-const ICONS: Record<Tab, LucideIcon> = {
-  schedule: CalendarDays,
-  passport: Hexagon,
-  application: ClipboardList,
-  team: Users,
-  checkout: Cpu,
-  hunt: MapPin,
-  shop: ShoppingBag,
-  profile: IdCard,
-};
-
-const sidebarLabel = "mb-3 px-3 text-sm font-bold tracking-wider text-neutral-500 uppercase";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -71,12 +57,12 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
   return (
-    <main className="pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
+    <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `dark ${beeStyles.page}` : ""}`}>
       {/* Pinned to the left edge of the screen; the tab content centres in the rest. */}
       <DashboardSidebar allowed={allowed} active={tab} />
 
         <div className="mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8">
-          <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4">
+          <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4 dark:border-white/10">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
               <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
@@ -86,15 +72,15 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
                 href="/dashboard?tab=passport"
                 aria-current={tab === "passport" ? "page" : undefined}
                 className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                  tab === "passport" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                  tab === "passport" ? "border-amber-300 bg-amber-50 text-amber-900" : `border-neutral-200 dark:border-white/15 ${idle}`
                 }`}
               >
-                <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-400"}`} aria-hidden />
+                <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : idleIcon}`} aria-hidden />
                 {TABS.passport}
               </Link>
             )}
             {admin && (
-              <Link href="/admin" className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
+              <Link href="/admin" className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 dark:border-white/15 dark:hover:border-white dark:hover:bg-white dark:hover:text-neutral-900">
                 Admin
               </Link>
             )}
@@ -118,9 +104,27 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
           {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
+          {tab === "bee" && <BeeTab supabase={supabase} userId={user.id} />}
         </div>
     </main>
   );
+}
+
+// The wardrobe. Unlike the passport, a missing avatar column is an error here:
+// there'd be nowhere to save the bee.
+async function BeeTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const { data, error } = await supabase.from("profiles").select("avatar").eq("id", userId).maybeSingle();
+  if (error) {
+    return (
+      <p role="alert">
+        Your wardrobe couldn&apos;t be loaded.{" "}
+        <Link href="/dashboard?tab=passport" className="underline">
+          Back to your passport
+        </Link>
+      </p>
+    );
+  }
+  return <AvatarPicker saved={avatarOf(data?.avatar)} savedName={beeName(data?.avatar)} />;
 }
 
 // Every application they've made: hacker, judge, mentor and volunteer each get their own card.
@@ -187,10 +191,12 @@ async function PassportTab({
   userId: string;
   profile: { full_name: string | null; avatar_url: string | null } | null;
 }) {
-  const [{ data: balance }, { data: earned }, { data: events }, qr] = await Promise.all([
+  const [{ data: balance }, { data: earned }, { data: events }, { data: bee }, qr] = await Promise.all([
     supabase.from("point_balances").select("balance").eq("user_id", userId).maybeSingle(),
     supabase.from("point_transactions").select("event_id, reason").eq("user_id", userId).not("event_id", "is", null).order("created_at"),
     supabase.from("events").select("id, title, points, starts_at").gt("points", 0).order("starts_at"),
+    // Its own query: if the avatar column isn't there yet, only the bee falls back to the default.
+    supabase.from("profiles").select("avatar").eq("id", userId).maybeSingle(),
     mintCheckinToken(),
   ]);
 
@@ -198,6 +204,7 @@ async function PassportTab({
     <Passport
       fullName={profile?.full_name ?? null}
       avatarUrl={profile?.avatar_url ?? null}
+      avatar={avatarOf(bee?.avatar)}
       points={balance?.balance ?? 0}
       badges={(earned ?? []).map((row) => ({ id: row.event_id as string, label: row.reason }))}
       missions={(events ?? []).map((event) => ({
