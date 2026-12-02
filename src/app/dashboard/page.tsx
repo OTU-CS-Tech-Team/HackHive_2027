@@ -110,7 +110,7 @@ async function Dashboard({
       : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   const huntLocked = !effectiveAdmin && !isHuntOpen(); // admins can always get in to test
-  const huntOn = tab === "hunt";
+  const huntOn = tab === "hunt" && !huntLocked;
   if (tab === "team") redirect("/dashboard/team");
 
   const region = tab === "schedule" ? "top" : tab === "application" ? "middle" : undefined;
