@@ -1241,13 +1241,13 @@ export class PolonskyPirateMapScene {
         c.translate(-roseX, -roseY);
 
         c.save();
-        c.strokeStyle = css(PARCHMENT.ink, 0.34);
+        c.strokeStyle = css(PARCHMENT.ink, 0.84);
         c.lineWidth = 1.2 * u;
         c.beginPath();
         c.arc(roseX, roseY, roseR, 0, TAU);
         c.stroke();
 
-        c.strokeStyle = css(PARCHMENT.ink, 0.22);
+        c.strokeStyle = css(PARCHMENT.ink, 0.82);
         c.lineWidth = 0.9 * u;
         c.beginPath();
         c.arc(roseX, roseY, roseR * 0.72, 0, TAU);
@@ -1260,7 +1260,7 @@ export class PolonskyPirateMapScene {
             const base = roseR * 0.22;
             const px = Math.cos(ang + Math.PI / 2) * base;
             const py = Math.sin(ang + Math.PI / 2) * base;
-            c.fillStyle = css(PARCHMENT.warm, 0.45);
+            c.fillStyle = css(PARCHMENT.warm, 0.85);
             c.beginPath();
             c.moveTo(roseX + Math.cos(ang) * tip, roseY + Math.sin(ang) * tip);
             c.lineTo(roseX + px, roseY + py);
@@ -1280,7 +1280,7 @@ export class PolonskyPirateMapScene {
             const tipX = roseX + Math.cos(ang) * tip;
             const tipY = roseY + Math.sin(ang) * tip;
 
-            c.fillStyle = css(PARCHMENT.ink, i === 0 ? 0.52 : 0.36);
+            c.fillStyle = css(PARCHMENT.ink, i === 0 ? 0.82 : 0.86);
             c.beginPath();
             c.moveTo(tipX, tipY);
             c.lineTo(roseX + perpX, roseY + perpY);
@@ -1288,7 +1288,7 @@ export class PolonskyPirateMapScene {
             c.closePath();
             c.fill();
 
-            c.fillStyle = css(PARCHMENT.base, 0.55);
+            c.fillStyle = css(PARCHMENT.base, 0.75);
             c.beginPath();
             c.moveTo(tipX, tipY);
             c.lineTo(roseX - perpX, roseY - perpY);
@@ -1296,7 +1296,7 @@ export class PolonskyPirateMapScene {
             c.closePath();
             c.fill();
 
-            c.strokeStyle = css(PARCHMENT.ink, 0.42);
+            c.strokeStyle = css(PARCHMENT.ink, 0.82);
             c.lineWidth = 1.1 * u;
             c.beginPath();
             c.moveTo(tipX, tipY);
@@ -1319,7 +1319,7 @@ export class PolonskyPirateMapScene {
             c.save();
             c.translate(roseX + Math.cos(ang) * roseR * 1.5, roseY + Math.sin(ang) * roseR * 1.5);
             c.rotate(Math.PI); // upside down
-            c.fillStyle = css(PARCHMENT.ink, ch === "N" ? 0.78 : 0.58);
+            c.fillStyle = css(PARCHMENT.ink, ch === "N" ? 0.88 : 0.88);
             c.fillText(ch, 0, 0);
             c.restore();
         }

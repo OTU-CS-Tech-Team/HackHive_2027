@@ -17,7 +17,7 @@ const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
 // as `completed` goes up. Click the roll again, press Escape, or press anywhere outside the scroll to
 // tuck it away.
 export function RiddleScroll({
-  title = "A Puzzle for Sore Eyes",
+  title = "A Hunt for Sore Eyes",
   stages,
   completed = 0,
   footer,

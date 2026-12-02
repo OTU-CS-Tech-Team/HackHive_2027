@@ -13,18 +13,22 @@ import styles from "./PirateMapHunt.module.css";
 //   1. click the lavender square around the X
 //   2. click all six green-tinted relics
 //   3. click the compass letters in the order W, N, S, E
+//    on short and wide screens it looks a little squished so let the scroll go higher up on the page letting up to 25% of the top roll to be covered. 
+//    put the map a litter higher but disconnect the scroll from it so it stays on the bottom of the page. 
+//    make the scroll react to the relics that get clicked crossing out each one as they are clicked and add a picture of each relic next to the word for each one for clarity. 
 // ---------------------------------------------------------------------------
 const STAGES: ScrollStage[] = [
   {
     title: "Where the trail ends",
     lines: [
-      "Without a shovel you would not need me on a map (1)"
+      "If he had no shovel you'd see me from a mile away,",
+      "Since he did, on the map I am here to stay. (1)"
     ],
   },
   {
     title: "Six odd relics",
     lines: [
-      "Six relics wear a greener hue:",
+      "Six relics that started fading from view:",
       "a star, a feather, a compass true,",
       "a coin, a lantern, a bottle from sea.",
       "Gather them all and set them free. (6)" ,
@@ -33,7 +37,9 @@ const STAGES: ScrollStage[] = [
   {
     title: "New Direction",
     lines: [
-      "The Wheat is Now Shreded and its time to Eat, I suppose. Order the ends found on the rose (4)",
+      "From the window my mother beckons:",
+      "'the Wheat is Now Shreded and its time to Eat, I suppose.'",
+      "Order the ends found on the rose. (4)",
     ],
   },
 ];
