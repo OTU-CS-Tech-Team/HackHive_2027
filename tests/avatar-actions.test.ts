@@ -55,8 +55,8 @@ describe('saving the bee', () => {
     expect(redirect).toHaveBeenCalledWith('/dashboard?tab=passport');
   });
 
-  it('still keeps the wardrobe save to accepted hackers', async () => {
+  it('still keeps the wardrobe save to accepted applicants', async () => {
     setup({ hub: false });
-    await expect(saveAvatar(DEFAULT_AVATAR, 'Buzz')).rejects.toThrow('Only accepted hackers');
+    await expect(saveAvatar(DEFAULT_AVATAR, 'Buzz')).rejects.toThrow('Only accepted applicants');
   });
 });

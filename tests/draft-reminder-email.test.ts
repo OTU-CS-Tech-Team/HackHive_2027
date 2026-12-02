@@ -11,10 +11,11 @@ describe('draftReminderEmail', () => {
     const email = draftReminderEmail('Sam', APPLY);
 
     expect(email.text).toContain('Hi Sam,');
-    expect(email.text).toContain("We noticed you haven't submitted your HackHive 2027 application yet.");
-    expect(email.text).toContain(`Finish your application: ${APPLY}`);
+    expect(email.subject).toBe('Your HackHive application is almost done 🐝');
+    expect(email.text).toContain("You started your HackHive 2027 application, and it's still waiting for you.");
+    expect(email.text).toContain(`Finish my application: ${APPLY}`);
     expect(email.html).toContain(`href="${APPLY}"`);
-    expect(email.text).toContain('The HackHive team');
+    expect(email.text).toContain('See you soon,\nThe HackHive team');
   });
 
   it('keeps tags and escaped characters out of the plain-text version', async () => {
@@ -28,8 +29,16 @@ describe('draftReminderEmail', () => {
   it('mentions the deadline only when there is one', async () => {
     const { draftReminderEmail } = await import('../src/lib/email');
 
-    expect(draftReminderEmail('Sam', APPLY, '2027-01-31T04:59:00Z').text).toContain('Applications close');
+    expect(draftReminderEmail('Sam', APPLY, '2027-01-31T04:59:00Z').text).toContain('Applications close January 30, 2027 at 11:59 PM ET.');
     expect(draftReminderEmail('Sam', APPLY, null).text).not.toContain('Applications close');
+  });
+
+  it('keeps the deadline on one line in the HTML version', async () => {
+    const { draftReminderEmail } = await import('../src/lib/email');
+
+    const { html } = draftReminderEmail('Sam', APPLY, '2027-01-31T04:59:00Z');
+
+    expect(html).toContain('<span style="white-space:nowrap;">January&nbsp;30,&nbsp;2027&nbsp;at&nbsp;11:59&nbsp;PM&nbsp;ET</span>');
   });
 
   it('escapes the name in the HTML version', async () => {

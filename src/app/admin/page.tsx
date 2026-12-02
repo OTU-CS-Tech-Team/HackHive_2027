@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import type { ApplicationRole } from "@/lib/application/role-schema";
 import { TABLES, type TableName } from "./tables";
 
 const card = "rounded-lg border border-neutral-200 p-5";
@@ -28,7 +29,9 @@ async function AdminContent() {
   const tables = Object.keys(TABLES) as TableName[];
   // Counted in the database: loading rows would stop at Supabase's 1000-row cap.
   const countApps = () => supabase.from("applications").select("*", { count: "exact", head: true });
-  const [{ count: accounts }, submittedQ, draftsQ, pendingQ, acceptedQ, waitlistedQ, rejectedQ, pointsQ, { count: events }, ...counts] = await Promise.all([
+  const countRole = (role: ApplicationRole) =>
+    supabase.from("role_applications").select("*", { count: "exact", head: true }).eq("role", role);
+  const [{ count: accounts }, submittedQ, draftsQ, pendingQ, acceptedQ, waitlistedQ, rejectedQ, pointsQ, judgesQ, mentorsQ, volunteersQ, { count: events }, ...counts] = await Promise.all([
     supabase.from("profiles").select("*", { count: "exact", head: true }),
     countApps().eq("status", "submitted"),
     countApps().eq("status", "draft"),
@@ -38,6 +41,9 @@ async function AdminContent() {
     countApps().eq("decision", "rejected"),
     // Summed in the database too, for the same reason.
     supabase.rpc("admin_points_total"),
+    countRole("judge"),
+    countRole("mentor"),
+    countRole("volunteer"),
     supabase.from("events").select("*", { count: "exact", head: true }),
     ...tables.map((table) => supabase.from(table).select("*", { count: "exact", head: true })),
   ]);
@@ -66,6 +72,13 @@ async function AdminContent() {
     ["Drafts", drafts],
     ["Points held by hackers", points],
   ] as const;
+  // Each shows a dash on its own failure, so one bad count doesn't hide the page.
+  const roleCount = (q: { error: unknown; count: number | null }) => (q.error || q.count === null ? "—" : q.count);
+  const roleStats = [
+    ["/admin/judges", "Judges", roleCount(judgesQ)],
+    ["/admin/mentors", "Mentors", roleCount(mentorsQ)],
+    ["/admin/volunteers", "Volunteers", roleCount(volunteersQ)],
+  ] as const;
   const content = [
     ["/admin/schedule", "Schedule", events ?? 0],
     ...tables.map((table, i) => [`/admin/${table}`, TABLES[table].heading, counts[i].count ?? 0] as const),
@@ -75,7 +88,7 @@ async function AdminContent() {
     <div className="flex flex-col gap-6">
       <section className={card}>
         <h2 className="mb-1 text-lg font-semibold">Applicant status</h2>
-        <p className="mb-4 text-sm text-neutral-600">Applied = submitted, no decision yet. Only accepted hackers get the hacker hub.</p>
+        <p className="mb-4 text-sm text-neutral-600">Applied = submitted, no decision yet. Only accepted people (hackers, judges, mentors, volunteers) get the full dashboard.</p>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {applicants.map(([label, value, status]) => (
             <li key={label}>
@@ -97,6 +110,19 @@ async function AdminContent() {
             </div>
           ))}
         </dl>
+      </section>
+      <section className={card}>
+        <h2 className="mb-4 text-lg font-semibold">Judge, mentor and volunteer applications</h2>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {roleStats.map(([href, label, value]) => (
+            <li key={href}>
+              <Link href={href} className="block rounded-md border border-neutral-200 p-3 transition-colors hover:border-neutral-900">
+                <span className="block text-sm text-neutral-600">{label}</span>
+                <span className="text-3xl font-bold tabular-nums">{value}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">Site content</h2>

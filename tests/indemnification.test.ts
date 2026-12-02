@@ -3,6 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 vi.mock('server-only', () => ({}));
 import { previewFilledForm, type IndemnificationApplicant } from '@/lib/indemnification';
+import { isOntarioTech } from '@/lib/schools';
 
 type Item = { str: string; x: number; y: number };
 
@@ -28,11 +29,14 @@ function lineAfter(items: Item[], label: string): string[] {
     .map((i) => i.str.trim());
 }
 
+// Mirrors the hacker flow's toIndemnificationApplicant in app/actions/applications.ts.
 const applicant = (university: string): IndemnificationApplicant => ({
   firstName: '  Ada ',
   lastName: ' Lovelace ',
   preferredName: '',
-  university,
+  professionalRole: 'Student',
+  internal: isOntarioTech(university),
+  affiliation: university,
   linkedinUrl: 'https://linkedin.com/in/ada',
   githubUrl: '',
   portfolioUrl: 'https://ada.dev',
@@ -111,5 +115,45 @@ describe('indemnification form filler', () => {
     const pages = await pageItems(await previewFilledForm({ ...applicant('University of Toronto'), preferredName: ' Countess ' }, at));
     expect(lineAfter(pages[1], 'Nickname(s)')).toEqual(['Countess']);
     expect(lineAfter(pages[1], 'Full Legal Name')).toEqual(['Ada Lovelace']);
+  });
+
+  it('leaves the guest block blank for an internal mentor and prints the role', async () => {
+    const pages = await pageItems(await previewFilledForm(
+      { ...applicant('Ontario Tech University'), professionalRole: 'Mentor', internal: true, affiliation: 'Ontario Tech University' },
+      at,
+    ));
+    expect(lineAfter(pages[1], 'Professional Title/Role')).toEqual(['Mentor']);
+    expect(lineAfter(pages[4], 'External Guest Signature')).toEqual([]);
+    expect(pages[4].map((i) => i.str).join(' ')).not.toContain('Ada Lovelace');
+  });
+
+  it('signs the guest block for an external volunteer and prints the role and affiliation', async () => {
+    const pages = await pageItems(await previewFilledForm(
+      { ...applicant('Ontario Tech University'), professionalRole: 'Volunteer', internal: false, affiliation: 'Durham Region Library' },
+      at,
+    ));
+    expect(lineAfter(pages[1], 'Professional Title/Role')).toEqual(['Volunteer']);
+    expect(lineAfter(pages[1], 'Affiliation(s)')).toEqual(['Durham Region Library']);
+    expect(lineAfter(pages[4], 'External Guest Name')).toEqual(['Ada Lovelace', 'Date:', '2027-01-01']);
+    expect(lineAfter(pages[4], 'External Guest Signature')).toEqual(['Ada Lovelace']);
+  });
+
+  it('prints the judge role and signs the guest block for an external judge', async () => {
+    const pages = await pageItems(await previewFilledForm(
+      { ...applicant('Ontario Tech University'), professionalRole: 'Judge', internal: false, affiliation: 'Director, MIT' },
+      at,
+    ));
+    expect(lineAfter(pages[1], 'Professional Title/Role')).toEqual(['Judge']);
+    expect(lineAfter(pages[1], 'Affiliation(s)')).toEqual(['Director, MIT']);
+    expect(lineAfter(pages[4], 'External Guest Signature')).toEqual(['Ada Lovelace']);
+  });
+
+  // An Ontario Tech affiliation alone (alumni, staff) doesn't make someone internal.
+  it('trusts the internal flag over the affiliation text', async () => {
+    const pages = await pageItems(await previewFilledForm(
+      { ...applicant('Ontario Tech University'), professionalRole: 'Mentor', internal: false },
+      at,
+    ));
+    expect(lineAfter(pages[4], 'External Guest Signature')).toEqual(['Ada Lovelace']);
   });
 });

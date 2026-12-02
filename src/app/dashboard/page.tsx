@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, MapPin, Shirt, ShoppingBag, Users, type LucideIcon } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
+import { ArrowLeft, Hexagon } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
+import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
+import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
 import { avatarOf, beeName } from "@/lib/avatar";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
@@ -19,6 +20,7 @@ import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
 import { AvatarPicker } from "./avatar/AvatarPicker";
 import beeStyles from "./avatar/avatar.module.css";
+import { DashboardSidebar, getAccess, idle, idleIcon, TABS, type Tab } from "@/components/DashboardSidebar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -27,37 +29,6 @@ const input = "w-full rounded border border-neutral-300 px-3 py-2";
 const muted = "text-sm text-neutral-600";
 // Status pills, the same shape as the admin pages' badges.
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
-
-// Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
-const TABS = {
-  schedule: "Schedule",
-  application: "Application",
-  team: "Looking for group",
-  checkout: "Hardware checkout",
-  hunt: "Scavenger hunt",
-  shop: "Points shop",
-  profile: "Profile",
-  bee: "Your bee",
-  passport: "Passport",
-} as const;
-type Tab = keyof typeof TABS;
-
-const ICONS: Record<Tab, LucideIcon> = {
-  schedule: CalendarDays,
-  passport: Hexagon,
-  application: ClipboardList,
-  team: Users,
-  checkout: Cpu,
-  hunt: MapPin,
-  shop: ShoppingBag,
-  profile: IdCard,
-  bee: Shirt,
-};
-
-// The bee tab puts the whole hub on the wardrobe's dark honeycomb (`dark` on <main>).
-const sidebarLabel = "mb-3 px-3 text-sm font-bold tracking-wider text-neutral-500 uppercase dark:text-neutral-400";
-const idle = "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/5 dark:hover:text-white";
-const idleIcon = "text-neutral-400 dark:text-neutral-500";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -79,56 +50,16 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
   } = await supabase.auth.getUser();
   if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
 
-  const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
-    supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
-    supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
-    supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
-  ]);
-  // Accepted hackers and admins get the whole hub; everyone else only sees their application and its status.
-  const allowed = admin || application?.decision === "accepted" ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+  const [{ data: profile }, { admin, allowed }] = await Promise.all([
+  supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
+  getAccess(supabase, user.id),
+          ]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
-
   return (
     <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `dark ${beeStyles.page}` : ""}`}>
       {/* Pinned to the left edge of the screen; the tab content centres in the rest. */}
-      <aside className="px-4 md:sticky md:top-24 md:flex md:h-[calc(100dvh-8rem)] md:flex-col md:border-r md:border-neutral-200 md:px-5 dark:md:border-white/10">
-          <p className={`hidden md:block ${sidebarLabel}`}>HackHive 2027</p>
-          <nav aria-label="Dashboard" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
-            {/* The passport has its own button in the header instead. */}
-            {allowed.filter((key) => key !== "passport").map((key) => {
-              const Icon = ICONS[key];
-              const active = tab === key;
-              return (
-                <Link
-                  key={key}
-                  href={key === "team" ? "/dashboard/team" : key === "schedule" ? "/dashboard" : `/dashboard?tab=${key}`}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                    active ? "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300" : idle
-                  }`}
-                >
-                  <Icon className={`size-6 shrink-0 ${active ? "text-amber-600 dark:text-amber-400" : idleIcon}`} aria-hidden />
-                  {TABS[key]}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Phones already get Log out in the top navbar. */}
-          <div className="mt-auto hidden pt-8 md:block">
-            <p className={sidebarLabel}>Account</p>
-            <form action={signOut}>
-              <button
-                type="submit"
-                className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${idle}`}
-              >
-                <LogOut className={`size-6 shrink-0 ${idleIcon}`} aria-hidden />
-                Log out
-              </button>
-            </form>
-          </div>
-        </aside>
+      <DashboardSidebar allowed={allowed} active={tab} />
 
         <div className="mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8">
           <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4 dark:border-white/10">
@@ -168,11 +99,11 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
               <PassportTab supabase={supabase} userId={user.id} profile={profile} />
             </>
           )}
-          {tab === "application" && <ApplicationTab />}
+          {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id} />}
           {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
           {tab === "hunt" && <HuntTab supabase={supabase} />}
           {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
           {tab === "bee" && <BeeTab supabase={supabase} userId={user.id} />}
         </div>
     </main>
@@ -196,22 +127,53 @@ async function BeeTab({ supabase, userId }: { supabase: Supabase; userId: string
   return <AvatarPicker saved={avatarOf(data?.avatar)} savedName={beeName(data?.avatar)} />;
 }
 
-async function ApplicationTab() {
-  const result = await getMyApplication();
+// Every application they've made: hacker, judge, mentor and volunteer each get their own card.
+async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const [result, { data: roleRows, error: roleError }] = await Promise.all([
+    getMyApplication(),
+    supabase.from("role_applications").select("*").eq("user_id", userId).order("submitted_at"),
+  ]);
+  const roleApps = (roleRows ?? []) as RoleApplicationRow[];
+  const hacker = result.ok ? result.application : null;
+  const missingRoles = APPLICATION_ROLES.filter((role) => !roleApps.some((app) => app.role === role));
+  const count = (hacker ? 1 : 0) + roleApps.length;
+
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">My application</h2>
-      {result.ok && result.application ? (
+      <h2 className="text-2xl font-bold">{count > 1 ? "My applications" : "My application"}</h2>
+      {hacker ? (
         <>
-          <ApplicationStatus application={result.application} />
-          <ApplicationAnswers application={result.application} />
+          <ApplicationStatus application={hacker} />
+          <ApplicationAnswers application={hacker} />
         </>
       ) : (
         <p className={muted}>
-          {result.ok ? "You haven't started an application yet. " : `${result.error}. `}
+          {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Go to the application
+            Apply as a Hacker
           </Link>
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your judge, mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+        </p>
+      )}
+      {roleApps.map((app) => (
+        <RoleApplicationCard key={app.id} application={app} />
+      ))}
+      {!roleError && missingRoles.length > 0 && (
+        <p className={muted}>
+          Want to help run HackHive too?{" "}
+          {missingRoles.map((role, i) => (
+            <span key={role}>
+              {i > 0 && " or "}
+              <Link href={`/apply/${role}`} className="underline">
+                {ROLE_LABELS[role].title}
+              </Link>
+            </span>
+          ))}
+          .
         </p>
       )}
     </section>
@@ -456,7 +418,8 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; userId: string; email?: string }) {
+// teamFinder: accepted hackers and admins. Judges, mentors and volunteers get the profile without the teammate bits.
+async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("emergency_info").select("*").eq("user_id", userId).maybeSingle(),
@@ -503,7 +466,9 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          {teamFinder && (
+            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -529,10 +494,12 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            <label className="flex items-center gap-2">
-              <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-              I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-            </label>
+            {teamFinder && (
+              <label className="flex items-center gap-2">
+                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
+                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
+              </label>
+            )}
           </ActionForm>
         </section>
 

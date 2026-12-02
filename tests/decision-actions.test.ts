@@ -62,10 +62,14 @@ const { state, client, sendDecisionEmail, revalidatePath } = vi.hoisted(() => {
   return { state, client, sendDecisionEmail: vi.fn(), revalidatePath: vi.fn() };
 });
 
+const { afterTasks, reconcileDriveCopies } = vi.hoisted(() => ({ afterTasks: [] as (() => unknown)[], reconcileDriveCopies: vi.fn() }));
+
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath, updateTag: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client, createServiceClient: () => ({}) }));
 vi.mock('@/lib/application/decision-email', () => ({ sendDecisionEmail }));
+vi.mock('next/server', () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
+vi.mock('@/lib/indemnification/drive-mirror', () => ({ reconcileDriveCopies }));
 
 const actions = () => import('../src/app/admin/decisions/actions');
 const writes = (table: string) => state.calls.filter((call) => call.table === table && call.op !== 'select');
@@ -79,6 +83,8 @@ beforeEach(() => {
   sendDecisionEmail.mockReset();
   sendDecisionEmail.mockResolvedValue({ sent: true });
   revalidatePath.mockClear();
+  afterTasks.length = 0;
+  reconcileDriveCopies.mockReset().mockResolvedValue({});
 });
 
 describe('stageDecision', () => {
@@ -165,6 +171,9 @@ describe('releaseWave', () => {
     expect(state.rpcCalls).toEqual([{ name: 'release_wave', args: { p_include_rejections: true, p_staged_before: CUTOFF } }]);
     expect(sendDecisionEmail).not.toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalled();
+    // Drive follows the email batches, which only claim what was released.
+    expect(reconcileDriveCopies).not.toHaveBeenCalled();
+    expect(afterTasks).toEqual([]);
   });
 
   it('explains an empty release', async () => {
@@ -269,6 +278,48 @@ describe('sendWaveEmails', () => {
 
     expect(await sendWaveEmails(7)).toMatchObject({ ok: true, sent: 0, failed: 0, remaining: 0 });
     expect(sendDecisionEmail).not.toHaveBeenCalled();
+  });
+
+  it("syncs each claimed applicant's Google Drive copy alongside the sends", async () => {
+    const { sendWaveEmails } = await actions();
+
+    await sendWaveEmails(7);
+
+    // Accepted get uploaded and anyone else's old copy trashed; reconcileDriveCopies
+    // re-reads each row's released decision, so it gets the whole claimed batch.
+    expect(reconcileDriveCopies).toHaveBeenCalledWith([
+      { table: 'applications', id: appId(1) },
+      { table: 'applications', id: appId(2) },
+    ]);
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]();
+  });
+
+  it('touches Drive for nothing when nothing is claimed', async () => {
+    state.rpc = () => ({ data: [], error: null });
+    state.respond = () => ({ data: null, error: null, count: 0 });
+    const { sendWaveEmails } = await actions();
+
+    await sendWaveEmails(7);
+
+    expect(reconcileDriveCopies).not.toHaveBeenCalled();
+    expect(afterTasks).toEqual([]);
+  });
+
+  it('sends and reports the same when Drive throws', async () => {
+    reconcileDriveCopies.mockImplementation(() => {
+      throw new Error('Drive down');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sendWaveEmails } = await actions();
+
+    const result = await sendWaveEmails(7);
+    await afterTasks[0]();
+
+    expect(result).toMatchObject({ ok: true, sent: 2, failed: 0, remaining: 4 });
+    expect(sendDecisionEmail).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith('Drive mirror failed for wave', 7, expect.any(Error));
+    error.mockRestore();
   });
 
   it('rejects a bad wave id', async () => {
