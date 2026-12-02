@@ -15,7 +15,7 @@ import { INTRO_DECIDE_SCRIPT } from "@/components/landing/intro/decideScript";
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
-  display: "optional",
+  display: "swap",
   adjustFontFallback: true,
   preload: true,
 });
@@ -36,8 +36,7 @@ const grotesk = Host_Grotesk({
 const navFont = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-nav",
-  weight: ["500"],
-  display: "optional",
+  display: "swap",
   adjustFontFallback: true,
   preload: true,
 });

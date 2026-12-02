@@ -13,25 +13,23 @@ import styles from "./PirateMapHunt.module.css";
 //   1. click the lavender square around the X
 //   2. click all six green-tinted relics
 //   3. click the compass letters in the order W, N, S, E
-//    on short and wide screens it looks a little squished so let the scroll go higher up on the page letting up to 25% of the top roll to be covered. 
-//    put the map a litter higher but disconnect the scroll from it so it stays on the bottom of the page. 
-//    make the scroll react to the relics that get clicked crossing out each one as they are clicked and add a picture of each relic next to the word for each one for clarity. 
 // ---------------------------------------------------------------------------
 const STAGES: ScrollStage[] = [
   {
     title: "Where the trail ends",
     lines: [
       "If he had no shovel you'd see me from a mile away,",
-      "Since he did, on the map I am here to stay. (1)"
+      "Since he did, on the map I am here to stay. (1)",
     ],
   },
   {
     title: "Six odd relics",
     lines: [
+      // {kind} shows that relic's picture and crosses it out when it is collected
       "Six relics that started fading from view:",
-      "a star, a feather, a compass true,",
-      "a coin, a lantern, a bottle from sea.",
-      "Gather them all and set them free. (6)" ,
+      "a {star}star, a {feather}feather, a {compass}compass true,",
+      "a {coin}coin, a {lantern}lantern, a {bottle}bottle from sea.",
+      "Gather them all and set them free. (6)",
     ],
   },
   {
@@ -73,6 +71,7 @@ export function PirateMapHunt({
   const panelsHidden = useSyncExternalStore(subscribePanels, panelsHiddenNow, () => false);
 
   const [targets, setTargets] = useState<HuntTargets | null>(null);
+  const [relicIcons, setRelicIcons] = useState<Record<string, string>>({}); // kind -> picture, taken from the map itself
   const [cleared, setCleared] = useState(0); // stages finished: 0..3
   const [collected, setCollected] = useState<number[]>([]); // relic ids picked up in stage 2
   const [compassStep, setCompassStep] = useState(0); // letters clicked correctly so far in stage 3
@@ -80,12 +79,17 @@ export function PirateMapHunt({
   const [, startTransition] = useTransition();
 
   // ---- the canvas scene ----
+  
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!mounted || !canvas) return;
     const scene = new PolonskyPirateMapScene(canvas, seed, easterEggs);
     sceneRef.current = scene;
-    scene.onLayout = () => setTargets(scene.getHuntTargets()); // re-measure the click targets whenever the layout changes
+    // re-measure the click targets (and re-grab the relic pictures) whenever the layout changes
+    scene.onLayout = () => {
+      setTargets(scene.getHuntTargets());
+      setRelicIcons(scene.getRelicIcons());
+    };
     scene.start();
     return () => {
       scene.onLayout = undefined;
@@ -209,6 +213,10 @@ export function PirateMapHunt({
 
   if (!mounted) return null;
 
+  // which kinds of relic have been picked up (for crossing them out on the scroll)
+  const kindById = new Map((targets?.relics ?? []).map((relic) => [relic.id, relic.kind as string]));
+  const collectedKinds = collected.map((id) => kindById.get(id)).filter((kind): kind is string => kind !== undefined);
+
   // relic counter: appears when stage 2 starts and ticks up with every relic that is clicked
   const relicTotal = targets?.relics.length ?? 6;
   const showCounter = cleared === 1 || cleared === 2;
@@ -280,7 +288,13 @@ export function PirateMapHunt({
         </div>
       )}
 
-      <RiddleScroll stages={STAGES} completed={cleared} footer={footer} />
+      <RiddleScroll
+        stages={STAGES}
+        completed={cleared}
+        footer={footer}
+        collectedKinds={collectedKinds}
+        relicIcons={relicIcons}
+      />
     </>
   );
 }

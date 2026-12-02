@@ -11,27 +11,52 @@ export interface ScrollStage {
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
 
+// A riddle line can mention a relic as {kind}, e.g. "a {star}, a {feather}". That renders the relic's picture
+// next to its name, and crosses the name out once that relic has been collected.
+function renderLine(line: string, collected: ReadonlySet<string>, icons: Record<string, string>): ReactNode[] {
+  return line.split(/(\{\w+\})/g).map((part, i) => {
+    const match = /^\{(\w+)\}$/.exec(part);
+    if (!match) return part;
+    const kind = match[1];
+    const done = collected.has(kind);
+    return (
+      <span key={i} className={`${styles.relic} ${done ? styles.relicDone : ""}`}>
+        {icons[kind] && (
+          // eslint-disable-next-line @next/next/no-img-element -- tiny data-URL picture made by the map scene
+          <img className={styles.relicIcon} src={icons[kind]} alt="" />
+        )}
+        <span className={styles.relicWord}></span>
+      </span>
+    );
+  });
+}
+
 // A parchment scroll that rises from the bottom of the SCREEN. Closed, the top roll (with the title on it)
 // peeks above the bottom edge. Click it and the scroll slides up into view, resting a little above the
 // bottom edge so the strip underneath stays clear. It lists the hunt's stages; each one gets struck out
 // as `completed` goes up. Click the roll again, press Escape, or press anywhere outside the scroll to
 // tuck it away.
 export function RiddleScroll({
-  title = "A Hunt for Sore Eyes",
+  title = "A Hunt For Sore Eyes",
   stages,
   completed = 0,
   footer,
   defaultOpen = false,
+  collectedKinds = [],
+  relicIcons = {},
 }: {
   title?: string;
   stages: ScrollStage[];
   completed?: number; // how many stages are done (0..stages.length)
   footer?: ReactNode;
   defaultOpen?: boolean;
+  collectedKinds?: string[]; // relic kinds picked up so far, e.g. ["star", "coin"]
+  relicIcons?: Record<string, string>; // kind -> picture (data URL)
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const collectedSet = new Set(collectedKinds);
 
   // While open: Escape closes the scroll, and so does pressing anywhere outside it.
   useEffect(() => {
@@ -80,7 +105,7 @@ export function RiddleScroll({
           <span className={styles.rollLabel}>
             <span className={styles.rollTitle}>{title}</span>
             <span className={styles.rollHint} aria-hidden="true">
-              {open ? "click to roll up" : "click to unroll"}
+              {open ? "" :"click to roll up "}
             </span>
           </span>
         </button>
@@ -106,7 +131,7 @@ export function RiddleScroll({
                     <span className={styles.struck}>
                       {stage.lines.map((line, k) => (
                         <span key={k}>
-                          {line}
+                          {renderLine(line, collectedSet, relicIcons)}
                           {k < stage.lines.length - 1 && <br />}
                         </span>
                       ))}

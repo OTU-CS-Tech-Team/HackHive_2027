@@ -22,7 +22,9 @@ import { PcbBackdrop } from "@/components/PcbBackdrop";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
 import { PrizeWallBackdrop } from "@/components/PrizeWallBackdrop";
 import { PirateMapHunt } from "@/components/PirateMapHunt";
-// import { RiddleScroll } from "@/components/RiddleScroll";
+import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
+import { HuntLocked } from "@/components/HuntLocked";
+import { HackerPreviewBar } from "@/components/HackerPreviewBar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -59,7 +61,14 @@ const ICONS: Record<Tab, LucideIcon> = {
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export default function DashboardPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string | string[];
+    preview?: string | string[];
+  }>;
+}) {
   return (
     <Suspense fallback={<main className="mx-auto max-w-6xl px-4 pt-24">Loading…</main>}>
       <Dashboard searchParams={searchParams} />
@@ -67,8 +76,15 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   );
 }
 
-async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
-  const { tab: requested } = await searchParams;
+async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string | string[];
+    preview?: string | string[];
+  }>;
+}) {
+  const { tab: requested, preview: requestedPreview } = await searchParams;
   const wanted: Tab = typeof requested === "string" && Object.hasOwn(TABS, requested) ? (requested as Tab) : "schedule";
 
   const supabase = await createClient();
@@ -82,66 +98,115 @@ async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: strin
     supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
     supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
   ]);
+
+  const isAdmin = Boolean(admin);
+  const previewingHacker = isAdmin && requestedPreview === "hacker";
+  const effectiveAdmin = isAdmin && !previewingHacker;
+
   // Accepted hackers and admins get the whole hub; everyone else only sees their application and its status.
-  const allowed = admin || application?.decision === "accepted" ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+  const allowed =
+    effectiveAdmin || previewingHacker || application?.decision === "accepted"
+      ? (Object.keys(TABS) as Tab[])
+      : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
+  const huntLocked = !effectiveAdmin && !isHuntOpen(); // admins can always get in to test
+  const huntOn = tab === "hunt" && !huntLocked;
   if (tab === "team") redirect("/dashboard/team");
+
   const region = tab === "schedule" ? "top" : tab === "application" ? "middle" : undefined;
   const framed = region !== undefined || tab === "checkout" || tab === "shop" || tab === "hunt";
+
+  const buildHref = (opts: { preview?: boolean }) => {
+    const params = new URLSearchParams();
+    if (tab !== "schedule") params.set("tab", tab);
+    if (opts.preview) params.set("preview", "hacker");
+    const qs = params.toString();
+    return qs ? `/dashboard?${qs}` : "/dashboard";
+  };
+
+  const baseHref = buildHref({ preview: false });
+  const previewHref = buildHref({ preview: true });
+
   return (
     <main className="pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
       {region && <WaterfallBackdrop region={region} />}
       {tab === "checkout" && <PcbBackdrop />}
       {tab === "shop" && <PrizeWallBackdrop />}
-      {tab === "hunt" && <PirateMapHunt />}
-      {/* {tab === "hunt" && <RiddleScroll />} */}
+      {huntOn && <PirateMapHunt />}
       {framed && <BackgroundToggle />}
       <DashboardSidebar allowed={allowed} active={tab} />
 
-{/* <div className="fixed top-20 left-2 z-50 rounded bg-red-600 px-2 py-1 text-xs text-white">region: {String(region)}</div> */}
-<div data-panel className={`relative z-10 mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}>          <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
-              <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
-            </div>
-            {allowed.includes("passport") && (
-              <Link
-                href="/dashboard?tab=passport"
-                aria-current={tab === "passport" ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                  tab === "passport" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                }`}
-              >
-                <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-400"}`} aria-hidden />
-                {TABS.passport}
-              </Link>
-            )}
-            {admin && (
-              <Link href="/admin" className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
-                Admin
-              </Link>
-            )}
-          </header>
+      {/* <div className="fixed top-20 left-2 z-50 rounded bg-red-600 px-2 py-1 text-xs text-white">region: {String(region)}</div> */}
+      <div
+        data-panel
+        className={`relative z-10 mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${
+          framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
+        }`}
+      >
+        {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
-          {tab === "schedule" && <ScheduleSection />}
-          {tab === "passport" && (
-            <>
-              <Link
-                href="/dashboard?tab=profile"
-                className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                Back to profile
-              </Link>
-              <PassportTab supabase={supabase} userId={user.id} profile={profile} />
-            </>
+        <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
+            <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
+          </div>
+          {allowed.includes("passport") && (
+            <Link
+              href={previewingHacker ? previewHref : "/dashboard?tab=passport"}
+              aria-current={tab === "passport" ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                tab === "passport"
+                  ? "border-amber-300 bg-amber-50 text-amber-900"
+                  : "border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+              }`}
+            >
+              <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-400"}`} aria-hidden />
+              {TABS.passport}
+            </Link>
           )}
-          {tab === "application" && <ApplicationTab />}
-          {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
-          {tab === "hunt" && <HuntTab supabase={supabase} />}
-          {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
-        </div>
+          {isAdmin && (
+            <Link
+              href={previewingHacker ? baseHref : previewHref}
+              aria-pressed={previewingHacker}
+              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                previewingHacker
+                  ? "border-amber-400 bg-amber-100 text-amber-950"
+                  : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"
+              }`}
+            >
+              {previewingHacker ? "Exit hacker view" : "View as hacker"}
+            </Link>
+          )}
+          {effectiveAdmin && (
+            <Link
+              href="/admin"
+              className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              Admin
+            </Link>
+          )}
+        </header>
+
+        {tab === "schedule" && <ScheduleSection />}
+        {tab === "passport" && (
+          <>
+            <Link
+              href="/dashboard?tab=profile"
+              className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+              Back to profile
+            </Link>
+            <PassportTab supabase={supabase} userId={user.id} profile={profile} />
+          </>
+        )}
+        {tab === "application" && <ApplicationTab />}
+        {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
+        {tab === "hunt" &&
+          (huntLocked ? <HuntLocked opensAt={HUNT_OPENS_AT.getTime()} /> : <HuntTab supabase={supabase} />)}
+        {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
+        {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+      </div>
     </main>
   );
 }

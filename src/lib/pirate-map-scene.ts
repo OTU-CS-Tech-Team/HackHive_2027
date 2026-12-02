@@ -18,7 +18,8 @@
  *   // bg.destroy();
  * ---------------------------------------------------------------------------
  */
-
+export const HUNT_OPENS_AT = new Date(process.env.HUNT_OPENS_AT ?? "2027-01-29T00:00:00-05:00");
+export const isHuntOpen = (now: Date = new Date()): boolean => now >= HUNT_OPENS_AT;
 export type EasterEggKind =
     | "compass"
     | "coin"
@@ -426,7 +427,7 @@ export class PolonskyPirateMapScene {
         this.yOffset = clamp(10 * u, 6, 18);
 
         // Extends to just before the edges of the page, centered on X
-        this.mapShift = Math.round(clamp(H * 0.06, 24, 70));
+        this.mapShift = Math.round(clamp(H * 0.036, 12, 44)); // about 30px, was about 50
         const marginX = clamp(Math.min(W * 0.018, 14 * u), 6, 22);
         const marginY = clamp(Math.min(H * 0.035, 24 * u), 10, 36);
         this.mapW = Math.max(180, W - marginX * 2);
@@ -480,7 +481,7 @@ export class PolonskyPirateMapScene {
             this.trees.push(this.makeHeadOnTree(rng, tx, ty, between(rng, 28, 38) * u));
         }
         this.trees.sort((a, b) => a.y - b.y);
-        
+
         // 4. Grass triplets across the field (fewer clusters since each is 3 blades)
         this.grassBlades = [];
         const wantTriplets = clamp(Math.round((this.mapW * this.mapH) / 24000), 28, 82);
@@ -607,7 +608,14 @@ export class PolonskyPirateMapScene {
     // =========================================================================
     // Draw loop (dynamic layers)
     // =========================================================================
-
+    /** A small picture of each relic (green-tinted, as on the map), for the scroll. */
+    getRelicIcons(): Record<string, string> {
+        const out: Record<string, string> = {};
+        this.relics.forEach((rl, i) => {
+            out[rl.kind] = this.relicSprites[i].toDataURL("image/png");
+        });
+        return out;
+    }
     draw(t: number): void {
         const c = this.ctx;
         const { W, H, dpr } = this;
@@ -659,7 +667,7 @@ export class PolonskyPirateMapScene {
         const fade = clamp((t - this.hintStart) / 2.5, 0, 1); // eases in over 2.5 seconds
         for (const rl of this.relics) {
             if (this.collected.has(rl.id)) continue;
-            for (let k = 0; k < 1; k++) {
+            for (let k = 0; k < 2; k++) {
                 const seed = rl.id * 31 + k * 7.7;
                 const cycle = 1.4 + hash(seed) * 1.6;               // seconds per twinkle
                 const shifted = t + hash(seed + 1) * cycle;

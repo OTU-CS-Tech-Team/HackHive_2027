@@ -254,7 +254,7 @@ export class WaterfallScene {
     window.removeEventListener("resize", this.onResize);
     window.clearTimeout(this.resizeTimer);
   }
-
+  
   /** Generate a different valley. */
   reseed(seed: number): void {
     this.seed = seed;
