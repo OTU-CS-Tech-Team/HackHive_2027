@@ -8,6 +8,7 @@ import { formatDateTime, fromLocalInput } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
 import { hiveDeps } from "@/lib/hive/openai";
+import { roleDriveFileIds, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
 import { scoreApplication, scoreUnscored } from "@/lib/hive/score";
 import { TIER_LABELS, isTier, type Tier } from "@/lib/hive/tier";
@@ -260,8 +261,13 @@ async function removeUserFiles(service: ReturnType<typeof createServiceClient>, 
 export async function deleteApplicant(id: string): Promise<ActionResult> {
   const supabase = await requireAdmin();
   if (!UUID.test(id)) return { ok: false, message: "Applicant not found." };
-  const { data: applicant } = await supabase.from("applications").select("user_id, email").eq("id", id).maybeSingle();
+  const { data: applicant } = await supabase.from("applications").select("user_id, email, drive_file_id").eq("id", id).maybeSingle();
   if (!applicant) return { ok: false, message: "Applicant not found." };
+  // Accepted applicants have a copy of their form in Google Drive; it goes to the
+  // Drive trash once the delete succeeds (after the response, best effort).
+  const trashLater = (fileIds: (string | null)[]) => {
+    if (fileIds.some(Boolean)) after(() => trashDriveCopies(fileIds));
+  };
 
   // admin_users only lets admins read their own row, so this needs the service role.
   const service = createServiceClient();
@@ -275,15 +281,20 @@ export async function deleteApplicant(id: string): Promise<ActionResult> {
     // Applications have no delete policy, hence the service role.
     const { error } = await service.from("applications").delete().eq("id", id);
     if (error) return { ok: false, message: `Couldn't delete ${applicant.email}'s application: ${error.message}` };
+    trashLater([applicant.drive_file_id]);
     revalidatePath("/admin", "layout");
     return (await removeUserFiles(service, applicant.user_id, ["resumes", "indemnifications"]))
       ? { ok: true, message: `Deleted ${applicant.email}'s application. Their admin account stays.` }
       : { ok: false, message: `Deleted ${applicant.email}'s application, but its files couldn't all be removed from Storage.` };
   }
 
+  // Deleting the account cascades to their judge/mentor/volunteer applications too,
+  // so note those Drive files first.
+  const roleFiles = await roleDriveFileIds(applicant.user_id);
   // Account first, so a failure here leaves their resume in place.
   const { error } = await service.auth.admin.deleteUser(applicant.user_id);
   if (error) return { ok: false, message: `Couldn't delete ${applicant.email}: ${error.message}` };
+  trashLater([applicant.drive_file_id, ...roleFiles]);
   revalidatePath("/admin", "layout");
 
   return (await removeUserFiles(service, applicant.user_id))
