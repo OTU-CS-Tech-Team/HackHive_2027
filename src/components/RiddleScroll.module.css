@@ -12,7 +12,7 @@
   /* anchored to the bottom of the SCREEN, so the scroll always slides up from below the screen edge */
   position: fixed;
   inset: auto 0 0 0;
-  z-index: 50;
+  z-index: 5;
   display: flex;
   justify-content: center;
   pointer-events: none; /* only the roll and the open sheet catch clicks */

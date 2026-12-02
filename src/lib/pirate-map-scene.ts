@@ -1,3 +1,5 @@
+import { COMPASS_SEQUENCE, type CompassLetter } from "./hunt-sequence";
+
 /**
  * pirate-map-scene.ts
  * ---------------------------------------------------------------------------
@@ -54,7 +56,7 @@ export interface HuntRect { x: number; y: number; w: number; h: number }
 export interface HuntTargets {
     lavender: HuntRect;
     relics: { id: number; kind: EasterEggKind; x: number; y: number; r: number }[];
-    compass: { letter: "N" | "E" | "S" | "W"; order: number; x: number; y: number; r: number }[];
+    compass: { letter: CompassLetter; x: number; y: number; r: number }[];
 }
 interface Relic { id: number; kind: EasterEggKind; x: number; y: number; r: number; size: number; phase: number }
 type RGB = [number, number, number];
@@ -367,16 +369,17 @@ export class PolonskyPirateMapScene {
 
         // stage 3: the rose is upside down, so W is on the right, N at the bottom, S on top, E on the left
         const d = this.rose.r * 1.5;
-        const letters: { letter: "N" | "E" | "S" | "W"; order: number; dx: number; dy: number }[] = [
-            { letter: "W", order: 1, dx: d, dy: 0 },
-            { letter: "N", order: 2, dx: 0, dy: d },
-            { letter: "S", order: 3, dx: 0, dy: -d },
-            { letter: "E", order: 4, dx: -d, dy: 0 },
-        ];
-        const compass = letters.map((l) => {
-            const [px, py] = this.toYPlane(this.rose.x + l.dx, this.rose.y + l.dy);
+        const offsets: Record<CompassLetter, { dx: number; dy: number }> = {
+            W: { dx: d, dy: 0 },
+            N: { dx: 0, dy: d },
+            S: { dx: 0, dy: -d },
+            E: { dx: -d, dy: 0 },
+        };
+        const compass = COMPASS_SEQUENCE.map((letter) => {
+            const { dx, dy } = offsets[letter];
+            const [px, py] = this.toYPlane(this.rose.x + dx, this.rose.y + dy);
             const [x, y] = this.toScreen(px, py);
-            return { letter: l.letter, order: l.order, x, y, r: Math.max(20, this.rose.r * 0.55) };
+            return { letter, x, y, r: Math.max(20, this.rose.r * 0.55) };
         });
 
         return { lavender: { x: tx - w / 2, y: ty - h / 2, w, h }, relics, compass };

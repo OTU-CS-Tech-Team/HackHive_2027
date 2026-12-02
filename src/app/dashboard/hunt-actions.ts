@@ -7,8 +7,7 @@ import { isHuntOpen } from "@/lib/pirate-map-scene";
 
 export type HuntClaimResult = { ok: true; awarded: number } | { ok: false; message: string };
 
-// Awards the pirate-map hunt's 100 points. The points are added by a database function (see the SQL
-// in the chat) so a player can't award themselves arbitrary points, and it only pays out once per account.
+// The database RPC records the fixed award in the points ledger and pays it only once per account.
 export async function claimHuntPoints(): Promise<HuntClaimResult> {
   const supabase = await createClient();
   const {

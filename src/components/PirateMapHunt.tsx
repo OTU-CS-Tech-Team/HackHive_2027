@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { PolonskyPirateMapScene, type HuntTargets } from "@/lib/pirate-map-scene";
+import { advanceCompassStep, COMPASS_SEQUENCE, type CompassLetter } from "@/lib/hunt-sequence";
 import { claimHuntPoints } from "@/app/dashboard/hunt-actions";
 import { RiddleScroll, type ScrollStage } from "./RiddleScroll";
 import styles from "./PirateMapHunt.module.css";
@@ -44,7 +45,7 @@ const STAGES: ScrollStage[] = [
 
 type Award = "idle" | "pending" | "done" | "already" | "error";
 
-const subscribeNoop = (): (() => void) => () => {};
+const subscribeNoop = (): (() => void) => () => { };
 
 // True while the page's content panels are hidden (the hide/show-panels button sets this attribute on <html>).
 function subscribePanels(onChange: () => void): () => void {
@@ -79,7 +80,7 @@ export function PirateMapHunt({
   const [, startTransition] = useTransition();
 
   // ---- the canvas scene ----
-  
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!mounted || !canvas) return;
@@ -115,6 +116,80 @@ export function PirateMapHunt({
     sceneRef.current?.setCollectedRelics(collected);
   }, [collected, targets]);
 
+  const getAudio = useCallback((): AudioContext | null => {
+    const AudioCtor =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return null;
+    const ac = audioRef.current ?? new AudioCtor();
+    audioRef.current = ac;
+    if (ac.state === "suspended") void ac.resume();
+    return ac;
+  }, []);
+
+  // Compass chime: a softer, woodier "ping" than the bell. The pitch climbs with each
+  // correct letter (G4 -> B4 -> D5 -> G5), so progress is audible.
+  const compassChime = useCallback(
+    (order: number): void => {
+      try {
+        const ac = getAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const notes = [392, 493.9, 587.3, 784];
+        const base = notes[Math.min(order, notes.length - 1)];
+        const voices: Array<[OscillatorType, number, number]> = [
+          ["triangle", base, 0.22],
+          ["sine", base * 2, 0.07],
+        ];
+        for (const [type, freq, peak] of voices) {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.6);
+        }
+      } catch {
+        // audio unavailable: stay silent
+      }
+    },
+    [getAudio],
+  );
+
+  // Negative buzzer: two detuned sawtooths through a low-pass filter, "bzzt-bzzt".
+  const buzzer = useCallback((): void => {
+    try {
+      const ac = getAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const filter = ac.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 900;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      // two pulses
+      gain.gain.linearRampToValueAtTime(0.2, now + 0.01);
+      gain.gain.setValueAtTime(0.2, now + 0.15);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.18);
+      gain.gain.linearRampToValueAtTime(0.2, now + 0.22);
+      gain.gain.setValueAtTime(0.2, now + 0.4);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+      filter.connect(gain).connect(ac.destination);
+      for (const freq of [110, 117]) {
+        const osc = ac.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq; // slight detune gives the harsh beating
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+    } catch {
+      // audio unavailable: stay silent
+    }
+  }, [getAudio]);
   // ---- the "ding" (Web Audio, so no sound file is needed) ----
   const ding = useCallback((): void => {
     try {
@@ -184,17 +259,15 @@ export function PirateMapHunt({
     if (targets && next.length >= targets.relics.length) finishStage(2);
   };
 
-  const onLetter = (order: number): void => {
+  const onLetter = (letter: CompassLetter): void => {
     if (cleared !== 2) return; // stage 3 only
-    if (order === compassStep + 1) {
-      const next = compassStep + 1;
-      setCompassStep(next);
-      if (next >= 4) {
-        finishStage(3);
-        claim();
-      }
-    } else {
-      setCompassStep(0); // wrong letter: start the sequence again
+    const next = advanceCompassStep(compassStep, letter);
+    if (next === 0) buzzer();
+    else compassChime(compassStep);
+    setCompassStep(next);
+    if (next === COMPASS_SEQUENCE.length) {
+      finishStage(3);
+      claim();
     }
   };
 
@@ -204,7 +277,7 @@ export function PirateMapHunt({
         ? "Three riddles. Solve them in order."
         : "Well done. On to the next."
       : award === "done"
-        ? "The hoard is yours: +100 pts!"
+        ? "The hoard is yours: You Win 100 pts!"
         : award === "already"
           ? "Ye already claimed this hoard."
           : award === "error"
@@ -220,7 +293,6 @@ export function PirateMapHunt({
   // relic counter: appears when stage 2 starts and ticks up with every relic that is clicked
   const relicTotal = targets?.relics.length ?? 6;
   const showCounter = cleared === 1 || cleared === 2;
-
   return (
     <>
       {/* The scene canvas, portaled into <body> so no layout wrapper can clip or cover it */}
@@ -243,7 +315,7 @@ export function PirateMapHunt({
               className={`${styles.hit} ${styles.rect}`}
               style={{ left: targets.lavender.x, top: targets.lavender.y, width: targets.lavender.w, height: targets.lavender.h }}
               onClick={onLavender}
-              tabIndex={panelsHidden ? 0 : -1}
+              tabIndex={-1}
               aria-label="Marked spot"
             />
           )}
@@ -258,7 +330,7 @@ export function PirateMapHunt({
                   className={styles.hit}
                   style={{ left: relic.x - relic.r, top: relic.y - relic.r, width: relic.r * 2, height: relic.r * 2 }}
                   onClick={() => onRelic(relic.id)}
-                  tabIndex={panelsHidden ? 0 : -1}
+                  tabIndex={-1}
                   aria-label="Odd relic"
                 />
               ))}
@@ -270,8 +342,8 @@ export function PirateMapHunt({
                 type="button"
                 className={styles.hit}
                 style={{ left: letter.x - letter.r, top: letter.y - letter.r, width: letter.r * 2, height: letter.r * 2 }}
-                onClick={() => onLetter(letter.order)}
-                tabIndex={panelsHidden ? 0 : -1}
+                onClick={() => onLetter(letter.letter)}
+                tabIndex={-1}
                 aria-label={`Compass point ${letter.letter}`}
               />
             ))}
