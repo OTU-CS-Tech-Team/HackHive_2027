@@ -24,6 +24,25 @@
 /* Targets only work while the content panels are hidden, so they never swallow clicks meant for the page. */
 .layer[data-enabled] .hit { pointer-events: auto; }
 
+/* Sound control stays clear of the centered relic counter and the top navigation. */
+.soundToggle {
+  position: fixed;
+  top: 4.75rem;
+  left: 1rem;
+  z-index: 57;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #8a5a2b;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #f8eac6, #e3c88f);
+  box-shadow: 0 4px 10px rgb(40 20 5 / 0.25);
+  color: #4a2a12;
+  font: 600 0.8rem/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+.soundToggle:focus-visible {
+  outline: 3px solid #a87518;
+  outline-offset: 3px;
+}
+
 /* ---------- relic counter (1/6, 2/6, ...) ---------- */
 .counter {
   position: fixed;

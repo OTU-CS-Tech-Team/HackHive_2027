@@ -6,8 +6,8 @@ import { PolonskyPirateMapScene, type HuntTargets } from "@/lib/pirate-map-scene
 import { advanceCompassStep, COMPASS_SEQUENCE, type CompassLetter } from "@/lib/hunt-sequence";
 import { claimHuntPoints } from "@/app/dashboard/hunt-actions";
 import { RiddleScroll, type ScrollStage } from "./RiddleScroll";
+import { useChillMusic } from "./useChillMusic";
 import styles from "./PirateMapHunt.module.css";
-
 // ---------------------------------------------------------------------------
 // The three stages, in order. Progress lives only in React state, so it resets as soon as the
 // player leaves the page (or reloads).
@@ -125,20 +125,22 @@ export function PirateMapHunt({
     if (ac.state === "suspended") void ac.resume();
     return ac;
   }, []);
+  const { playing, toggle } = useChillMusic(getAudio, 0.5);
 
   // Compass chime: a softer, woodier "ping" than the bell. The pitch climbs with each
   // correct letter (G4 -> B4 -> D5 -> G5), so progress is audible.
   const compassChime = useCallback(
     (order: number): void => {
       try {
+        if (!playing) return;
         const ac = getAudio();
         if (!ac) return;
         const now = ac.currentTime;
         const notes = [392, 493.9, 587.3, 784];
         const base = notes[Math.min(order, notes.length - 1)];
         const voices: Array<[OscillatorType, number, number]> = [
-          ["triangle", base, 0.22],
-          ["sine", base * 2, 0.07],
+          ["triangle", base, 0.1],
+          ["sine", base * 2, 0.025],
         ];
         for (const [type, freq, peak] of voices) {
           const osc = ac.createOscillator();
@@ -146,42 +148,43 @@ export function PirateMapHunt({
           osc.type = type;
           osc.frequency.value = freq;
           gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+          gain.gain.exponentialRampToValueAtTime(peak, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
           osc.connect(gain).connect(ac.destination);
           osc.start(now);
-          osc.stop(now + 0.6);
+          osc.stop(now + 0.55);
         }
       } catch {
         // audio unavailable: stay silent
       }
     },
-    [getAudio],
+    [getAudio, playing],
   );
 
   // Negative buzzer: two detuned sawtooths through a low-pass filter, "bzzt-bzzt".
   const buzzer = useCallback((): void => {
     try {
+      if (!playing) return;
       const ac = getAudio();
       if (!ac) return;
       const now = ac.currentTime;
       const filter = ac.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.value = 900;
+      filter.frequency.value = 600;
       const gain = ac.createGain();
       gain.gain.setValueAtTime(0.0001, now);
       // two pulses
-      gain.gain.linearRampToValueAtTime(0.2, now + 0.01);
-      gain.gain.setValueAtTime(0.2, now + 0.15);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.015);
+      gain.gain.setValueAtTime(0.035, now + 0.15);
       gain.gain.linearRampToValueAtTime(0.0001, now + 0.18);
-      gain.gain.linearRampToValueAtTime(0.2, now + 0.22);
-      gain.gain.setValueAtTime(0.2, now + 0.4);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.24);
+      gain.gain.setValueAtTime(0.035, now + 0.3);
       gain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
       filter.connect(gain).connect(ac.destination);
       for (const freq of [110, 117]) {
         const osc = ac.createOscillator();
         osc.type = "sawtooth";
-        osc.frequency.value = freq; // slight detune gives the harsh beating
+        osc.frequency.value = freq;
         osc.connect(filter);
         osc.start(now);
         osc.stop(now + 0.5);
@@ -189,10 +192,11 @@ export function PirateMapHunt({
     } catch {
       // audio unavailable: stay silent
     }
-  }, [getAudio]);
+  }, [getAudio, playing]);
   // ---- the "ding" (Web Audio, so no sound file is needed) ----
   const ding = useCallback((): void => {
     try {
+      if (!playing) return;
       const AudioCtor =
         window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtor) return;
@@ -200,11 +204,11 @@ export function PirateMapHunt({
       audioRef.current = ac;
       if (ac.state === "suspended") void ac.resume();
       const now = ac.currentTime;
-      // a bright bell: a fundamental plus two quieter overtones, quick attack, long fade
+      // a soft bell: a mellow fundamental with two quieter overtones
       const partials: Array<[number, number]> = [
-        [1318.5, 0.26],
-        [2637, 0.1],
-        [3951, 0.05],
+        [880, 0.09],
+        [1320, 0.025],
+        [1760, 0.01],
       ];
       for (const [freq, peak] of partials) {
         const osc = ac.createOscillator();
@@ -212,16 +216,16 @@ export function PirateMapHunt({
         osc.type = "sine";
         osc.frequency.value = freq;
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(peak, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
         osc.connect(gain).connect(ac.destination);
         osc.start(now);
-        osc.stop(now + 1.6);
+        osc.stop(now + 1.3);
       }
     } catch {
       // audio blocked or unavailable: the hunt still works silently
     }
-  }, []);
+  }, [playing]);
   useEffect(() => {
     return () => {
       void audioRef.current?.close();
@@ -305,6 +309,10 @@ export function PirateMapHunt({
         />,
         document.body,
       )}
+
+      <button type="button" className={styles.soundToggle} onClick={toggle} aria-pressed={playing}>
+        {playing ? "🔊 Music on" : "🔇 Music off"}
+      </button>
 
       {/* Invisible click targets. Each exists only during its own stage, so nothing can be done out of order. */}
       {targets && (
