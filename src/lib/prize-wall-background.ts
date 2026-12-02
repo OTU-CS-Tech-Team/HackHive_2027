@@ -788,6 +788,98 @@ const drawRobot: ItemFn = (g, t) => {
   ctx.restore();
 };
 
+// ---------------------------------------------------------------------------
+// Replaces the previous sign. Paste this block into shop-front-background.ts,
+// right after `drawRobot` and before `type ItemKind = ...`.
+// (If you already pasted an earlier version, delete that `drawComingSoon`
+//  block and use this one. The COMING_SOON flag and the drawFrame / paintTags
+//  edits stay the same.)
+// ---------------------------------------------------------------------------
+
+/** Set to false to bring the six real prizes back. */
+const COMING_SOON = true;
+
+/**
+ * A blank-style folded paper tent card (place-card) seen at a slight angle:
+ * a wide front panel leaning back, with the dark side triangle of the fold
+ * showing on the left, lettered "COMING SOON".
+ */
+const drawComingSoon: ItemFn = (g) => {
+  const { ctx, p } = g;
+
+  const W = 150; // front panel width
+  const H = 64; // front panel height
+  const rise = 8; // how much higher the right end sits (perspective)
+  const lean = 0.14; // top edge leans back (shifts left)
+  const slope = rise / W;
+
+  // face-local (0..W, 0..H) -> shelf space
+  const TL: V2 = [-79, -66];
+  const map = (x: number, y: number): V2 => [TL[0] + x + lean * y, TL[1] - slope * x + y];
+  const tl = map(0, 0);
+  const tr = map(W, 0);
+  const bl = map(0, H);
+  const br = map(W, H);
+  const foot: V2 = [bl[0] - 16, bl[1] - 13]; // back foot of the fold, left side
+
+  const paper = shade(p.productLight, 0.35);
+
+  // soft shadow on the shelf
+  ctx.beginPath();
+  ctx.moveTo(foot[0] - 3, foot[1] + 2);
+  ctx.lineTo(bl[0] - 2, bl[1] + 3);
+  ctx.lineTo(br[0] + 6, br[1] + 4);
+  ctx.lineTo(br[0] + 8, br[1] + 1);
+  ctx.lineTo(bl[0] + 2, bl[1] - 1);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  ctx.fill();
+
+  // side triangle of the fold (in shade)
+  ctx.beginPath();
+  ctx.moveTo(tl[0], tl[1]);
+  ctx.lineTo(bl[0], bl[1]);
+  ctx.lineTo(foot[0], foot[1]);
+  ctx.closePath();
+  ctx.fillStyle = lin(ctx, foot[0], foot[1], tl[0], tl[1], [
+    [0, T(paper, -0.38)],
+    [1, T(paper, -0.18)],
+  ]);
+  ctx.fill();
+
+  // front panel + lettering, drawn in face-local coordinates
+  ctx.save();
+  ctx.transform(1, -slope, lean, 1, TL[0], TL[1]);
+
+  ctx.fillStyle = lin(ctx, 0, 0, W, H, [
+    [0, css(shade(paper, 0.1))],
+    [0.6, css(paper)],
+    [1, css(shade(paper, -0.1))],
+  ]);
+  ctx.fillRect(0, 0, W, H);
+
+  // crisp top edge highlight and dark bottom edge, like the photo
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.fillRect(0, 0, W, 1);
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.fillRect(0, H - 1, W, 1);
+  ctx.fillStyle = "rgba(0,0,0,0.08)";
+  ctx.fillRect(W - 1, 0, 1, H);
+
+  // lettering, auto-fitted to the panel
+  const text = "COMING SOON";
+  const target = W * 0.78;
+  let fs = 13;
+  ctx.font = `800 ${fs}px "Arial Black", "Trebuchet MS", system-ui, sans-serif`;
+  const probe =
+    Array.from(text).reduce((s, ch) => s + ctx.measureText(ch).width, 0) + fs * 0.2 * (text.length - 1);
+  fs = Math.max(6, (fs * target) / probe);
+  ctx.font = `800 ${fs}px "Arial Black", "Trebuchet MS", system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = css(shade(p.productDark, -0.05));
+  spacedText(ctx, text, W / 2, H / 2 + 1, fs * 0.2);
+  ctx.restore();
+};
 type ItemKind = "arduino" | "speaker" | "keyboard" | "mouse" | "handheld" | "robot";
 const ITEMS: Record<ItemKind, ItemFn> = {
   arduino: drawArduino,
@@ -1083,7 +1175,7 @@ function paintTags(ctx: Ctx, L: Layout, p: Pal): void {
     ctx.strokeStyle = "rgba(0,0,0,0.45)";
     ctx.lineWidth = 1;
     ctx.stroke();
-
+    
     // the price is hidden: a scribble where the number would be, then the "PTS" label
     const fs = Math.max(7, Math.round(h * 0.68));
     ctx.font = `bold ${fs}px "Courier New", monospace`;
@@ -1450,7 +1542,7 @@ export class PrizeWallBackground {
       ctx.fill();
       g.ex = c.ex;
       g.ey = c.ey;
-      ITEMS[c.kind](g, t + c.phase);
+      (COMING_SOON ? drawComingSoon : ITEMS[c.kind])(g, t + c.phase);
       ctx.restore();
     }
 
