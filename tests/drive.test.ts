@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { driveFileName, isDriveConfigured, resetDriveStateForTests, syncIndemnificationToDrive } from '@/lib/drive';
+import { driveFileName, isDriveConfigured, resetDriveStateForTests, syncIndemnificationToDrive, trashDriveFile } from '@/lib/drive';
 
 const ENV = {
   GOOGLE_DRIVE_CLIENT_ID: 'client-id',
@@ -164,5 +164,46 @@ describe('syncIndemnificationToDrive', () => {
     await expect(syncIndemnificationToDrive({ role: 'hacker', fileName: 'a.pdf', pdf: PDF })).rejects.toThrow(
       'Google token refresh failed (400 invalid_grant)',
     );
+  });
+});
+
+describe('trashDriveFile', () => {
+  it('moves the file to the trash, Shared Drives included', async () => {
+    const calls = mockFetch((call) => tokenOk(call) ?? json(200, { id: 'file-1' }));
+    expect(await trashDriveFile('file-1')).toBe(true);
+    const trash = calls[1];
+    expect(trash.method).toBe('PATCH');
+    expect(trash.url).toBe('https://www.googleapis.com/drive/v3/files/file-1?fields=id&supportsAllDrives=true');
+    expect(trash.headers.Authorization).toBe('Bearer access-1');
+    expect(JSON.parse(trash.body)).toEqual({ trashed: true });
+  });
+
+  it('treats a file that is already gone (404) as done', async () => {
+    mockFetch((call) => tokenOk(call) ?? json(404, { error: { message: 'File not found' } }));
+    expect(await trashDriveFile('gone')).toBe(true);
+  });
+
+  it('throws on other Drive errors', async () => {
+    mockFetch((call) => tokenOk(call) ?? json(403, { error: { message: 'Insufficient permissions' } }));
+    await expect(trashDriveFile('file-1')).rejects.toThrow('Drive trash failed (403: Insufficient permissions)');
+  });
+
+  it('refreshes the token once when Drive answers 401', async () => {
+    let tries = 0;
+    const calls = mockFetch((call) => tokenOk(call) ?? (++tries === 1 ? json(401, {}) : json(200, { id: 'file-1' })));
+    expect(await trashDriveFile('file-1')).toBe(true);
+    expect(calls.filter((c) => c.url.includes('oauth2')).length).toBe(2);
+  });
+
+  it('needs only the credentials, not a folder, and skips without them', async () => {
+    delete process.env.DRIVE_FOLDER_HACKER;
+    mockFetch((call) => tokenOk(call) ?? json(200, { id: 'file-1' }));
+    expect(await trashDriveFile('file-1')).toBe(true);
+
+    delete process.env.GOOGLE_DRIVE_CLIENT_SECRET;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const calls = mockFetch(() => json(500, {}));
+    expect(await trashDriveFile('file-1')).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 });

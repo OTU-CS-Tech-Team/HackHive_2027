@@ -1,10 +1,10 @@
 import 'server-only';
 import type { ApplicationRole } from '@/lib/application/role-schema';
 
-// Mirrors indemnification PDFs into a Google Drive folder per role, so organizers
-// can browse them without the Supabase dashboard. Supabase storage stays the
-// source of truth: this is best effort, and callers log failures instead of
-// surfacing them. Talks to the Drive REST API with plain fetch, signed in as one
+// Mirrors accepted applicants' indemnification PDFs into a Google Drive folder per
+// role, so organizers can browse them without the Supabase dashboard. Supabase
+// storage stays the source of truth: this is best effort, and callers log
+// failures instead of surfacing them. Talks to the Drive REST API with plain fetch, signed in as one
 // Google account through an OAuth refresh token (scope .../auth/drive).
 // Without the env vars below, every call is skipped (logged once), so local dev
 // and preview deployments keep working.
@@ -22,6 +22,7 @@ const CREDENTIAL_ENV = ['GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_CLIENT_SECRET', 
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
+const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
 // supportsAllDrives on every call: harmless for My Drive, required when the folders live
 // in a Shared Drive (Drive answers 404 for those without it).
 
@@ -32,9 +33,8 @@ const EXPIRY_MARGIN_MS = 60_000;
 
 const warned = new Set<string>();
 
-/** Whether PDFs for this role get mirrored. Logs the missing env var names once. */
-export function isDriveConfigured(role: DriveRole): boolean {
-  const missing = [...CREDENTIAL_ENV, FOLDER_ENV[role]].filter((name) => !process.env[name]);
+function configured(names: readonly string[]): boolean {
+  const missing = names.filter((name) => !process.env[name]);
   if (missing.length === 0) return true;
   const key = missing.join(',');
   if (!warned.has(key)) {
@@ -42,6 +42,11 @@ export function isDriveConfigured(role: DriveRole): boolean {
     console.warn(`Google Drive mirror skipped: missing ${missing.join(', ')}`);
   }
   return false;
+}
+
+/** Whether PDFs for this role get mirrored. Logs the missing env var names once. */
+export function isDriveConfigured(role: DriveRole): boolean {
+  return configured([...CREDENTIAL_ENV, FOLDER_ENV[role]]);
 }
 
 // Drive and most file systems are happy with anything, but organizers download
@@ -97,7 +102,7 @@ async function fetchAccessToken(): Promise<string> {
   return body.access_token;
 }
 
-// One refresh at a time: a burst of submissions shares the same token request.
+// One refresh at a time: a batch of uploads shares the same token request.
 async function accessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
   pendingToken ??= fetchAccessToken().finally(() => {
@@ -169,4 +174,29 @@ export async function syncIndemnificationToDrive(input: {
   }
 
   return upload('POST', `${UPLOAD_URL}?uploadType=multipart&fields=id&supportsAllDrives=true`, { name: input.fileName, parents: [folderId], mimeType: 'application/pdf' }, input.pdf);
+}
+
+/**
+ * Moves a Drive file to the trash (organizers can still restore it for 30 days).
+ * A file that's already gone counts as done. Returns false when Drive isn't
+ * configured. Throws on other Drive errors, so callers decide how to log.
+ */
+export async function trashDriveFile(fileId: string): Promise<boolean> {
+  if (!configured(CREDENTIAL_ENV)) return false;
+  const url = `${FILES_URL}/${encodeURIComponent(fileId)}?fields=id&supportsAllDrives=true`;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ trashed: true }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.status === 401 && attempt === 0) {
+      cachedToken = null;
+      continue;
+    }
+    if (response.ok || response.status === 404) return true;
+    const json = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new DriveError(`Drive trash failed (${response.status}${json?.error?.message ? `: ${json.error.message}` : ''})`, response.status);
+  }
 }

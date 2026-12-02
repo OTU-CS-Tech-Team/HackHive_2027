@@ -3,8 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import type { ApplicationRole } from "@/lib/application/role-schema";
-import { countDriveBacklog } from "@/lib/indemnification/drive-mirror";
-import { DriveSync } from "./DriveSync";
 import { TABLES, type TableName } from "./tables";
 
 const card = "rounded-lg border border-neutral-200 p-5";
@@ -49,8 +47,6 @@ async function AdminContent() {
     supabase.from("events").select("*", { count: "exact", head: true }),
     ...tables.map((table) => supabase.from(table).select("*", { count: "exact", head: true })),
   ]);
-  // A dash, not a crash, if the count fails (e.g. the drive_sync migration isn't applied yet).
-  const driveBacklog = await countDriveBacklog(supabase).catch(() => null);
   const appCounts = [submittedQ, draftsQ, pendingQ, acceptedQ, waitlistedQ, rejectedQ];
   // Shown as a dash rather than a misleading 0.
   const points = pointsQ.error || pointsQ.data === null ? "—" : Number(pointsQ.data);
@@ -127,13 +123,6 @@ async function AdminContent() {
             </li>
           ))}
         </ul>
-      </section>
-      <section className={card}>
-        <h2 className="mb-1 text-lg font-semibold">Indemnification PDFs in Google Drive</h2>
-        <p className="mb-4 text-sm text-neutral-600">
-          Every PDF is copied into a Drive folder per role right after someone applies. Supabase keeps the original; this catches up on any copy that failed.
-        </p>
-        <DriveSync count={driveBacklog} />
       </section>
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">Site content</h2>

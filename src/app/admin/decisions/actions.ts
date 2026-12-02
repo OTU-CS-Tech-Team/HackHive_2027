@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { loadAllByKeyset } from "@/lib/admin/applicants";
 import { sendDecisionEmail, type Decision } from "@/lib/application/decision-email";
 import { loadStagedDecisions } from "@/lib/decisions/staged";
+import { reconcileDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { compareForReview, displayTier, type HiveScore } from "@/lib/hive/view";
 import { loadOutcomes } from "@/lib/review/summary";
 import { createClient } from "@/lib/supabase/server";
@@ -114,6 +116,20 @@ export async function sendWaveEmails(waveId: number): Promise<SendResult> {
   const { data, error } = await supabase.rpc("claim_wave_emails", { p_wave_id: waveId, p_limit: BATCH });
   if (error) return { ok: false, message: `Couldn't start sending (${error.message}).`, sent: 0, failed: 0, remaining: -1 };
   const claimed = (data ?? []) as { application_id: string; decision: Decision; email: string; first_name: string | null }[];
+
+  // Google Drive keeps accepted hackers' indemnification PDFs, and trashes the copy
+  // of anyone this wave moved off accepted. This batch's claim is exactly the
+  // applicants whose released decision is due, so a wave of any size is covered
+  // one batch at a time. Started now so it runs alongside the sends (never
+  // awaited, never affects this result); after() keeps the function alive until
+  // it's done. Best effort: failures are logged, not retried.
+  if (claimed.length) {
+    const rows = claimed.map((row) => ({ table: "applications" as const, id: row.application_id }));
+    const drive = Promise.resolve()
+      .then(() => reconcileDriveCopies(rows))
+      .catch((error) => console.error("Drive mirror failed for wave", waveId, error));
+    after(() => drive);
+  }
 
   let sent = 0;
   let failed = 0;

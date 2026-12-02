@@ -1,7 +1,9 @@
--- Indemnification PDFs are also copied into a Google Drive folder per role
--- (src/lib/drive.ts). Supabase storage stays the source of truth; these only
--- remember which Drive file holds the copy, so a resubmission updates it
--- instead of adding a duplicate, and the admin backfill knows what's missing.
+-- Accepted applicants' indemnification PDFs are also copied into a Google Drive
+-- folder per role (src/lib/indemnification/drive-mirror.ts): on wave release for
+-- hackers, on accept for judges, mentors and volunteers. Supabase storage stays
+-- the source of truth; these only remember which Drive file holds the copy, so
+-- an un-accept or delete can trash it and a repeat accept updates it instead of
+-- adding a duplicate. The server (service role) clears them when it trashes one.
 alter table public.applications
   add column if not exists drive_file_id text check (length(drive_file_id) <= 200),
   add column if not exists drive_synced_at timestamptz;
@@ -10,16 +12,16 @@ alter table public.role_applications
   add column if not exists drive_file_id text check (length(drive_file_id) <= 200),
   add column if not exists drive_synced_at timestamptz;
 
--- The backfill looks for submitted rows with no Drive file yet.
+-- Accepted applicants whose copy isn't in Drive (yet, or after a failed upload).
 create index if not exists applications_drive_unsynced_idx
-  on public.applications (submitted_at) where drive_file_id is null and indemnification_path is not null;
+  on public.applications (id) where decision = 'accepted' and drive_file_id is null;
 create index if not exists role_applications_drive_unsynced_idx
-  on public.role_applications (submitted_at) where drive_file_id is null;
+  on public.role_applications (id) where decision = 'accepted' and drive_file_id is null;
 
--- Hackers can update their own draft row, and the next submit overwrites
--- whichever Drive file drive_file_id points at. So only the service role (no
--- auth.uid()) may set these: otherwise a hacker could point it at someone
--- else's file. role_applications needs nothing: its insert/update are revoked.
+-- Hackers can update their own draft row, and the next accept overwrites (and an
+-- un-accept trashes) whichever Drive file drive_file_id points at. So only the
+-- service role (no auth.uid()) may set or clear these: otherwise a hacker could
+-- point it at someone else's file. role_applications needs nothing: its insert/update are revoked.
 create or replace function public.protect_application_drive_sync()
 returns trigger
 language plpgsql

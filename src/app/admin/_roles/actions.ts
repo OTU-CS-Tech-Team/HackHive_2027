@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import type { ActionResult } from "../actions";
 import { ROLE_ADMIN_PATHS, isApplicationRole } from "@/lib/application/role-schema";
+import { reconcileDriveCopies, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +53,11 @@ export async function setRoleDecision(id: string, decision: RoleDecision | null)
   }
   if (!data) return { ok: false, message: "That application no longer exists." };
 
+  // Accepted: their indemnification PDF goes into the role's Google Drive folder.
+  // Anything else: a copy from an earlier accept goes to the Drive trash. After
+  // the response and best effort, so Drive can't change or slow this result.
+  after(() => reconcileDriveCopies([{ table: "role_applications", id }]));
+
   if (isApplicationRole(data.role)) revalidatePath(ROLE_ADMIN_PATHS[data.role]);
   revalidatePath("/admin");
   return { ok: true, message: DONE[decision ?? "cleared"] };
@@ -72,7 +79,7 @@ export async function deleteRoleApplications(ids: string[]): Promise<ActionResul
     .from("role_applications")
     .delete()
     .in("id", ids)
-    .select("email, indemnification_path, resume_path");
+    .select("email, indemnification_path, resume_path, drive_file_id");
   if (error) {
     console.error("deleteRoleApplications error:", error);
     return { ok: false, message: "Couldn't delete. Try again." };
@@ -81,6 +88,9 @@ export async function deleteRoleApplications(ids: string[]): Promise<ActionResul
   revalidatePath("/admin", "layout");
   revalidatePath("/dashboard");
   if (!rows.length) return { ok: false, message: "Those applications no longer exist." };
+  // Accepted ones had a copy in Google Drive: trash it, best effort, after the response.
+  const driveFiles = rows.map((row) => row.drive_file_id);
+  if (driveFiles.some(Boolean)) after(() => trashDriveCopies(driveFiles));
 
   // Rows first, so a failure here only leaves orphaned files, never a row without its files.
   // Only these exact paths: their hacker resume sits in the same folder and stays.

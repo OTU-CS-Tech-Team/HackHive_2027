@@ -36,6 +36,8 @@ beforeAll(async () => {
   await db.exec(`alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
   await db.exec(await migration('20261031000000_indemnification_form'));
   await db.exec(await migration('20261128000000_role_applications'));
+  // Stand-in for the decision column from 20261020000000_application_decisions.sql.
+  await db.exec(`alter table public.applications add column if not exists decision text;`);
   await db.exec(await migration('20261204000000_drive_sync'));
   await db.exec(`
     insert into auth.users values ('${USER}');
@@ -100,6 +102,32 @@ describe('drive_sync migration', () => {
     await db.exec('reset role;');
     expect(await driveId('applications')).toBe('file-1');
     expect(await driveId('role_applications')).toBe('file-2');
+  });
+
+  it('lets the service role clear the Drive file after trashing it', async () => {
+    await db.exec('set role service_role;');
+    await db.query(`update public.applications set drive_file_id = 'file-1', drive_synced_at = now() where user_id = $1`, [USER]);
+    await db.query(`update public.applications set drive_file_id = null, drive_synced_at = null where user_id = $1`, [USER]);
+    await db.exec('reset role;');
+    expect(await driveId('applications')).toBeNull();
+  });
+
+  it("stops a hacker clearing the server's Drive file id", async () => {
+    await db.query(`update public.applications set drive_file_id = 'file-1' where user_id = $1`, [USER]);
+    await expect(
+      asUser(USER, () => db.query(`update public.applications set drive_file_id = null where user_id = $1`, [USER])),
+    ).rejects.toThrow('Only the server can set the Drive copy');
+  });
+
+  it('indexes accepted applicants with no Drive copy', async () => {
+    const { rows } = await db.query<{ indexname: string; indexdef: string }>(
+      `select indexname, indexdef from pg_indexes where indexname like '%drive_unsynced_idx' order by 1`,
+    );
+    expect(rows.map((r) => r.indexname)).toEqual(['applications_drive_unsynced_idx', 'role_applications_drive_unsynced_idx']);
+    for (const { indexdef } of rows) {
+      expect(indexdef).toContain("decision = 'accepted'");
+      expect(indexdef).toContain('drive_file_id IS NULL');
+    }
   });
 
   it('keeps role applications read-only for applicants', async () => {

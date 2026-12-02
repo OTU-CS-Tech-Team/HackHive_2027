@@ -8,7 +8,7 @@ import { formatDateTime, fromLocalInput } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
 import { hiveDeps } from "@/lib/hive/openai";
-import { syncDriveBacklog } from "@/lib/indemnification/drive-mirror";
+import { roleDriveFileIds, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
 import { scoreApplication, scoreUnscored } from "@/lib/hive/score";
 import { TIER_LABELS, isTier, type Tier } from "@/lib/hive/tier";
@@ -261,8 +261,13 @@ async function removeUserFiles(service: ReturnType<typeof createServiceClient>, 
 export async function deleteApplicant(id: string): Promise<ActionResult> {
   const supabase = await requireAdmin();
   if (!UUID.test(id)) return { ok: false, message: "Applicant not found." };
-  const { data: applicant } = await supabase.from("applications").select("user_id, email").eq("id", id).maybeSingle();
+  const { data: applicant } = await supabase.from("applications").select("user_id, email, drive_file_id").eq("id", id).maybeSingle();
   if (!applicant) return { ok: false, message: "Applicant not found." };
+  // Accepted applicants have a copy of their form in Google Drive; it goes to the
+  // Drive trash once the delete succeeds (after the response, best effort).
+  const trashLater = (fileIds: (string | null)[]) => {
+    if (fileIds.some(Boolean)) after(() => trashDriveCopies(fileIds));
+  };
 
   // admin_users only lets admins read their own row, so this needs the service role.
   const service = createServiceClient();
@@ -276,15 +281,20 @@ export async function deleteApplicant(id: string): Promise<ActionResult> {
     // Applications have no delete policy, hence the service role.
     const { error } = await service.from("applications").delete().eq("id", id);
     if (error) return { ok: false, message: `Couldn't delete ${applicant.email}'s application: ${error.message}` };
+    trashLater([applicant.drive_file_id]);
     revalidatePath("/admin", "layout");
     return (await removeUserFiles(service, applicant.user_id, ["resumes", "indemnifications"]))
       ? { ok: true, message: `Deleted ${applicant.email}'s application. Their admin account stays.` }
       : { ok: false, message: `Deleted ${applicant.email}'s application, but its files couldn't all be removed from Storage.` };
   }
 
+  // Deleting the account cascades to their judge/mentor/volunteer applications too,
+  // so note those Drive files first.
+  const roleFiles = await roleDriveFileIds(applicant.user_id);
   // Account first, so a failure here leaves their resume in place.
   const { error } = await service.auth.admin.deleteUser(applicant.user_id);
   if (error) return { ok: false, message: `Couldn't delete ${applicant.email}: ${error.message}` };
+  trashLater([applicant.drive_file_id, ...roleFiles]);
   revalidatePath("/admin", "layout");
 
   return (await removeUserFiles(service, applicant.user_id))
@@ -562,22 +572,4 @@ export async function overrideTier(id: string, tier: Tier | null, reason: string
   if (!data.length) return { ok: false, message: "Score them first, then move their tier." };
   revalidatePath("/admin", "layout");
   return { ok: true, message: tier ? `Moved to ${TIER_LABELS[tier]}.` : "Back to the suggested tier." };
-}
-
-// Google Drive mirror --------------------------------------------------------
-
-export type DriveSyncResult = ActionResult & { synced: number; failed: number; remaining: number };
-
-/** Copies the next batch of indemnification PDFs that aren't in Google Drive yet. */
-export async function syncIndemnificationsToDrive(): Promise<DriveSyncResult> {
-  await requireAdmin();
-  try {
-    const result = await syncDriveBacklog();
-    if (!result.ok) return { ok: false, message: result.error, synced: 0, failed: 0, remaining: -1 };
-    const { synced, failed, remaining } = result;
-    revalidatePath("/admin");
-    return { ok: failed === 0, message: `Synced ${synced}${failed ? `, ${failed} failed` : ""}. ${remaining} left.`, synced, failed, remaining };
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : "Drive sync failed.", synced: 0, failed: 0, remaining: -1 };
-  }
 }

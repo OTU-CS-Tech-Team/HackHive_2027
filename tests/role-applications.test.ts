@@ -6,7 +6,6 @@ vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-forwarded
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/server', () => ({ after: (task: () => unknown) => task() }));
 vi.mock('@/lib/email', () => ({ sendApplicationReceivedEmail: vi.fn() }));
-vi.mock('@/lib/indemnification/drive-mirror', () => ({ mirrorIndemnificationInBackground: vi.fn() }));
 vi.mock('@/lib/auth/helpers', () => ({ getVerifiedUser: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createServiceClient: vi.fn() }));
 vi.mock('@/lib/indemnification', async (importOriginal) => {
@@ -19,7 +18,6 @@ import { getVerifiedUser } from '@/lib/auth/helpers';
 import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { previewFilledForm } from '@/lib/indemnification';
 import { sendApplicationReceivedEmail } from '@/lib/email';
-import { mirrorIndemnificationInBackground } from '@/lib/indemnification/drive-mirror';
 import { getRoleResumeUploadUrl, previewRoleIndemnification, submitRoleApplication } from '@/app/actions/roleApplications';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -213,9 +211,6 @@ describe('submitRoleApplication', () => {
     expect(await pageText(bytes, 1)).toContain('Mentor');
     expect(await pageText(bytes, 4)).toContain('Grace Hopper');
     expect(sendApplicationReceivedEmail).toHaveBeenCalledWith('Grace@Example.com', { firstName: 'Grace', pdf: bytes, role: 'mentor' });
-    expect(mirrorIndemnificationInBackground).toHaveBeenCalledWith(
-      expect.objectContaining({ table: 'role_applications', role: 'mentor', userId: USER_ID, firstName: 'Grace', lastName: 'Hopper', pdf: bytes }),
-    );
     expect(revalidatePath).toHaveBeenCalledWith('/apply/mentor');
   });
 
