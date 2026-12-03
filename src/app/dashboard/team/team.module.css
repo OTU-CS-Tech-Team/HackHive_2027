@@ -280,3 +280,45 @@
 .feedback[role=alert] { background: rgb(255 242 239 / 0.78); }
 .selectOption[data-highlighted] { background: rgb(251 239 212 / 0.82); }
 .selectOption[data-state=checked] { background: rgb(249 231 182 / 0.82); }
+
+/* Keep the waterfall visible; reserve the solid surface for the title banner. */
+.container {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.discoveryHero {
+  border-color: #000;
+  background: #000;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(.ownPanel, .card, .empty, .notice, .feedback, .editorPanel, .dialog, .selectMenu, .availabilityMenu > div, .skeleton) {
+  border-color: rgb(255 255 255 / 0.6);
+  background: rgb(255 255 255 / 0.25);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(.search, .selectTrigger, .form input:not([type=checkbox]), .form textarea, .textarea, .choice, .close, .selectOption) {
+  border-color: rgb(255 255 255 / 0.6);
+  background: rgb(255 255 255 / 0.25);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(.primary, .secondary, .quiet, .danger, .save, .tab) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.primary { background: rgb(0 0 0 / 0.55); }
+.secondary, .close { background: rgb(255 255 255 / 0.08); }
+.chip, .badge, .role, .count, .match, .contactMissing {
+  background: rgb(255 255 255 / 0.08);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.avatar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.avatar[data-tone='1'], .avatar[data-tone='2'] { opacity: 0.82; }

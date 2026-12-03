@@ -33,7 +33,7 @@ async function TeamShell() {
     <BackgroundToggle />
     <DashboardSidebar allowed={allowed} active="team" />
     {/* translucent rounded panel; its own div so the module CSS can't override it */}
-    <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/60 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
+    <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
       <main data-panel className={`${styles.page} min-w-0`}><div className={styles.container}>
         <TeamHero />
         <Suspense fallback={<><p role="status" className={`${styles.small} mb-4`}>Finding your next collaboration…</p><div className={styles.grid} aria-hidden="true">{[1, 2, 3].map(value => <div key={value} className={styles.skeleton} />)}</div></>}><TeamContent /></Suspense>
