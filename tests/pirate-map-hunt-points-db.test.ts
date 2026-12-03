@@ -30,7 +30,7 @@ beforeAll(async () => {
     grant usage on schema public, auth to anon, authenticated;
     grant select, insert on public.point_transactions to authenticated;
   `);
-  await db.exec(await readFile('supabase/migrations/20261201000000_pirate_map_hunt_points.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20261205000000_pirate_map_hunt_points.sql', 'utf8'));
 }, 30000);
 
 beforeEach(async () => { await db.exec('begin;'); });
