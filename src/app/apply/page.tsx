@@ -7,6 +7,8 @@ import { getMyApplication } from "@/lib/application/api";
 import { createClient } from "@/lib/supabase/server";
 import { ApplyForm } from "@/components/apply/ApplyForm";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
+import { avatarOf, beeName } from "@/lib/avatar";
+import { canonicalSchoolName } from "@/lib/schools-server";
 
 async function getServerTime(): Promise<number> {
   await headers();
@@ -32,9 +34,11 @@ async function ApplyPageContent() {
   }
 
   const supabase = await createClient();
-  const [result, { data: profile }] = await Promise.all([
+  const [result, { data: profile }, { data: saved }] = await Promise.all([
     getMyApplication(),
     supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle(),
+    // Its own query: if the avatar column isn't there yet, only the bee falls back to the default.
+    supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle(),
   ]);
   
   if (result.ok && result.application?.status === "submitted") {
@@ -79,8 +83,9 @@ async function ApplyPageContent() {
     pronouns: result.application.pronouns || "",
     city: result.application.city || "",
     country: result.application.country || "",
-    university: result.application.university || "",
+    university: canonicalSchoolName(result.application.university || ""),
     program: result.application.program || "",
+    level_of_study: result.application.level_of_study || "",
     year_of_study: result.application.year_of_study || "",
     grad_date: result.application.grad_date || "",
     hackathons_count: result.application.hackathons_count?.toString() || "0",
@@ -135,6 +140,8 @@ async function ApplyPageContent() {
       serverNow={serverNow}
       deadlinePassed={deadlinePassed}
       deadlineLabel={deadlineLabel}
+      bee={avatarOf(saved?.avatar)}
+      beeName={beeName(saved?.avatar)}
     />
   );
 }

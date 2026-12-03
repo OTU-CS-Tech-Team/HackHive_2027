@@ -10,6 +10,7 @@ import styles from './team.module.css';
 import { WaterfallBackdrop } from "@/components/WaterfallBackdrop";
 import { BackgroundToggle} from "@/components/BackgroundToggle";
 export const metadata: Metadata = { title: 'Find your hive | HackHive 2027', description: 'Meet hackers, discover complementary skills, and build your HackHive team.' };
+
 export default function TeamPage() {
   return (
     <Suspense fallback={<main className="mx-auto max-w-6xl px-4 pt-24">Loading…</main>}>
@@ -41,6 +42,8 @@ async function TeamShell() {
   </div>
 );
 }
+
+
 async function TeamContent() {
   const data = await loadTeamDirectory();
   if (!data.ok) return <div role="alert" className={styles.empty}><h3>We couldn&apos;t load the teammate finder.</h3><p>Your next collaboration is worth another try.</p><a href="/dashboard/team" className={styles.secondary}>Reload directory</a></div>;

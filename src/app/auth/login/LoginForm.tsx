@@ -170,7 +170,9 @@ export function LoginForm({ next }: LoginFormProps) {
               Email me a sign-in link
             </button>
             . New here?{" "}
-            <Link href="/signup" className="text-neutral-900 underline hover:no-underline">
+            <Link
+              href={next === "/dashboard" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+              className="text-neutral-900 underline hover:no-underline">
               Create an account
             </Link>
           </p>

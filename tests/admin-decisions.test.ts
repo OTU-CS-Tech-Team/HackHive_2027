@@ -105,6 +105,11 @@ const { state, client, service, sendDecisionEmail, revalidatePath } = vi.hoisted
   return { state, client, service, sendDecisionEmail: vi.fn(), revalidatePath: vi.fn() };
 });
 
+const { afterTasks, drive } = vi.hoisted(() => ({
+  afterTasks: [] as (() => unknown)[],
+  drive: { roleDriveFileIds: vi.fn(), trashDriveCopies: vi.fn() },
+}));
+
 vi.mock('next/cache', () => ({ revalidatePath, updateTag: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client, createServiceClient: () => service }));
 vi.mock('@/lib/application/decision-email', () => ({ sendDecisionEmail }));
@@ -114,6 +119,8 @@ vi.mock('@/lib/email', () => ({
   firstNameOf: (name: string | null) => name?.split(' ')[0] ?? null,
 }));
 vi.mock('@/lib/hive/openai', () => ({ hiveDeps: vi.fn() }));
+vi.mock('next/server', () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
+vi.mock('@/lib/indemnification/drive-mirror', () => drive);
 
 async function actions() {
   return import('../src/app/admin/actions');
@@ -137,7 +144,14 @@ beforeEach(() => {
   sendDecisionEmail.mockReset();
   sendDecisionEmail.mockResolvedValue({ sent: true });
   revalidatePath.mockClear();
+  afterTasks.length = 0;
+  drive.roleDriveFileIds.mockReset().mockResolvedValue([]);
+  drive.trashDriveCopies.mockReset().mockResolvedValue(undefined);
 });
+
+const runAfterTasks = async () => {
+  for (const task of afterTasks.splice(0)) await task();
+};
 
 describe('resendDecisionEmail', () => {
   it('resends the saved decision', async () => {
@@ -299,6 +313,58 @@ describe('deleteApplicant', () => {
 
     await expect(deleteApplicant(ID)).rejects.toThrow('Admins only');
     expect(service.events).toEqual([]);
+  });
+});
+
+describe('deleteApplicant and Google Drive', () => {
+  it("trashes an accepted hacker's Drive copy and their role applications' copies after the delete", async () => {
+    state.lookup = { user_id: 'target-user', email: 'sam@test.com', drive_file_id: 'hacker-file' };
+    drive.roleDriveFileIds.mockResolvedValue(['judge-file']);
+    const { deleteApplicant } = await actions();
+
+    expect(await deleteApplicant(ID)).toEqual({ ok: true, message: 'Deleted sam@test.com.' });
+
+    expect(drive.roleDriveFileIds).toHaveBeenCalledWith('target-user');
+    expect(drive.trashDriveCopies).not.toHaveBeenCalled(); // only after the response
+    await runAfterTasks();
+    expect(drive.trashDriveCopies).toHaveBeenCalledWith(['hacker-file', 'judge-file']);
+  });
+
+  it("trashes only the application's copy when deleting an admin's test application", async () => {
+    service.targetIsAdmin = true;
+    state.lookup = { user_id: 'target-user', email: 'sam@test.com', drive_file_id: 'hacker-file' };
+    const { deleteApplicant } = await actions();
+
+    expect((await deleteApplicant(ID)).ok).toBe(true);
+    await runAfterTasks();
+    expect(drive.trashDriveCopies).toHaveBeenCalledWith(['hacker-file']);
+    expect(drive.roleDriveFileIds).not.toHaveBeenCalled();
+  });
+
+  it('schedules nothing for someone with no Drive copy', async () => {
+    const { deleteApplicant } = await actions();
+
+    await deleteApplicant(ID);
+
+    expect(afterTasks).toEqual([]);
+  });
+
+  it('trashes nothing when the delete fails', async () => {
+    state.lookup = { user_id: 'target-user', email: 'sam@test.com', drive_file_id: 'hacker-file' };
+    service.deleteError = { message: 'Database error deleting user' };
+    const { deleteApplicant } = await actions();
+
+    expect((await deleteApplicant(ID)).ok).toBe(false);
+    expect(afterTasks).toEqual([]);
+  });
+
+  it('deletes the same way when Drive fails', async () => {
+    state.lookup = { user_id: 'target-user', email: 'sam@test.com', drive_file_id: 'hacker-file' };
+    drive.trashDriveCopies.mockRejectedValue(new Error('Drive down'));
+    const { deleteApplicant } = await actions();
+
+    expect(await deleteApplicant(ID)).toEqual({ ok: true, message: 'Deleted sam@test.com.' });
+    expect(service.events).toEqual(['delete user target-user']);
   });
 });
 

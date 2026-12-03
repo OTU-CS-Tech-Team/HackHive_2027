@@ -5,7 +5,11 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { OAuthButtons, OrDivider } from "@/components/auth/OAuthButtons";
 
-export function SignupForm() {
+interface SignupFormProps {
+  next: string;
+}
+
+export function SignupForm({ next }: SignupFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -26,7 +30,7 @@ export function SignupForm() {
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/apply`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
 
@@ -42,8 +46,7 @@ export function SignupForm() {
 
       if (data.session) {
         // Full page load so the navbar picks up the new session (see LoginForm).
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/apply");
+        window.location.assign(next);
         return;
       }
 
@@ -153,7 +156,9 @@ export function SignupForm() {
 
           <p className="text-center text-sm text-neutral-600">
             We&apos;ll email you once to verify your address. Already have an account?{" "}
-            <Link href="/auth/login" className="text-neutral-900 underline hover:no-underline">
+            <Link
+              href={next === "/apply" ? "/auth/login" : `/auth/login?next=${encodeURIComponent(next)}`}
+              className="text-neutral-900 underline hover:no-underline">
               Sign in
             </Link>
           </p>
@@ -161,7 +166,7 @@ export function SignupForm() {
 
         <OrDivider />
 
-        <OAuthButtons redirectPath="/apply" />
+        <OAuthButtons redirectPath={next} />
       </div>
     </main>
   );

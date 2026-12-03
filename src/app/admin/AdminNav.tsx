@@ -9,7 +9,10 @@ import {
   ChartColumn,
   Cpu,
   EyeOff,
+  Gavel,
+  GraduationCap,
   Handshake,
+  HeartHandshake,
   Hexagon,
   Inbox,
   LayoutDashboard,
@@ -49,6 +52,14 @@ const GROUPS: { title?: string; links: NavLink[] }[] = [
       { href: "/admin/requests", label: "Item requests", icon: Inbox },
       { href: "/admin/scan", label: "Scanner", icon: ScanLine },
       { href: "/admin/stats", label: "Stats", icon: ChartColumn },
+    ],
+  },
+  {
+    title: "Judges, mentors & volunteers",
+    links: [
+      { href: "/admin/judges", label: "Judges", icon: Gavel },
+      { href: "/admin/mentors", label: "Mentors", icon: GraduationCap },
+      { href: "/admin/volunteers", label: "Volunteers", icon: HeartHandshake },
     ],
   },
   {

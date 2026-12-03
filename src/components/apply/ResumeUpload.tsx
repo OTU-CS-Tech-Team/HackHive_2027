@@ -4,27 +4,40 @@ import { useState, useRef, useId } from "react";
 import { validatePdfFile } from "@/lib/application/form-utils";
 import { getResumeUploadUrl } from "@/lib/application/api";
 import { CircleAlert, CloudUpload, FileText } from "lucide-react";
-import { errorClass, hintClass, labelClass, linkClass } from "./styles";
+import { Optional, errorClass, hintClass, labelClass, linkClass } from "./styles";
+import type { GetResumeUploadUrlResult } from "@/lib/application/schema";
 
 interface ResumeUploadProps {
   value: string | null;
   onChange: (path: string | null) => void;
   disabled?: boolean;
   error?: string;
+  /** Where the upload link comes from. Hackers use the default; judges, mentors and volunteers pass their own. */
+  getUploadUrl?: () => Promise<GetResumeUploadUrlResult>;
+  optional?: boolean;
+  description?: string;
 }
 
 function deriveDisplayName(path: string | null): string | null {
   if (!path) return null;
   const parts = path.split("/");
   const filename = parts[parts.length - 1];
-  const match = filename.match(/^resume-[a-f0-9-]+\.pdf$/i);
+  const match = filename.match(/^(?:[a-z]+-)?resume-[a-f0-9-]+\.pdf$/i);
   if (match) {
     return "resume.pdf";
   }
   return filename;
 }
 
-export function ResumeUpload({ value, onChange, disabled = false, error }: ResumeUploadProps) {
+export function ResumeUpload({
+  value,
+  onChange,
+  disabled = false,
+  error,
+  getUploadUrl = getResumeUploadUrl,
+  optional = false,
+  description = "PDF only, max 5 MB",
+}: ResumeUploadProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -52,7 +65,7 @@ export function ResumeUpload({ value, onChange, disabled = false, error }: Resum
     setFileName(file.name);
 
     try {
-      const result = await getResumeUploadUrl();
+      const result = await getUploadUrl();
 
       if (!result.ok) {
         throw new Error(result.error);
@@ -102,8 +115,9 @@ export function ResumeUpload({ value, onChange, disabled = false, error }: Resum
     <div className="space-y-2">
       <label htmlFor={id} className={labelClass}>
         Resume
+        {optional && <Optional />}
       </label>
-      <p className={hintClass}>PDF only, max 5 MB</p>
+      <p className={hintClass}>{description}</p>
 
       {hasUploadedFile && !isUploading ? (
         <div className="flex items-center gap-3 rounded-xl border border-hive-line bg-hive-field p-3.5">

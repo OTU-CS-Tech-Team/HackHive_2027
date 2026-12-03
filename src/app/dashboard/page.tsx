@@ -4,11 +4,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, Hexagon } from "lucide-react";
-
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
+import { RoleApplicationCard } from "@/components/RoleApplicationView";
 import { ScheduleSection } from "@/components/sections/ScheduleSection";
 import { getMyApplication } from "@/lib/application/api";
+import { APPLICATION_ROLES, ROLE_LABELS, type RoleApplicationRow } from "@/lib/application/role-schema";
+import { avatarOf, beeName } from "@/lib/avatar";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
@@ -16,13 +18,15 @@ import { DashboardBackgroundSelection } from "@/components/DashboardBackgroundMa
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
-import { Passport } from "./Passport";
-import { DashboardSidebar,  TABS} from "@/components/DashboardSidebar";
+import { Passport } from "./Passport";import { DashboardSidebar,  TABS} from "@/components/DashboardSidebar";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
 import { PirateMapHunt } from "@/components/PirateMapHunt";
 import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
 import { HuntLocked } from "@/components/HuntLocked";
 import { HackerPreviewBar } from "@/components/HackerPreviewBar";
+import { AvatarPicker } from "./avatar/AvatarPicker";
+import beeStyles from "./avatar/avatar.module.css";
+import { DashboardSidebar, getAccess, idle, idleIcon, TABS} from "@/components/DashboardSidebar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -33,10 +37,7 @@ const muted = "text-sm text-neutral-600";
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
 
 // Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
-
 type Tab = keyof typeof TABS;
-
-
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -186,22 +187,70 @@ async function Dashboard({
   );
 }
 
-async function ApplicationTab() {
-  const result = await getMyApplication();
+// The wardrobe. Unlike the passport, a missing avatar column is an error here:
+// there'd be nowhere to save the bee.
+async function BeeTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const { data, error } = await supabase.from("profiles").select("avatar").eq("id", userId).maybeSingle();
+  if (error) {
+    return (
+      <p role="alert">
+        Your wardrobe couldn&apos;t be loaded.{" "}
+        <Link href="/dashboard?tab=passport" className="underline">
+          Back to your passport
+        </Link>
+      </p>
+    );
+  }
+  return <AvatarPicker saved={avatarOf(data?.avatar)} savedName={beeName(data?.avatar)} />;
+}
+
+// Every application they've made: hacker, judge, mentor and volunteer each get their own card.
+async function ApplicationTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
+  const [result, { data: roleRows, error: roleError }] = await Promise.all([
+    getMyApplication(),
+    supabase.from("role_applications").select("*").eq("user_id", userId).order("submitted_at"),
+  ]);
+  const roleApps = (roleRows ?? []) as RoleApplicationRow[];
+  const hacker = result.ok ? result.application : null;
+  const missingRoles = APPLICATION_ROLES.filter((role) => !roleApps.some((app) => app.role === role));
+  const count = (hacker ? 1 : 0) + roleApps.length;
+
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">My application</h2>
-      {result.ok && result.application ? (
+      <h2 className="text-2xl font-bold">{count > 1 ? "My applications" : "My application"}</h2>
+      {hacker ? (
         <>
-          <ApplicationStatus application={result.application} />
-          <ApplicationAnswers application={result.application} />
+          <ApplicationStatus application={hacker} />
+          <ApplicationAnswers application={hacker} />
         </>
       ) : (
         <p className={muted}>
-          {result.ok ? "You haven't started an application yet. " : `${result.error}. `}
+          {result.ok ? "You haven't applied as a hacker. " : `${result.error}. `}
           <Link href="/apply" className="underline">
-            Go to the application
+            Apply as a Hacker
           </Link>
+        </p>
+      )}
+      {roleError && (
+        <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Your judge, mentor and volunteer applications couldn&apos;t be loaded. Refresh to try again.
+        </p>
+      )}
+      {roleApps.map((app) => (
+        <RoleApplicationCard key={app.id} application={app} />
+      ))}
+      {!roleError && missingRoles.length > 0 && (
+        <p className={muted}>
+          Want to help run HackHive too?{" "}
+          {missingRoles.map((role, i) => (
+            <span key={role}>
+              {i > 0 && " or "}
+              <Link href={`/apply/${role}`} className="underline">
+                {ROLE_LABELS[role].title}
+              </Link>
+            </span>
+          ))}
+          .
         </p>
       )}
     </section>
@@ -219,10 +268,12 @@ async function PassportTab({
   userId: string;
   profile: { full_name: string | null; avatar_url: string | null } | null;
 }) {
-  const [{ data: balance }, { data: earned }, { data: events }, qr] = await Promise.all([
+  const [{ data: balance }, { data: earned }, { data: events }, { data: bee }, qr] = await Promise.all([
     supabase.from("point_balances").select("balance").eq("user_id", userId).maybeSingle(),
     supabase.from("point_transactions").select("event_id, reason").eq("user_id", userId).not("event_id", "is", null).order("created_at"),
     supabase.from("events").select("id, title, points, starts_at").gt("points", 0).order("starts_at"),
+    // Its own query: if the avatar column isn't there yet, only the bee falls back to the default.
+    supabase.from("profiles").select("avatar").eq("id", userId).maybeSingle(),
     mintCheckinToken(),
   ]);
 
@@ -230,6 +281,7 @@ async function PassportTab({
     <Passport
       fullName={profile?.full_name ?? null}
       avatarUrl={profile?.avatar_url ?? null}
+      avatar={avatarOf(bee?.avatar)}
       points={balance?.balance ?? 0}
       badges={(earned ?? []).map((row) => ({ id: row.event_id as string, label: row.reason }))}
       missions={(events ?? []).map((event) => ({
@@ -443,7 +495,8 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   );
 }
 
-async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; userId: string; email?: string }) {
+// teamFinder: accepted hackers and admins. Judges, mentors and volunteers get the profile without the teammate bits.
+async function ProfileTab({ supabase, userId, email, teamFinder }: { supabase: Supabase; userId: string; email?: string; teamFinder: boolean }) {
   const [{ data: profile }, { data: emergency }, { data: balance }, { data: history }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single(),
     supabase.from("emergency_info").select("*").eq("user_id", userId).maybeSingle(),
@@ -490,7 +543,9 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          {teamFinder && (
+            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -516,10 +571,12 @@ async function ProfileTab({ supabase, userId, email }: { supabase: Supabase; use
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            <label className="flex items-center gap-2">
-              <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-              I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-            </label>
+            {teamFinder && (
+              <label className="flex items-center gap-2">
+                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
+                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
+              </label>
+            )}
           </ActionForm>
         </section>
 
