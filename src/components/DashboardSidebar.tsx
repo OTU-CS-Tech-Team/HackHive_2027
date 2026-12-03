@@ -42,7 +42,7 @@ export async function getAccess(supabase: Supabase, userId: string) {
   return { admin, allowed };
 }
 
-const sidebarLabel = "mb-3 px-3 text-sm font-bold tracking-wider text-neutral-500 uppercase";
+
 
        
 // The bee tab puts the whole hub on the wardrobe's dark honeycomb (`dark` on <main>).
