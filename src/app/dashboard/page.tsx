@@ -18,7 +18,7 @@ import { DashboardBackgroundSelection } from "@/components/DashboardBackgroundMa
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
-import { Passport } from "./Passport";import { DashboardSidebar,  TABS} from "@/components/DashboardSidebar";
+import { Passport } from "./Passport";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
 import { PirateMapHunt } from "@/components/PirateMapHunt";
 import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
@@ -174,14 +174,14 @@ async function Dashboard({
             <PassportTab supabase={supabase} userId={user.id} profile={profile} />
           </>
         )}
-        {tab === "application" && <ApplicationTab />}
+        {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id}/>}
         {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
         {tab === "hunt" &&
           (huntLocked ? <><HuntTab supabase={supabase} />
             <HuntLocked opensAt={HUNT_OPENS_AT.getTime()} />
           </> : <HuntTab supabase={supabase} />)}
         {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-        {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
+        {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
       </div>
     </main>
   );
