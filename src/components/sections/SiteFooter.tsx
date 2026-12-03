@@ -8,6 +8,7 @@ const footerLinks = [
   { href: "/#sponsors", label: "Sponsors" },
   { href: "/#judges", label: "Judges" },
   { href: "/#faq", label: "FAQs" },
+  { href: "https://mlh.io/code-of-conduct", label: "MLH Code of Conduct" },
 ] as const;
 
 export function SiteFooter() {
@@ -20,7 +21,13 @@ export function SiteFooter() {
           </a>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {footerLinks.map((link) => (
-              <Link key={link.href} href={link.href} className="hover:text-[#f5b83d]">
+              <Link
+                key={link.href}
+                href={link.href}
+                // Off-site links open in a new tab.
+                {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="hover:text-[#f5b83d]"
+              >
                 {link.label}
               </Link>
             ))}
