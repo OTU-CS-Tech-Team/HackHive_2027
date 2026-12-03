@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { DashboardSidebar, getAccess } from '@/components/DashboardSidebar';
 import { createClient } from '@/lib/supabase/server';
-import { loadTeamDirectory, type TeamSession } from '@/lib/team/load-directory';
+import { loadTeamDirectory } from '@/lib/team/load-directory';
 import { TeamHub } from './TeamHub';
 import { TeamHero } from './TeamHero';
 import styles from './team.module.css';
@@ -41,8 +41,8 @@ async function TeamShell() {
   </div>
 );
 }
-async function TeamContent({ session, userId }: { session: TeamSession; userId: string }) {
-  const data = await loadTeamDirectory(session, userId);
+async function TeamContent() {
+  const data = await loadTeamDirectory();
   if (!data.ok) return <div role="alert" className={styles.empty}><h3>We couldn&apos;t load the teammate finder.</h3><p>Your next collaboration is worth another try.</p><a href="/dashboard/team" className={styles.secondary}>Reload directory</a></div>;
   return <TeamHub data={data} />;
 }
