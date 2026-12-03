@@ -108,7 +108,7 @@ async function Dashboard({
   const previewHref = buildHref({ preview: true });
 
   return (
-    <main className="pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
+    <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `${beeStyles.page} relative z-10` : ""}`}>
       <DashboardBackgroundSelection tab={tab} requestKey={requestKey} />
       {huntOn && <PirateMapHunt />}
       {framed && <BackgroundToggle />}
@@ -121,7 +121,7 @@ async function Dashboard({
       >
         {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
-        <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4">
+        <header className={`mb-6 flex items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}>
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
             <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
@@ -182,6 +182,7 @@ async function Dashboard({
           </> : <HuntTab supabase={supabase} />)}
         {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
         {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
+        {tab === "bee" && <BeeTab supabase={supabase} userId={user.id} />}
       </div>
     </main>
   );

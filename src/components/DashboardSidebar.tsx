@@ -51,8 +51,9 @@ export const idle = "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-90
 export const idleIcon = "text-neutral-400 dark:text-neutral-500";
 
 export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: Tab }) {
+  const beeTheme = active === "bee";
   return (
-    <aside data-panel className="bg-white/75 px-4 backdrop-blur-sm md:sticky md:top-[7.5rem] md:-mb-16 md:h-[calc(100dvh-7.5rem)] md:flex md:flex-col md:border-r md:border-neutral-200 md:px-5 md:pb-4 rounded-2xl">
+    <aside data-panel className={`${beeTheme ? "bg-[#0a0a0c] px-4 text-white md:border-white/10" : "bg-white/75 px-4 backdrop-blur-sm md:border-neutral-200"} md:sticky md:top-[7.5rem] md:-mb-16 md:h-[calc(100dvh-7.5rem)] md:flex md:flex-col md:border-r md:px-5 md:pb-4 rounded-2xl`}>
       
       <nav aria-label="Dashboard" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
         {/* The passport has its own button in the header instead. */}
@@ -64,10 +65,10 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
               key={key}
               href={key === "team" ? "/dashboard/team" : key === "schedule" ? "/dashboard" : `/dashboard?tab=${key}`}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${isActive ? "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300" : idle
+              className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${isActive ? beeTheme ? "bg-amber-400/10 text-amber-300" : "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300" : beeTheme ? "text-neutral-400 hover:bg-white/5 hover:text-white" : idle
                 }`}
             >
-              <Icon className={`size-6 shrink-0 ${isActive ? "text-amber-600 dark:text-amber-400" : idleIcon}`} aria-hidden />
+              <Icon className={`size-6 shrink-0 ${isActive ? beeTheme ? "text-amber-400" : "text-amber-600 dark:text-amber-400" : beeTheme ? "text-neutral-500" : idleIcon}`} aria-hidden />
               {TABS[key]}
             </Link>
           );
@@ -76,13 +77,13 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
 
       {/* Phones already get Log out in the top navbar. */}
       <div className="mt-auto hidden pt-8 md:block">
-        <p className={sidebarLabel}>Account</p>
+        <p className={`${sidebarLabel} ${beeTheme ? "text-neutral-400" : ""}`}>Account</p>
         <form action={signOut}>
           <button
             type="submit"
-            className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${idle}`}
+            className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${beeTheme ? "text-neutral-400 hover:bg-white/5 hover:text-white" : idle}`}
           >
-            <LogOut className={`size-6 shrink-0 ${idleIcon}`} aria-hidden />
+            <LogOut className={`size-6 shrink-0 ${beeTheme ? "text-neutral-500" : idleIcon}`} aria-hidden />
             Log out
           </button>
         </form>

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
 import { WaterfallBackdrop } from "./WaterfallBackdrop";
 
-const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport"];
+const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
 
 type Selection = { tab: string; requestKey: string };
@@ -28,22 +28,22 @@ export function DashboardBackgroundManager() {
   const requestedPreview = searchParams.get("preview");
   const requestKey = `${requestedTab ?? ""}|${requestedPreview ?? ""}`;
   const resolvedTab = selection?.requestKey === requestKey ? selection.tab : requestedTab;
-  const tab = resolvedTab && TABS.includes(resolvedTab) ? resolvedTab : "schedule";
+  const tab = TABS.find((candidate) => candidate === resolvedTab) ?? "schedule";
   const activeBackground = pathname !== "/dashboard"
     ? null
     : tab === "schedule" ? "waterfall-top"
       : tab === "application" ? "waterfall-middle"
         : tab === "checkout" ? "pcb"
           : tab === "shop" ? "prize"
-            : null;
+              : null;
 
   useLayoutEffect(() => {
-    const canvases = document.querySelectorAll<HTMLCanvasElement>("[data-dashboard-background]");
-    canvases.forEach((canvas) => {
-      canvas.style.visibility = "hidden";
+    const backgrounds = document.querySelectorAll<HTMLElement>("[data-dashboard-background]");
+    backgrounds.forEach((background) => {
+      background.style.visibility = "hidden";
     });
     if (activeBackground) {
-      document.querySelector<HTMLCanvasElement>(`[data-dashboard-background="${activeBackground}"]`)?.style.setProperty("visibility", "visible");
+      document.querySelector<HTMLElement>(`[data-dashboard-background="${activeBackground}"]`)?.style.setProperty("visibility", "visible");
     }
   }, [activeBackground]);
 
@@ -60,8 +60,13 @@ export function DashboardBackgroundManager() {
 }
 
 export function DashboardBackgroundSelection({ tab, requestKey }: Selection) {
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const beeTab = tab === "bee";
+    document.body.toggleAttribute("data-dashboard-bee", beeTab);
     window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, requestKey } }));
+    return () => {
+      document.body.removeAttribute("data-dashboard-bee");
+    };
   }, [requestKey, tab]);
   return null;
 }
