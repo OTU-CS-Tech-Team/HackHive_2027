@@ -27,7 +27,6 @@ const geist = Geist({
 const grotesk = Host_Grotesk({
   subsets: ["latin"],
   variable: "--font-grotesk",
-  display: "optional",
   adjustFontFallback: true,
   preload: true,
 });
@@ -36,7 +35,6 @@ const grotesk = Host_Grotesk({
 const navFont = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-nav",
-  display: "swap",
   adjustFontFallback: true,
   preload: true,
 });

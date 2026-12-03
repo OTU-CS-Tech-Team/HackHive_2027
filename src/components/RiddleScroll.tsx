@@ -105,7 +105,7 @@ export function RiddleScroll({
           <span className={styles.rollLabel}>
             <span className={styles.rollTitle}>{title}</span>
             <span className={styles.rollHint} aria-hidden="true">
-              {open ? "" :"click to roll up "}
+              {open ? "" :"click to Unroll "}
             </span>
           </span>
         </button>

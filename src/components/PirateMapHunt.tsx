@@ -197,10 +197,8 @@ export function PirateMapHunt({
   const ding = useCallback((): void => {
     try {
       if (!playing) return;
-      const AudioCtor =
-        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) return;
-      const ac = audioRef.current ?? new AudioCtor();
+      const ac = getAudio();
+      if (!ac) return;
       audioRef.current = ac;
       if (ac.state === "suspended") void ac.resume();
       const now = ac.currentTime;
@@ -251,7 +249,7 @@ export function PirateMapHunt({
     });
   };
 
-  const onLavender = (): void => {
+  const onX = (): void => {
     if (cleared !== 0) return; // stage 1 only
     finishStage(1);
   };
@@ -322,7 +320,7 @@ export function PirateMapHunt({
               type="button"
               className={`${styles.hit} ${styles.rect}`}
               style={{ left: targets.lavender.x, top: targets.lavender.y, width: targets.lavender.w, height: targets.lavender.h }}
-              onClick={onLavender}
+              onClick={onX}
               tabIndex={-1}
               aria-label="Marked spot"
             />

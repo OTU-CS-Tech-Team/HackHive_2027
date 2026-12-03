@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, MapPin, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Hexagon } from "lucide-react";
 
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
@@ -12,15 +12,13 @@ import { getMyApplication } from "@/lib/application/api";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
+import { DashboardBackgroundSelection } from "@/components/DashboardBackgroundManager";
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { WaterfallBackdrop } from "@/components/WaterfallBackdrop";
-import { PcbBackdrop } from "@/components/PcbBackdrop";
+import { DashboardSidebar,  TABS} from "@/components/DashboardSidebar";
 import { BackgroundToggle } from "@/components/BackgroundToggle";
-import { PrizeWallBackdrop } from "@/components/PrizeWallBackdrop";
 import { PirateMapHunt } from "@/components/PirateMapHunt";
 import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
 import { HuntLocked } from "@/components/HuntLocked";
@@ -35,28 +33,9 @@ const muted = "text-sm text-neutral-600";
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
 
 // Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
-const TABS = {
-  schedule: "Schedule",
-  application: "Application",
-  team: "Looking for group",
-  checkout: "Hardware checkout",
-  hunt: "Scavenger hunt",
-  shop: "Points shop",
-  profile: "Profile",
-  passport: "Passport",
-} as const;
+
 type Tab = keyof typeof TABS;
 
-const ICONS: Record<Tab, LucideIcon> = {
-  schedule: CalendarDays,
-  passport: Hexagon,
-  application: ClipboardList,
-  team: Users,
-  checkout: Cpu,
-  hunt: MapPin,
-  shop: ShoppingBag,
-  profile: IdCard,
-};
 
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -113,8 +92,8 @@ async function Dashboard({
   const huntOn = tab === "hunt" && !huntLocked;
   if (tab === "team") redirect("/dashboard/team");
 
-  const region = tab === "schedule" ? "top" : tab === "application" ? "middle" : undefined;
-  const framed = region !== undefined || tab === "checkout" || tab === "shop" || tab === "hunt";
+  const framed = tab === "schedule" || tab === "application" || tab === "checkout" || tab === "shop" || tab === "hunt";
+  const requestKey = `${typeof requested === "string" ? requested : ""}|${typeof requestedPreview === "string" ? requestedPreview : ""}`;
 
   const buildHref = (opts: { preview?: boolean }) => {
     const params = new URLSearchParams();
@@ -129,19 +108,15 @@ async function Dashboard({
 
   return (
     <main className="pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
-      {region && <WaterfallBackdrop region={region} />}
-      {tab === "checkout" && <PcbBackdrop />}
-      {tab === "shop" && <PrizeWallBackdrop />}
+      <DashboardBackgroundSelection tab={tab} requestKey={requestKey} />
       {huntOn && <PirateMapHunt />}
       {framed && <BackgroundToggle />}
       <DashboardSidebar allowed={allowed} active={tab} />
 
-      {/* <div className="fixed top-20 left-2 z-50 rounded bg-red-600 px-2 py-1 text-xs text-white">region: {String(region)}</div> */}
       <div
         data-panel
-        className={`relative z-10 mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${
-          framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
-        }`}
+        className={`relative z-10 mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
+          }`}
       >
         {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
@@ -154,11 +129,10 @@ async function Dashboard({
             <Link
               href={previewingHacker ? previewHref : "/dashboard?tab=passport"}
               aria-current={tab === "passport" ? "page" : undefined}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                tab === "passport"
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${tab === "passport"
                   ? "border-amber-300 bg-amber-50 text-amber-900"
                   : "border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-              }`}
+                }`}
             >
               <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-400"}`} aria-hidden />
               {TABS.passport}
@@ -168,11 +142,10 @@ async function Dashboard({
             <Link
               href={previewingHacker ? baseHref : previewHref}
               aria-pressed={previewingHacker}
-              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                previewingHacker
+              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${previewingHacker
                   ? "border-amber-400 bg-amber-100 text-amber-950"
                   : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"
-              }`}
+                }`}
             >
               {previewingHacker ? "Exit hacker view" : "View as hacker"}
             </Link>
@@ -203,7 +176,9 @@ async function Dashboard({
         {tab === "application" && <ApplicationTab />}
         {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
         {tab === "hunt" &&
-          (huntLocked ? <HuntLocked opensAt={HUNT_OPENS_AT.getTime()} /> : <HuntTab supabase={supabase} />)}
+          (huntLocked ? <><HuntTab supabase={supabase} />
+            <HuntLocked opensAt={HUNT_OPENS_AT.getTime()} />
+          </> : <HuntTab supabase={supabase} />)}
         {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
         {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} />}
       </div>

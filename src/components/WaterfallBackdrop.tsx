@@ -5,13 +5,15 @@ import { createPortal } from "react-dom";
 import { WaterfallScene, type Region } from "@/lib/waterfall-scene";
 
 // One valley, three slices. Pick the slice with the `region` prop:
-//   schedule -> "top", application -> "bottom", looking for group -> "middle".
+//   schedule -> "top", application -> "middle", looking for group -> "bottom".
 // (Don't export plain constants from this file: it's a client module, and a server
 // component like page.tsx can't read non-component exports from one.)
 const subscribeNoop = (): (() => void) => () => {};
 
-export function WaterfallBackdrop({ region }: { region: Region }) {
+export function WaterfallBackdrop({ region, active = true }: { region: Region; active?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<WaterfallScene | null>(null);
+  const initialRegion = useRef(region);
 
   // false while rendering on the server, true in the browser. (document.body, the portal target,
   // only exists there.) useSyncExternalStore avoids calling setState inside an effect.
@@ -20,11 +22,24 @@ export function WaterfallBackdrop({ region }: { region: Region }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!mounted || !canvas) return;
-    // Same seed everywhere so all three slices line up as one picture.
-    const scene = new WaterfallScene(canvas, 7, region);
-    scene.start();
-    return () => scene.stop();
-  }, [mounted, region]);
+    const scene = new WaterfallScene(canvas, 7, initialRegion.current);
+    scene.preload();
+    sceneRef.current = scene;
+    return () => {
+      scene.stop();
+      sceneRef.current = null;
+    };
+  }, [mounted]);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const scene = sceneRef.current;
+    if (!mounted || !canvas || !scene) return;
+    scene.setRegion(region);
+    canvas.style.visibility = active ? "visible" : "hidden";
+    if (active) scene.start();
+    else scene.stop();
+  }, [active, mounted, region]);
 
   if (!mounted) return null;
 
@@ -38,8 +53,17 @@ export function WaterfallBackdrop({ region }: { region: Region }) {
     <canvas
       ref={ref}
       data-waterfall-backdrop=""
+      data-dashboard-background={`waterfall-${region}`}
       aria-hidden
-      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: -1, pointerEvents: "none" }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        zIndex: -1,
+        pointerEvents: "none",
+        visibility: active ? "visible" : "hidden",
+      }}
     />,
     document.body,
   );

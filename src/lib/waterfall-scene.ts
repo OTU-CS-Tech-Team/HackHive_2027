@@ -158,7 +158,7 @@ export class WaterfallScene {
   private readonly ctx: CanvasRenderingContext2D;
   private seed: number;
 
-  private readonly region: Region;
+  private region: Region;
   private full = true;
   private W = 0;
   private H = 0;   // height of the whole valley ("world")
@@ -209,9 +209,11 @@ export class WaterfallScene {
   // Animation loop state
   private raf = 0;
   private last = 0;
+  private lastDraw = 0;
   private time = 0;
   private resizeTimer = 0;
   private running = false;
+  private built = false;
 
   constructor(canvas: HTMLCanvasElement, seed = 7, region: Region = "full") {
     this.canvas = canvas;
@@ -228,7 +230,8 @@ export class WaterfallScene {
   start(): void {
     if (this.running) return;
     this.running = true;
-    this.resize();
+    this.lastDraw = 0;
+    this.preload();
     window.addEventListener("resize", this.onResize);
 
     // Respect "reduce motion": draw one still frame and stop.
@@ -239,6 +242,9 @@ export class WaterfallScene {
     }
     const loop = (now: number): void => {
       this.raf = requestAnimationFrame(loop);
+      const frameInterval = this.region === "bottom" ? 1000 / 30 : 0;
+      if (frameInterval && now - this.lastDraw < frameInterval) return;
+      this.lastDraw = now;
       if (this.last === 0) this.last = now;
       // Cap the step so the animation doesn't jump after a tab was hidden.
       this.time += Math.min(0.05, (now - this.last) / 1000);
@@ -254,6 +260,21 @@ export class WaterfallScene {
     window.removeEventListener("resize", this.onResize);
     window.clearTimeout(this.resizeTimer);
   }
+
+  /** Build the scene once while it is hidden so activating it is immediate. */
+  preload(): void {
+    const width = Math.max(320, Math.round(this.canvas.clientWidth || window.innerWidth));
+    const height = Math.max(320, Math.round(this.canvas.clientHeight || window.innerHeight));
+    if (!this.built || width !== this.W || height !== this.vh) this.resize();
+  }
+
+  /** Rebuild static layers when changing slices because their offsets are baked in. */
+  setRegion(region: Region): void {
+    if (region === this.region) return;
+    this.region = region;
+    this.full = region === "full";
+    if (this.built) this.resize();
+  }
   
   /** Generate a different valley. */
   reseed(seed: number): void {
@@ -265,7 +286,7 @@ export class WaterfallScene {
   resize(): void {
     const W = Math.max(320, Math.round(this.canvas.clientWidth || window.innerWidth));
     const H = Math.max(320, Math.round(this.canvas.clientHeight || window.innerHeight));
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.region === "bottom" ? 1.5 : 2);
     this.W = W;
     this.vh = H;
     // A slice view builds a world three screens tall and shows one third of it.
@@ -276,6 +297,7 @@ export class WaterfallScene {
     this.canvas.height = Math.round(H * this.dpr);
     this.build();
     this.draw(this.time);
+    this.built = true;
   }
 
   private onResize = (): void => {
@@ -596,7 +618,8 @@ export class WaterfallScene {
 
     // Foreground flowers: bigger and more saturated than the reference art.
     this.flowers = [];
-    const wantFlowers = clamp(Math.round((W * V) / 9500), 50, 380); // V (not H) so slices aren't 3x denser
+    const baseFlowers = clamp(Math.round((W * V) / 9500), 50, 380); // V (not H) so slices aren't 3x denser
+    const wantFlowers = this.region === "bottom" ? Math.round(baseFlowers * 0.5) : baseFlowers;
     const yTop = poolY + 0.12 * V;
     const yBot = H + 0.02 * V;
     for (let tries = 0; tries < wantFlowers * 8 && this.flowers.length < wantFlowers; tries++) {
@@ -1578,37 +1601,4 @@ export class WaterfallScene {
 function hexToRgb(hex: string): RGB {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-// ===========================================================================
-// Convenience: full-page background
-// ===========================================================================
-export interface BackgroundOptions {
-  container?: HTMLElement; // where to put the canvas (default: document.body)
-  seed?: number;           // terrain seed
-  region?: Region;         // "full" (default) or "top" | "middle" | "bottom" slice
-  zIndex?: number;         // default -1 (behind everything)
-}
-
-export function mountWaterfallBackground(options: BackgroundOptions = {}): { scene: WaterfallScene; destroy: () => void } {
-  const canvas = document.createElement("canvas");
-  Object.assign(canvas.style, {
-    position: "fixed",
-    top: "0",
-    left: "0",
-    width: "100%",
-    height: "100%",
-    zIndex: String(options.zIndex ?? -1),
-    pointerEvents: "none", // clicks pass through to your page
-  });
-  (options.container ?? document.body).prepend(canvas);
-  const scene = new WaterfallScene(canvas, options.seed ?? 7, options.region ?? "full");
-  scene.start();
-  return {
-    scene,
-    destroy: () => {
-      scene.stop();
-      canvas.remove();
-    },
-  };
 }

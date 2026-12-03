@@ -334,6 +334,7 @@ export class PCBBackground {
   private raf = 0;
   private lastT = 0;
   private running = false;
+  private visible = false;
   private reduced = false;
   private resizeTimer = 0;
   private ro?: ResizeObserver;
@@ -357,6 +358,7 @@ export class PCBBackground {
     const isBody = container === document.body;
     this.canvas = document.createElement("canvas");
     this.canvas.setAttribute("aria-hidden", "true");
+    this.canvas.setAttribute("data-dashboard-background", "pcb");
     this.canvas.style.cssText = [
       `position:${isBody ? "fixed" : "absolute"}`,
       "inset:0",
@@ -364,6 +366,7 @@ export class PCBBackground {
       "height:100%",
       "pointer-events:none",
       "z-index:-1",
+      "visibility:hidden",
     ].join(";");
     if (!isBody && getComputedStyle(container).position === "static") {
       container.style.position = "relative";
@@ -390,10 +393,18 @@ export class PCBBackground {
 
   /** Start / continue the animation. */
   resume(): void {
-    if (this.running || this.reduced) return;
+    if (this.running || this.reduced || !this.visible) return;
     this.running = true;
     this.lastT = performance.now();
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Show the prepared canvas and animate only while it is active. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.canvas.style.visibility = visible ? "visible" : "hidden";
+    if (visible) this.resume();
+    else this.pause();
   }
 
   /** Pause the animation (the board stays visible). */

@@ -817,7 +817,6 @@ const drawComingSoon: ItemFn = (g) => {
   const TL: V2 = [-79, -66];
   const map = (x: number, y: number): V2 => [TL[0] + x + lean * y, TL[1] - slope * x + y];
   const tl = map(0, 0);
-  const tr = map(W, 0);
   const bl = map(0, H);
   const br = map(W, H);
   const foot: V2 = [bl[0] - 16, bl[1] - 13]; // back foot of the fold, left side
@@ -1289,6 +1288,7 @@ export class PrizeWallBackground {
   private lastT = 0;
   private raf = 0;
   private running = false;
+  private visible = false;
   private reduced = false;
   private resizeTimer = 0;
   private ro?: ResizeObserver;
@@ -1312,6 +1312,7 @@ export class PrizeWallBackground {
     const isBody = container === document.body;
     this.canvas = document.createElement("canvas");
     this.canvas.setAttribute("aria-hidden", "true");
+    this.canvas.setAttribute("data-dashboard-background", "prize");
     this.canvas.style.cssText = [
       `position:${isBody ? "fixed" : "absolute"}`,
       "inset:0",
@@ -1319,6 +1320,7 @@ export class PrizeWallBackground {
       "height:100%",
       "pointer-events:none",
       "z-index:-1",
+      "visibility:hidden",
     ].join(";");
     if (!isBody && getComputedStyle(container).position === "static") {
       container.style.position = "relative";
@@ -1347,10 +1349,18 @@ export class PrizeWallBackground {
 
   /** Start / continue the animation. */
   resume(): void {
-    if (this.running || this.reduced) return;
+    if (this.running || this.reduced || !this.visible) return;
     this.running = true;
     this.lastT = performance.now();
     this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /** Show the prepared canvas and animate only while it is active. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.canvas.style.visibility = visible ? "visible" : "hidden";
+    if (visible) this.resume();
+    else this.pause();
   }
 
   /** Pause the animation (the last frame stays visible). */
@@ -1662,5 +1672,3 @@ export class PrizeWallBackground {
   }
 }
 
-/** Alias so either name works (the header of this file calls it ShopFrontBackground). */
-export { PrizeWallBackground as ShopFrontBackground };

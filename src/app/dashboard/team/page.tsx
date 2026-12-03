@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { DashboardSidebar, getAccess } from '@/components/DashboardSidebar';
 import { createClient } from '@/lib/supabase/server';
-import { loadTeamDirectory } from '@/lib/team/load-directory';
+import { loadTeamDirectory, type TeamSession } from '@/lib/team/load-directory';
 import { TeamHub } from './TeamHub';
 import { TeamHero } from './TeamHero';
 import styles from './team.module.css';
@@ -35,14 +35,14 @@ async function TeamShell() {
     <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/60 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
       <main data-panel className={`${styles.page} min-w-0`}><div className={styles.container}>
         <TeamHero />
-        <Suspense fallback={<><p role="status" className={`${styles.small} mb-4`}>Finding your next collaboration…</p><div className={styles.grid} aria-hidden="true">{[1, 2, 3].map(value => <div key={value} className={styles.skeleton} />)}</div></>}><TeamContent /></Suspense>
+        <Suspense fallback={<><p role="status" className={`${styles.small} mb-4`}>Finding your next collaboration…</p><div className={styles.grid} aria-hidden="true">{[1, 2, 3].map(value => <div key={value} className={styles.skeleton} />)}</div></>}><TeamContent session={supabase} userId={user.id} /></Suspense>
       </div></main>
     </div>
   </div>
 );
 }
-async function TeamContent() {
-  const data = await loadTeamDirectory();
+async function TeamContent({ session, userId }: { session: TeamSession; userId: string }) {
+  const data = await loadTeamDirectory(session, userId);
   if (!data.ok) return <div role="alert" className={styles.empty}><h3>We couldn&apos;t load the teammate finder.</h3><p>Your next collaboration is worth another try.</p><a href="/dashboard/team" className={styles.secondary}>Reload directory</a></div>;
   return <TeamHub data={data} />;
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, LogOut, MapPin, ShoppingBag, Users, type LucideIcon } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/server";
-import Image from "next/image";
+
 
 // Sidebar entries; the dashboard picks its panel by ?tab=, schedule by default.
 export const TABS = {

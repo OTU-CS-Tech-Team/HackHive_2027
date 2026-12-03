@@ -324,21 +324,6 @@ export class PolonskyPirateMapScene {
         window.removeEventListener("resize", this.onResize);
         window.clearTimeout(this.resizeTimer);
     }
-
-    reseed(seed: number): void {
-        this.seed = seed;
-        this.resize();
-    }
-
-    /** Returns the spawned hunt Easter eggs (at most 10). */
-    getEasterEggs(): ReadonlyArray<EasterEgg> {
-        return this.easterEggs;
-    }
-
-    /** Returns the 6 blended empty patches reserved for clean overlays. */
-    getEmptyPatches(): ReadonlyArray<EmptyPatch> {
-        return this.emptyPatches;
-    }
     /** Converts a point in scene space (e.g. an egg's x, y) to real screen pixels. */
     private toScreen(x: number, y: number): [number, number] {
         return this.rotated ? [this.screenW - y, x] : [x, y];
@@ -1907,45 +1892,4 @@ export class PolonskyPirateMapScene {
         c.fillStyle = g;
         c.fillRect(0, 0, W, H);
     }
-}
-
-// ===========================================================================
-// Convenience helper
-// ===========================================================================
-export interface PirateMapBackgroundOptions {
-    container?: HTMLElement;
-    seed?: number;
-    easterEggs?: number;
-    zIndex?: number;
-}
-
-export function mountPirateMapBackground(
-    options: PirateMapBackgroundOptions = {},
-): { scene: PolonskyPirateMapScene; destroy: () => void } {
-    const canvas = document.createElement("canvas");
-    Object.assign(canvas.style, {
-        position: "fixed",
-        top: "0",
-        left: "0",
-        width: "100%",
-        height: "100%",
-        zIndex: String(options.zIndex ?? -1),
-        pointerEvents: "none",
-    });
-    (options.container ?? document.body).prepend(canvas);
-
-    const scene = new PolonskyPirateMapScene(
-        canvas,
-        options.seed ?? 42,
-        options.easterEggs ?? MAX_EASTER_EGGS,
-    );
-    scene.start();
-
-    return {
-        scene,
-        destroy: () => {
-            scene.stop();
-            canvas.remove();
-        },
-    };
 }
