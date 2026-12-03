@@ -132,10 +132,10 @@ async function Dashboard({
               aria-current={tab === "passport" ? "page" : undefined}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${tab === "passport"
                   ? "border-amber-300 bg-amber-50 text-amber-900"
-                  : "border-neutral-200 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                  : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
                 }`}
             >
-              <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-400"}`} aria-hidden />
+              <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-500"}`} aria-hidden />
               {TABS.passport}
             </Link>
           )}
@@ -145,7 +145,7 @@ async function Dashboard({
               aria-pressed={previewingHacker}
               className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${previewingHacker
                   ? "border-amber-400 bg-amber-100 text-amber-950"
-                  : "border-neutral-300 text-neutral-700 hover:bg-neutral-100"
+                  : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
                 }`}
             >
               {previewingHacker ? "Exit hacker view" : "View as hacker"}
@@ -166,7 +166,7 @@ async function Dashboard({
           <>
             <Link
               href="/dashboard?tab=profile"
-              className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
             >
               <ArrowLeft className="size-4" aria-hidden />
               Back to profile
