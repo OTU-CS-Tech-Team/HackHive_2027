@@ -1,20 +1,27 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
 import { WaterfallBackdrop } from "./WaterfallBackdrop";
 
+const MeadowScene = dynamic(() => import("@/components/landing/MeadowScene"), { ssr: false });
 const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
+const subscribeNoop = () => () => {};
 
 type Selection = { tab: string; requestKey: string };
 
 export function DashboardBackgroundManager() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const meadowProgress = useRef(0);
+  const meadowPointer = useRef({ x: 0, y: 0 });
   const [selection, setSelection] = useState<Selection | null>(null);
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   useLayoutEffect(() => {
     const handleSelection = (event: Event) => {
@@ -35,7 +42,14 @@ export function DashboardBackgroundManager() {
       : tab === "application" ? "waterfall-middle"
         : tab === "checkout" ? "pcb"
           : tab === "shop" ? "prize"
+            : tab === "passport" ? "meadow"
               : null;
+
+  useEffect(() => {
+    if (pathname === "/dashboard" && tab === "passport") {
+      void import("@/components/landing/MeadowScene");
+    }
+  }, [pathname, tab]);
 
   useLayoutEffect(() => {
     const backgrounds = document.querySelectorAll<HTMLElement>("[data-dashboard-background]");
@@ -55,6 +69,28 @@ export function DashboardBackgroundManager() {
       <WaterfallBackdrop region="middle" active={tab === "application"} />
       <PcbBackdrop active={tab === "checkout"} />
       <PrizeWallBackdrop active={tab === "shop"} />
+      {mounted && tab === "passport" && createPortal(
+        <div
+          data-dashboard-background="meadow"
+          aria-hidden
+          style={{
+            position: "fixed",
+            inset: -4,
+            zIndex: -1,
+            overflow: "hidden",
+            background: "url(/path/poster.webp) center / cover",
+            filter: "brightness(0.65) blur(2px)",
+            pointerEvents: "none",
+          }}
+        >
+          <MeadowScene
+            className="absolute inset-0"
+            progress={meadowProgress}
+            pointer={meadowPointer}
+          />
+        </div>,
+        document.body,
+      )}
     </>
   );
 }
