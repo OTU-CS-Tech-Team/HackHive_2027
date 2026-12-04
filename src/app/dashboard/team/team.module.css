@@ -314,9 +314,9 @@
   backdrop-filter: none;
 }
 .primary { background: rgb(0 0 0 / 0.55); }
-.secondary, .close { background: rgb(255 255 255 / 0.08); }
+.secondary, .close { background: rgb(255 255 255 / 0.25); }
 .chip, .badge, .role, .count, .match, .contactMissing {
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.25);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
