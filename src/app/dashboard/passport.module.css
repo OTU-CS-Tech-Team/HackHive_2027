@@ -19,7 +19,15 @@
   height: 852px;
   overflow: hidden;
   border-radius: 12px;
-  background: linear-gradient(to bottom, #000 37.5%, #fff29c 71.154%);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(0 0 0 / 0.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+.stage > .deco {
+  z-index: 2;
 }
 
 /* ponytail: stepped zoom so the 393px frame fits 375/360/320px phones; move to container-query units if it ever needs to be fluid. */
@@ -35,6 +43,7 @@
 
 .card {
   position: absolute;
+  z-index: 1;
   left: 14px;
   top: 21px;
   width: 363px;
