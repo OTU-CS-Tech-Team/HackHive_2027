@@ -3,7 +3,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { sunflowerBridge } from "@/lib/sunflowerBridge";
 import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
 import { WaterfallRegion } from "./WaterfallHost";
@@ -87,7 +86,7 @@ export function DashboardBackgroundSelection({ tab, requestKey }: Selection) {
     document.body.toggleAttribute("data-dashboard-bee", beeTab);
     // Hide the passport from the very first client paint on this tab, so it
     // doesn't flash before the sunflower scene has mounted.
-    if (tab === "passport" && sunflowerBridge.getPhase() === "off") sunflowerBridge.setPhase("loading");
+
     window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, requestKey } }));
     return () => {
       document.body.removeAttribute("data-dashboard-bee");

@@ -116,13 +116,13 @@ async function Dashboard({
 
       <div
         data-panel
-        className={`relative z-10 mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
+        className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
           }`}
       >
         {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
-        <header className={`mb-6 flex items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+        <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}>
+          <div className="flex min-w-0 items-center gap-3 md:mr-[150px]">
             <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
             <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
           </div>
