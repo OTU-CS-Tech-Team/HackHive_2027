@@ -1,11 +1,10 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireTeamAccess } from '@/lib/team/access';
-import { DashboardSidebar, TABS, type Tab } from '@/components/DashboardSidebar';
+import { DashboardSidebar, TABS, type Tab } from '@/components/dashboard/DashboardSidebar';
 import { PROFILE_COLUMNS } from '@/lib/team/load-directory';
 import { teamProfile, type TeamProfileRow } from '@/lib/team/profiles';
-import { WaterfallBackdrop } from '@/components/WaterfallBackdrop';
-import { BackgroundToggle } from '@/components/BackgroundToggle';
+import { BackgroundToggle } from '@/components/dashboard/BackgroundToggle';
 import { ProfileEditor } from './ProfileEditor';
 import styles from '../team.module.css';
 
@@ -27,7 +26,6 @@ async function ProfileShell({ searchParams }: { searchParams: Promise<{ returnTo
 
   return (
     <div className="pt-24 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
-      <WaterfallBackdrop region="bottom" />
       <BackgroundToggle />
       <DashboardSidebar allowed={allowed} active="team" />
       <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/80 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">

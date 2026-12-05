@@ -63,7 +63,7 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
           return (
             <Link
               key={key}
-              href={key === "team" ? "/dashboard/team" : key === "schedule" ? "/dashboard" : `/dashboard?tab=${key}`}
+              href={key === "team" ? "/dashboard/team" : `/dashboard?tab=${key}`}
               aria-current={isActive ? "page" : undefined}
               className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${isActive ? beeTheme ? "bg-amber-400/10 text-amber-300" : "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300" : beeTheme ? "text-neutral-400 hover:bg-white/5 hover:text-white" : idle
                 }`}

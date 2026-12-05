@@ -14,19 +14,19 @@ import { avatarOf, beeName } from "@/lib/avatar";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
-import { DashboardBackgroundSelection } from "@/components/DashboardBackgroundManager";
+import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBackgroundManager";
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
-import { BackgroundToggle } from "@/components/BackgroundToggle";
-import { PirateMapHunt } from "@/components/PirateMapHunt";
+import { BackgroundToggle } from "@/components/dashboard/BackgroundToggle";
+import { PirateMapHunt } from "@/components/dashboard/PirateMapHunt";
 import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
-import { HuntLocked } from "@/components/HuntLocked";
-import { HackerPreviewBar } from "@/components/HackerPreviewBar";
+import { HuntLocked } from "@/components/dashboard/HuntLocked";
+import { HackerPreviewBar } from "@/components/dashboard/HackerPreviewBar";
 import { AvatarPicker } from "./avatar/AvatarPicker";
 import beeStyles from "./avatar/avatar.module.css";
-import { DashboardSidebar, getAccess, idle, idleIcon, TABS} from "@/components/DashboardSidebar";
+import { DashboardSidebar, getAccess, idle, idleIcon, TABS} from "@/components/dashboard/DashboardSidebar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -71,7 +71,7 @@ async function Dashboard({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard?tab=schedule" : `/dashboard?tab=${wanted}`)}`);
 
   const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
@@ -98,10 +98,10 @@ async function Dashboard({
 
   const buildHref = (opts: { preview?: boolean }) => {
     const params = new URLSearchParams();
-    if (tab !== "schedule") params.set("tab", tab);
+    
     if (opts.preview) params.set("preview", "hacker");
     const qs = params.toString();
-    return qs ? `/dashboard?${qs}` : "/dashboard";
+    return qs ? `/dashboard?${qs}` : "/dashboard?tab=schedule";
   };
 
   const baseHref = buildHref({ preview: false });
@@ -297,7 +297,16 @@ async function PassportTab({
 }
 
 async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
-  const { data: hardware } = await supabase.from("hardware_items").select("*").order("sort_order").order("name");
+  const [{ data: hardware }, { data: requests }, { data: queuePositions }] = await Promise.all([
+    supabase.from("hardware_items").select("*").order("sort_order").order("name"),
+    supabase
+      .from("item_requests")
+      .select("id, items, created_at, status, reviewed_at, admin_note")
+      .eq("user_id", userId)
+      .order("queue_number"),
+    supabase.rpc("my_item_request_positions"),
+  ]);
+
   return (
     <section>
       <h2 className="mb-1 text-2xl font-bold">Hardware checkout</h2>
@@ -324,7 +333,10 @@ async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: s
           ))}
         </ul>
       ) : null}
-      <ItemRequests supabase={supabase} userId={userId} />
+      <ItemRequests
+        requests={requests ?? []}
+        queuePositions={(queuePositions ?? []) as { id: string; queue_position: number }[]}
+      />
     </section>
   );
 }
@@ -333,25 +345,27 @@ async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: s
 // send another, up to MAX_PENDING_REQUESTS waiting. Once an organizer accepts or
 // rejects a request it leaves the queue; the hacker hears the decision by email, and
 // it's kept under a collapsed "Past requests" in case that email goes missing.
-async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: string }) {
-  const [{ data: requests }, { data: queuePositions }] = await Promise.all([
-    supabase
-      .from("item_requests")
-      .select("id, items, created_at, status, reviewed_at, admin_note")
-      .eq("user_id", userId)
-      .order("queue_number"),
-    supabase.rpc("my_item_request_positions"),
-  ]);
-
-  const pending = (requests ?? []).filter((request) => request.status === "pending");
+function ItemRequests({
+  requests,
+  queuePositions,
+}: {
+  requests: {
+    id: string;
+    items: unknown;
+    created_at: string;
+    status: string;
+    reviewed_at: string | null;
+    admin_note: string | null;
+  }[];
+  queuePositions: { id: string; queue_position: number }[];
+}) {
+  const pending = requests.filter((request) => request.status === "pending");
   // Reviewed ones leave the queue but stay on record below, newest first, in case the
   // decision email never arrives.
-  const past = (requests ?? [])
+  const past = requests
     .filter((request) => request.status !== "pending")
     .sort((a, b) => (b.reviewed_at ?? "").localeCompare(a.reviewed_at ?? ""));
-  const positionOf = new Map(
-    ((queuePositions ?? []) as { id: string; queue_position: number }[]).map((row) => [row.id, row.queue_position]),
-  );
+  const positionOf = new Map(queuePositions.map((row) => [row.id, row.queue_position]));
 
   return (
     <section className={`${card} mt-8`}>
@@ -394,7 +408,9 @@ async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: 
           pendingCount={pending.length}
           // Hardware is one of each, so anything already waiting can't be picked again.
           requestedHardware={pending.flatMap((request) =>
-            (request.items as { category: string; name: string }[]).filter((item) => item.category === "hardware").map((item) => item.name),
+            (request.items as { category: string; name: string }[])
+              .filter((item) => item.category === "hardware")
+              .map((item) => item.name),
           )}
         />
       ) : (
