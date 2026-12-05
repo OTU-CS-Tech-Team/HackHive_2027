@@ -44,6 +44,10 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+body[data-dashboard-bee] {
+  background: #0a0a0c;
+}
+
 /* Application portal palette, taken from the HackHive logo. */
 @theme {
   --color-hive-honey: #f5b83d;
@@ -237,3 +241,5 @@ body {
     scroll-behavior: auto;
   }
 }
+[data-panel] { transition: opacity 0.25s ease, visibility 0.25s; }
+html[data-hide-panel] [data-panel] { opacity: 0; visibility: hidden; pointer-events: none; }

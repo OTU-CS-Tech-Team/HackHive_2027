@@ -10,7 +10,6 @@ import { topBee } from "./Bee";
 import { BeeBuilder } from "./BeeBuilder";
 import styles from "./avatar.module.css";
 
-// Decoration only, so it waits for the browser.
 const Flight = dynamic(() => import("./Flight"), { ssr: false });
 
 // The dashboard's Your bee tab: the builder, titled with the bee's name, and a Save that

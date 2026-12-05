@@ -11,7 +11,7 @@ describe("mobile navigation menu", () => {
     );
 
     expect(markup).toContain('aria-label="Navigation menu"');
-    expect(markup).toContain('href="/dashboard"');
+    expect(markup).toContain('href="/dashboard?tab=schedule"');
     expect(markup).toContain("Dashboard");
     expect(markup).not.toContain("My Application");
     for (const link of links) expect(markup).toContain(`href="${link.href}"`);

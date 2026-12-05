@@ -14,13 +14,19 @@ import { avatarOf, beeName } from "@/lib/avatar";
 import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
+import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBackgroundManager";
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
+import { BackgroundToggle } from "@/components/dashboard/BackgroundToggle";
+import { PirateMapHunt } from "@/components/dashboard/PirateMapHunt";
+import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
+import { HuntLocked } from "@/components/dashboard/HuntLocked";
+import { HackerPreviewBar } from "@/components/dashboard/HackerPreviewBar";
 import { AvatarPicker } from "./avatar/AvatarPicker";
 import beeStyles from "./avatar/avatar.module.css";
-import { DashboardSidebar, getAccess, idle, idleIcon, TABS, type Tab } from "@/components/DashboardSidebar";
+import { DashboardSidebar, getAccess, idle, idleIcon, TABS} from "@/components/dashboard/DashboardSidebar";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -30,9 +36,19 @@ const muted = "text-sm text-neutral-600";
 // Status pills, the same shape as the admin pages' badges.
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
 
+// Sidebar entries; the panel on the right is picked by ?tab=, schedule by default.
+type Tab = keyof typeof TABS;
+
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export default function DashboardPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string | string[];
+    preview?: string | string[];
+  }>;
+}) {
   return (
     <Suspense fallback={<main className="mx-auto max-w-6xl px-4 pt-24">Loading…</main>}>
       <Dashboard searchParams={searchParams} />
@@ -40,72 +56,134 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   );
 }
 
-async function Dashboard({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
-  const { tab: requested } = await searchParams;
+async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string | string[];
+    preview?: string | string[];
+  }>;
+}) {
+  const { tab: requested, preview: requestedPreview } = await searchParams;
   const wanted: Tab = typeof requested === "string" && Object.hasOwn(TABS, requested) ? (requested as Tab) : "schedule";
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard" : `/dashboard?tab=${wanted}`)}`);
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent(wanted === "schedule" ? "/dashboard?tab=schedule" : `/dashboard?tab=${wanted}`)}`);
 
-  const [{ data: profile }, { admin, allowed }] = await Promise.all([
-  supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
-  getAccess(supabase, user.id),
-          ]);
+  const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
+    supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
+    supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
+    supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
+  ]);
+
+  const isAdmin = Boolean(admin);
+  const previewingHacker = isAdmin && requestedPreview === "hacker";
+  const effectiveAdmin = isAdmin && !previewingHacker;
+
+  // Accepted hackers and admins get the whole hub; everyone else only sees their application and its status.
+  const allowed =
+    effectiveAdmin || previewingHacker || application?.decision === "accepted"
+      ? (Object.keys(TABS) as Tab[])
+      : (["application"] as Tab[]);
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
+  const huntLocked = !effectiveAdmin && !isHuntOpen(); // admins can always get in to test
+  const huntOn = tab === "hunt" && !huntLocked;
   if (tab === "team") redirect("/dashboard/team");
+
+  const framed = tab === "schedule" || tab === "application" || tab === "checkout" || tab === "shop" || tab === "hunt";
+  const requestKey = `${typeof requested === "string" ? requested : ""}|${typeof requestedPreview === "string" ? requestedPreview : ""}`;
+
+  const buildHref = (opts: { preview?: boolean }) => {
+    const params = new URLSearchParams();
+    
+    if (opts.preview) params.set("preview", "hacker");
+    const qs = params.toString();
+    return qs ? `/dashboard?${qs}` : "/dashboard?tab=schedule";
+  };
+
+  const baseHref = buildHref({ preview: false });
+  const previewHref = buildHref({ preview: true });
+
   return (
-    <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `dark ${beeStyles.page}` : ""}`}>
-      {/* Pinned to the left edge of the screen; the tab content centres in the rest. */}
+    <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `${beeStyles.page} relative z-10` : ""}`}>
+      <DashboardBackgroundSelection tab={tab} requestKey={requestKey} />
+      {huntOn && <PirateMapHunt />}
+      {framed && <BackgroundToggle />}
       <DashboardSidebar allowed={allowed} active={tab} />
 
-        <div className="mx-auto mt-6 w-full max-w-4xl min-w-0 px-4 md:mt-0 md:px-8">
-          <header className="mb-6 flex items-center gap-3 border-b border-neutral-200 pb-4 dark:border-white/10">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
-              <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
-            </div>
-            {allowed.includes("passport") && (
-              <Link
-                href="/dashboard?tab=passport"
-                aria-current={tab === "passport" ? "page" : undefined}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                  tab === "passport" ? "border-amber-300 bg-amber-50 text-amber-900" : `border-neutral-200 dark:border-white/15 ${idle}`
-                }`}
-              >
-                <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : idleIcon}`} aria-hidden />
-                {TABS.passport}
-              </Link>
-            )}
-            {admin && (
-              <Link href="/admin" className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 dark:border-white/15 dark:hover:border-white dark:hover:bg-white dark:hover:text-neutral-900">
-                Admin
-              </Link>
-            )}
-          </header>
+      <div
+        data-panel
+        className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
+          }`}
+      >
+        {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
-          {tab === "schedule" && <ScheduleSection />}
-          {tab === "passport" && (
-            <>
-              <Link
-                href="/dashboard?tab=profile"
-                className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                Back to profile
-              </Link>
-              <PassportTab supabase={supabase} userId={user.id} profile={profile} />
-            </>
+        <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}>
+          <div className="flex min-w-0 items-center gap-3 md:mr-[150px]">
+            <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
+            <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
+          </div>
+          {allowed.includes("passport") && (
+            <Link
+              href={previewingHacker ? previewHref : "/dashboard?tab=passport"}
+              aria-current={tab === "passport" ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${tab === "passport"
+                  ? "border-amber-300 bg-amber-50 text-amber-900"
+                  : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
+                }`}
+            >
+              <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-500"}`} aria-hidden />
+              {TABS.passport}
+            </Link>
           )}
-          {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id} />}
-          {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
-          {tab === "hunt" && <HuntTab supabase={supabase} />}
-          {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
-          {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
-          {tab === "bee" && <BeeTab supabase={supabase} userId={user.id} />}
-        </div>
+          {isAdmin && (
+            <Link
+              href={previewingHacker ? baseHref : previewHref}
+              aria-pressed={previewingHacker}
+              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${previewingHacker
+                  ? "border-amber-400 bg-amber-100 text-amber-950"
+                  : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
+                }`}
+            >
+              {previewingHacker ? "Exit hacker view" : "View as hacker"}
+            </Link>
+          )}
+          {effectiveAdmin && (
+            <Link
+              href="/admin"
+              className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              Admin
+            </Link>
+          )}
+        </header>
+
+        {tab === "schedule" && <ScheduleSection />}
+        {tab === "passport" && (
+          <>
+            <Link
+              href="/dashboard?tab=profile"
+              className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+              Back to profile
+            </Link>
+            <PassportTab supabase={supabase} userId={user.id} profile={profile} />
+          </>
+        )}
+        {tab === "application" && <ApplicationTab supabase={supabase} userId={user.id}/>}
+        {tab === "checkout" && <CheckoutTab supabase={supabase} userId={user.id} />}
+        {tab === "hunt" &&
+          (huntLocked ? <><HuntTab supabase={supabase} />
+            <HuntLocked opensAt={HUNT_OPENS_AT.getTime()} />
+          </> : <HuntTab supabase={supabase} />)}
+        {tab === "shop" && <ShopTab supabase={supabase} userId={user.id} />}
+        {tab === "profile" && <ProfileTab supabase={supabase} userId={user.id} email={user.email} teamFinder={allowed.includes("team")} />}
+        {tab === "bee" && <BeeTab supabase={supabase} userId={user.id} />}
+      </div>
     </main>
   );
 }
@@ -219,7 +297,16 @@ async function PassportTab({
 }
 
 async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: string }) {
-  const { data: hardware } = await supabase.from("hardware_items").select("*").order("sort_order").order("name");
+  const [{ data: hardware }, { data: requests }, { data: queuePositions }] = await Promise.all([
+    supabase.from("hardware_items").select("*").order("sort_order").order("name"),
+    supabase
+      .from("item_requests")
+      .select("id, items, created_at, status, reviewed_at, admin_note")
+      .eq("user_id", userId)
+      .order("queue_number"),
+    supabase.rpc("my_item_request_positions"),
+  ]);
+
   return (
     <section>
       <h2 className="mb-1 text-2xl font-bold">Hardware checkout</h2>
@@ -246,7 +333,10 @@ async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: s
           ))}
         </ul>
       ) : null}
-      <ItemRequests supabase={supabase} userId={userId} />
+      <ItemRequests
+        requests={requests ?? []}
+        queuePositions={(queuePositions ?? []) as { id: string; queue_position: number }[]}
+      />
     </section>
   );
 }
@@ -255,25 +345,27 @@ async function CheckoutTab({ supabase, userId }: { supabase: Supabase; userId: s
 // send another, up to MAX_PENDING_REQUESTS waiting. Once an organizer accepts or
 // rejects a request it leaves the queue; the hacker hears the decision by email, and
 // it's kept under a collapsed "Past requests" in case that email goes missing.
-async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: string }) {
-  const [{ data: requests }, { data: queuePositions }] = await Promise.all([
-    supabase
-      .from("item_requests")
-      .select("id, items, created_at, status, reviewed_at, admin_note")
-      .eq("user_id", userId)
-      .order("queue_number"),
-    supabase.rpc("my_item_request_positions"),
-  ]);
-
-  const pending = (requests ?? []).filter((request) => request.status === "pending");
+function ItemRequests({
+  requests,
+  queuePositions,
+}: {
+  requests: {
+    id: string;
+    items: unknown;
+    created_at: string;
+    status: string;
+    reviewed_at: string | null;
+    admin_note: string | null;
+  }[];
+  queuePositions: { id: string; queue_position: number }[];
+}) {
+  const pending = requests.filter((request) => request.status === "pending");
   // Reviewed ones leave the queue but stay on record below, newest first, in case the
   // decision email never arrives.
-  const past = (requests ?? [])
+  const past = requests
     .filter((request) => request.status !== "pending")
     .sort((a, b) => (b.reviewed_at ?? "").localeCompare(a.reviewed_at ?? ""));
-  const positionOf = new Map(
-    ((queuePositions ?? []) as { id: string; queue_position: number }[]).map((row) => [row.id, row.queue_position]),
-  );
+  const positionOf = new Map(queuePositions.map((row) => [row.id, row.queue_position]));
 
   return (
     <section className={`${card} mt-8`}>
@@ -316,7 +408,9 @@ async function ItemRequests({ supabase, userId }: { supabase: Supabase; userId: 
           pendingCount={pending.length}
           // Hardware is one of each, so anything already waiting can't be picked again.
           requestedHardware={pending.flatMap((request) =>
-            (request.items as { category: string; name: string }[]).filter((item) => item.category === "hardware").map((item) => item.name),
+            (request.items as { category: string; name: string }[])
+              .filter((item) => item.category === "hardware")
+              .map((item) => item.name),
           )}
         />
       ) : (
@@ -395,7 +489,7 @@ async function ShopTab({ supabase, userId }: { supabase: Supabase; userId: strin
   const points = balance?.balance ?? 0;
   return (
     <section>
-      <h2 className="mb-1 text-2xl font-bold">Points shop</h2>
+      <h2 data-panel className="mb-1 text-2xl font-bold">Points shop</h2>
       <p className={`mb-4 ${muted}`}>You have {points} pts. Redeem at the help desk. They scan your passport.</p>
       {shop?.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

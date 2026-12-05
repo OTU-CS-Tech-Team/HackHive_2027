@@ -44,7 +44,7 @@ export function HiveAnimation() {
   // The same geometry paints immediately and remains fixed as highlights move.
   const outlines = HEXAGONS.map((points, index) => <polygon key={index} points={points} />);
   return <div className={styles.hiveAnimation}>
-    <div ref={host} className={styles.hiveScene} data-motion="paused" aria-hidden="true">
+    <div ref={host} className={styles.hiveScene} data-motion="running" aria-hidden="true">
       <svg viewBox="-140 -80 280 160" fill="none" focusable="false">
         <defs>
           <mask id={mask} maskUnits="userSpaceOnUse" x="-140" y="-80" width="280" height="160">

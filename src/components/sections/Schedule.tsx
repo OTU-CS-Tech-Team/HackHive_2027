@@ -37,7 +37,7 @@ export function Schedule({ initialEvents, initialCategories }: { initialEvents: 
   // Any insert/update/delete on events or categories refetches both, so room,
   // time, and colour changes reach everyone with the page open. The server copy can be a few
   // minutes stale, so fetch once on mount too.
-  useEffect(() => {
+useEffect(() => {
     const supabase = createClient();
     const refetch = async () => {
       const [{ data: eventRows }, { data: categoryRows }] = await Promise.all([
@@ -48,16 +48,23 @@ export function Schedule({ initialEvents, initialCategories }: { initialEvents: 
       if (categoryRows) setCategories(categoryRows as EventCategory[]);
     };
     void refetch();
+
+    // Clean up any lingering channel with this name first
+    const existingChannel = supabase.getChannels().find((c) => c.topic === "realtime:schedule");
+    if (existingChannel) {
+      void supabase.removeChannel(existingChannel);
+    }
+
     const channel = supabase
       .channel("schedule")
       .on("postgres_changes", { event: "*", schema: "public", table: "events" }, refetch)
       .on("postgres_changes", { event: "*", schema: "public", table: "event_categories" }, refetch)
       .subscribe();
+
     return () => {
       void supabase.removeChannel(channel);
     };
   }, []);
-
   useEffect(() => {
     if (selected) dialog.current?.showModal();
   }, [selected]);

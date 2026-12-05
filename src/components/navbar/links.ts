@@ -9,5 +9,5 @@ export const links = [
 ] as const;
 
 export function getAccountLinks(isSignedIn: boolean) {
-  return isSignedIn ? [{ href: "/dashboard", label: "Dashboard" }] : [];
+  return isSignedIn ? [{ href: "/dashboard?tab=schedule", label: "Dashboard" }] : [];
 }

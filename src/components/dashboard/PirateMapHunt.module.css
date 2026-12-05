@@ -1,0 +1,85 @@
+/* The invisible click targets for the hunt. They sit above the page and the scroll so a target that
+   is partly under the scroll can still be clicked. */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+}
+
+.hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  outline: none;
+  cursor: default; /* never changes to a pointer, so players have to hunt for them */
+  pointer-events: none; /* switched on below, only while the panels are hidden */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.rect { border-radius: 6px; }
+
+/* Targets only work while the content panels are hidden, so they never swallow clicks meant for the page. */
+.layer[data-enabled] .hit { pointer-events: auto; }
+
+/* Sound control stays clear of the centered relic counter and the top navigation. */
+.soundToggle {
+  position: fixed;
+  top: 4.75rem;
+  left: 1rem;
+  z-index: 57;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #8a5a2b;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #f8eac6, #e3c88f);
+  box-shadow: 0 4px 10px rgb(40 20 5 / 0.25);
+  color: #4a2a12;
+  font: 600 0.8rem/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+.soundToggle:focus-visible {
+  outline: 3px solid #a87518;
+  outline-offset: 3px;
+}
+
+/* ---------- relic counter (1/6, 2/6, ...) ---------- */
+.counter {
+  position: fixed;
+  top: 7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 56;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.4rem 1.1rem 0.45rem;
+  border: 2px solid #8a5a2b;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #f8eac6, #e3c88f);
+  box-shadow: 0 4px 10px rgb(40 20 5 / 0.35);
+  color: #4a2a12;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  pointer-events: none;
+}
+.counterLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.counterNum {
+  display: inline-block;
+  font-size: 1.2rem;
+  font-weight: 700;
+  animation: pop 0.38s ease;
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.4); color: #2f7d3d; }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .counterNum { animation: none; }
+}
