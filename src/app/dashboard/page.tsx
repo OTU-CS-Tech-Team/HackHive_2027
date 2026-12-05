@@ -7,4 +7,4 @@ export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 // or each tab click renders again on the server.
 export default function DashboardPage() {
   return null;
-}
+} 
