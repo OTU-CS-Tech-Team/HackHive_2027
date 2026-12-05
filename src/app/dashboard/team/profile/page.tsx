@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireTeamAccess } from '@/lib/team/access';
-import { DashboardSidebar, TABS, type Tab } from '@/components/DashboardSidebar';
+import { DashboardSidebar, TABS, type Tab } from '@/components/dashboard/DashboardSidebar';
 import { PROFILE_COLUMNS } from '@/lib/team/load-directory';
 import { teamProfile, type TeamProfileRow } from '@/lib/team/profiles';
-import { WaterfallBackdrop } from '@/components/WaterfallBackdrop';
-import { BackgroundToggle } from '@/components/BackgroundToggle';
+import { WaterfallBackdrop } from '@/components/dashboard/WaterfallBackdrop';
+import { BackgroundToggle } from '@/components/dashboard/BackgroundToggle';
 import { ProfileEditor } from './ProfileEditor';
 import styles from '../team.module.css';
 

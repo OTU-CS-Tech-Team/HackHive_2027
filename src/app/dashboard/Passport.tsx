@@ -3,10 +3,12 @@
 /* eslint-disable @next/next/no-img-element -- fixed design art (cropped by CSS) and Storage avatars */
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { webglAvailable } from "@/components/landing/meadow/quality";
 import type { Avatar } from "@/lib/avatar";
 import { HEX_COUNT, hexesFilled, shortName } from "@/lib/passport";
+import { sunflowerBridge } from "@/lib/sunflowerBridge";
+import { HideSiteNavbar } from "@/components/PageStyle";
 import { Bee } from "./avatar/Bee";
 import { CheckinQr } from "./CheckinQr";
 import { pixel, terminal } from "./fonts";
@@ -15,11 +17,13 @@ import styles from "./passport.module.css";
 // The bee's head in 3D, turning to look at the cursor. three.js only loads
 // where that can happen: a mouse, motion allowed, WebGL. Everywhere else, and
 // until it draws, the flat head stands in.
+// The site navbar is hidden here, so lift the card a little to sit optically centered.
+const LIFT = "-4vh";
 const BeeHead = dynamic(() => import("./avatar/Bee3D").then((m) => m.BeeHead), { ssr: false });
 let looks: boolean | undefined;
 const canLook = () =>
-  (looks ??= matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches && webglAvailable());
-const noSubscribe = () => () => {};
+(looks ??= matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches && webglAvailable());
+const noSubscribe = () => () => { };
 // The flat head's crop: the wardrobe's hat crop with room round it, so ear
 // cups clear the box. BeeHead frames the 3D head the same.
 const HEADSHOT = "18 -7 164 138";
@@ -64,6 +68,38 @@ const COMB_DECOS: Deco[] = [
   ["comb-hex.svg", 28.5788, 32, 273, 276.5, -90],
   ["comb-half.svg", 23.5596, 32, 303, 291, -90],
 ];
+
+// ── Sunflower connection ─────────────────────────────────────────────────
+// DashboardBackgroundManager owns the sunflower scene and its loading/zoom
+// animation. This component only reads two things from sunflowerBridge:
+//   phase          – which step of the flow we're in (re-renders on change)
+//   --sunflower-e  – eased zoom progress 0..1 as a CSS variable on <html>
+//                    (drives the fade/scale below with no re-renders)
+// "off" means there is no scene (failed to load, or not on this tab), so the
+// passport simply shows as it always did.
+const REVEAL_FROM = 0.55; // zoom progress at which the passport starts to appear
+const revealStyle = (interactive: boolean, hidden: boolean, fit: number): CSSProperties => ({
+  opacity: `clamp(0, calc((var(--sunflower-e, 0) - ${REVEAL_FROM}) * ${(1 / (1 - REVEAL_FROM)).toFixed(3)}), 1)`,
+  // fit shrinks the card so it sits fully inside the flower's center disc
+  scale: `calc(${fit.toFixed(3)} * (0.94 + 0.06 * var(--sunflower-e, 0)))`,
+  pointerEvents: interactive ? "auto" : "none",
+  visibility: hidden ? "hidden" : "visible",
+});
+
+const controlStyle: CSSProperties = {
+  position: "fixed",
+  left: "50%",
+  bottom: 24,
+  translate: "-50% 0",
+  zIndex: 5,
+  padding: "10px 18px",
+  border: "2px solid #f5b731",
+  background: "rgba(0, 0, 0, 0.78)",
+  color: "#f5b731",
+  font: "inherit",
+  letterSpacing: "0.08em",
+  cursor: "pointer",
+};
 
 function Decos({ items }: { items: Deco[] }) {
   return items.map(([file, width, height, x, y, deg], i) => (
@@ -148,6 +184,42 @@ export function Passport({
   const socialsRef = useRef<HTMLDialogElement>(null);
   const look = useSyncExternalStore(noSubscribe, canLook, () => false);
 
+  // Sunflower connection (see note above).
+  const phase = useSyncExternalStore(sunflowerBridge.subscribe, sunflowerBridge.getPhase, sunflowerBridge.getServerPhase);
+  const gated = phase !== "off";
+  const interactive = !gated || phase === "zoomed";
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState(1);
+  const reveal = gated ? revealStyle(interactive, phase === "loading" || phase === "idle", fit) : undefined;
+
+  // Tell the scene where the card is and how big it naturally is, then scale it to fit
+  // inside the zoomed center disc. Natural size = measured size / our own applied scale.
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const card = cardRef.current;
+    if (!gated || !wrap || !card) {
+      setFit(1);
+      return;
+    }
+    sunflowerBridge.registerCard(card);
+    const measure = () => {
+      const applied = parseFloat(getComputedStyle(wrap).scale) || 1;
+      const r = card.getBoundingClientRect();
+      if (r.width && r.height) sunflowerBridge.setCardDiag(Math.hypot(r.width, r.height) / applied);
+      setFit(sunflowerBridge.cardFit(window.innerWidth, window.innerHeight));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(card);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      sunflowerBridge.registerCard(null);
+    };
+  }, [gated]);
+
   const filled = hexesFilled(points);
   const badgeIndex = new Map(badges.map((badge, i) => [badge.id, i]));
   // The three most recent badges, oldest first; empty slots stay locked.
@@ -155,138 +227,145 @@ export function Passport({
   const shown = [first, first + 1, first + 2];
 
   return (
-    <div className={`${pixel.variable} ${terminal.variable} ${styles.wrap}`}>
-      <div className={styles.stage}>
-        <article className={styles.card} aria-label="HackHive passport">
-          <Decos items={CARD_DECOS} />
-          <img className={styles.logo} src="/passport/hackhive-logo.png" alt="HackHive" />
+    <> <HideSiteNavbar />
+      <div
+        ref={wrapRef}
+        className={`${pixel.variable} ${terminal.variable} ${styles.wrap}`}
+        style={{ translate: `0 ${LIFT}`, ...reveal }}
+        inert={!interactive}
+      >
+        <div className={styles.stage}>
+          <article ref={cardRef} className={styles.card} aria-label="HackHive passport">
+            <Decos items={CARD_DECOS} />
+            <img className={styles.logo} src="/passport/hackhive-logo.png" alt="HackHive" />
 
-          <Link href="/dashboard?tab=bee" className={`${styles.badgeBox} ${styles.press}`} aria-label="Edit your avatar">
-            <Bee avatar={avatar} headOnly viewBox={HEADSHOT} className={styles.bee} />
-            {look && <BeeHead avatar={avatar} className={styles.bee} />}
-            <span className={styles.editTag} aria-hidden="true">EDIT</span>
-          </Link>
+            <Link href="/dashboard?tab=bee" className={`${styles.badgeBox} ${styles.press}`} aria-label="Edit your avatar">
+              <Bee avatar={avatar} headOnly viewBox={HEADSHOT} className={styles.bee} />
+              {look && <BeeHead avatar={avatar} className={styles.bee} />}
+              <span className={styles.editTag} aria-hidden="true">EDIT</span>
+            </Link>
 
-          <header className={styles.header}>
-            <h2 className={styles.headerTitle}>Hacker Profile</h2>
-            <p className={styles.name}>{shortName(fullName)}</p>
-            <img className={styles.hexFrame} src="/passport/hex-pfp.svg" alt="" />
-            <Avatar src={avatarUrl} />
-          </header>
+            <header className={styles.header}>
+              <h2 className={styles.headerTitle}>Hacker Profile</h2>
+              <p className={styles.name}>{shortName(fullName)}</p>
+              <img className={styles.hexFrame} src="/passport/hex-pfp.svg" alt="" />
+              <Avatar src={avatarUrl} />
+            </header>
 
-          <section className={styles.status} aria-labelledby="hive-status">
-            <img className={`${styles.statusLine} ${styles.statusLineLeft}`} src="/passport/line-short.svg" alt="" />
-            <h3 id="hive-status" className={styles.statusTitle}>Your Hive Status</h3>
-            <img className={`${styles.statusLine} ${styles.statusLineRight}`} src="/passport/line-short.svg" alt="" />
-            <p className={styles.points}>
-              <span className={styles.pointsValue}>{points}</span>
-              <span className={styles.pointsUnit}>PTS</span>
-            </p>
-            <div
-              className={styles.track}
-              role="progressbar"
-              aria-label="Hive progress"
-              aria-valuemin={0}
-              aria-valuemax={HEX_COUNT}
-              aria-valuenow={filled}
-              aria-valuetext={`${filled} of ${HEX_COUNT} cells lit`}
-            >
-              {Array.from({ length: HEX_COUNT }, (_, i) => (
-                <img key={i} src={i < filled ? "/passport/points-full.svg" : "/passport/points-empty.svg"} alt="" />
-              ))}
-            </div>
-            <img className={styles.divider} src="/passport/line-long.svg" alt="" />
-            <p className={styles.badgeCount}>
-              {badges.length} {badges.length === 1 ? "Badge" : "Badges"} Found
-            </p>
-            <Decos items={COMB_DECOS} />
-            <ul className={styles.badgeRow}>
-              {shown.map((i) => (
-                <li key={i}>
-                  <BadgeArt index={i} badge={badges[i]} className={styles.badgeSmall} />
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <button type="button" className={`${styles.scan} ${styles.press}`} onClick={() => qrRef.current?.showModal()}>
-            <img className={styles.centered} src="/passport/scanner-button.svg" alt="" />
-            <span className={styles.scanIcon}>
-              <img src="/passport/scanner-icon.png" alt="" />
-            </span>
-            <img className={styles.scanDivider} src="/passport/scanner-divider.svg" alt="" />
-            <span className={styles.scanLabel}>SCAN HIVE BADGE</span>
-          </button>
-
-          <button type="button" className={`${styles.missions} ${styles.press}`} onClick={() => missionsRef.current?.showModal()}>
-            <img className={styles.centered} src="/passport/missions-button.svg" alt="" />
-            <img className={styles.missionsLogo} src="/passport/missions-logo.svg" alt="" />
-            <img className={styles.missionsDivider} src="/passport/missions-divider.svg" alt="" />
-            <span className={styles.missionsLabel}>MISSIONS</span>
-          </button>
-
-          <button type="button" className={`${styles.club} ${styles.press}`} aria-label="Connect with the OTU CS Club" onClick={() => socialsRef.current?.showModal()}>
-            <img src="/passport/cs-club-button.png" alt="" />
-          </button>
-        </article>
-        <Decos items={FRAME_DECOS} />
-      </div>
-
-      <Popup dialogRef={qrRef} title="Your hive badge" className={styles.popup}>
-        <div className={styles.qrBody}>
-          <h2 className={styles.popupTitle}>Your Hive Badge</h2>
-          <div className={styles.qr}>
-            <CheckinQr initialQrDataUrl={initialQrDataUrl} />
-          </div>
-          <p className={styles.qrCaption}>Show this at check-in, events, and the help desk to earn badges and points.</p>
-        </div>
-      </Popup>
-
-      <Popup dialogRef={missionsRef} title="Mission log" className={styles.missionLog}>
-        <h2 className={styles.missionLogTitle}>MISSION LOG</h2>
-        <p className={styles.objectives}>ACTIVE OBJECTIVES</p>
-        <div className={styles.missionScroll}>
-          {missions.length ? (
-            <ol className={styles.missionList}>
-              {missions.map((mission) => {
-                const earned = badgeIndex.get(mission.id);
-                return (
-                  <li key={mission.id} className={styles.mission}>
-                    <img className={styles.missionFrame} src="/passport/mission.png" alt="" loading="lazy" />
-                    {earned !== undefined && <BadgeArt index={earned} badge={badges[earned]} className={styles.missionBadge} />}
-                    <span className={styles.missionText}>
-                      <span className={`${styles.missionTitle} ${earned !== undefined ? styles.missionDone : ""}`}>{mission.title}</span>
-                      <span className={styles.missionMeta}>
-                        +{mission.points} PTS · {earned !== undefined ? "COMPLETE" : mission.when}
-                      </span>
-                    </span>
+            <section className={styles.status} aria-labelledby="hive-status">
+              <img className={`${styles.statusLine} ${styles.statusLineLeft}`} src="/passport/line-short.svg" alt="" />
+              <h3 id="hive-status" className={styles.statusTitle}>Your Hive Status</h3>
+              <img className={`${styles.statusLine} ${styles.statusLineRight}`} src="/passport/line-short.svg" alt="" />
+              <p className={styles.points}>
+                <span className={styles.pointsValue}>{points}</span>
+                <span className={styles.pointsUnit}>PTS</span>
+              </p>
+              <div
+                className={styles.track}
+                role="progressbar"
+                aria-label="Hive progress"
+                aria-valuemin={0}
+                aria-valuemax={HEX_COUNT}
+                aria-valuenow={filled}
+                aria-valuetext={`${filled} of ${HEX_COUNT} cells lit`}
+              >
+                {Array.from({ length: HEX_COUNT }, (_, i) => (
+                  <img key={i} src={i < filled ? "/passport/points-full.svg" : "/passport/points-empty.svg"} alt="" />
+                ))}
+              </div>
+              <img className={styles.divider} src="/passport/line-long.svg" alt="" />
+              <p className={styles.badgeCount}>
+                {badges.length} {badges.length === 1 ? "Badge" : "Badges"} Found
+              </p>
+              <Decos items={COMB_DECOS} />
+              <ul className={styles.badgeRow}>
+                {shown.map((i) => (
+                  <li key={i}>
+                    <BadgeArt index={i} badge={badges[i]} className={styles.badgeSmall} />
                   </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className={styles.missionEmpty}>No missions yet. Events worth points show up here closer to HackHive.</p>
-          )}
-        </div>
-      </Popup>
+                ))}
+              </ul>
+            </section>
 
-      <Popup dialogRef={socialsRef} title="Connect with the OTU CS Club" className={`${styles.popup} ${styles.socials}`}>
-        <h2 className={styles.socialTitle}>Connect with us!</h2>
-        <p className={styles.handle}>@otu.csclub</p>
-        <a className={`${styles.instagram} ${styles.press}`} href="https://www.instagram.com/otu.csclub/" target="_blank" rel="noreferrer" aria-label="Instagram">
-          <img src="/passport/instagram.png" alt="" loading="lazy" />
-        </a>
-        <a className={`${styles.tiktok} ${styles.press}`} href="https://www.tiktok.com/@otu.csclub" target="_blank" rel="noreferrer" aria-label="TikTok">
-          <img src="/passport/tiktok.png" alt="" loading="lazy" />
-        </a>
-        <p className={styles.websiteCaption}>Our Official Website</p>
-        <a className={`${styles.linkedin} ${styles.press}`} href="https://www.linkedin.com/company/otu-cs-club/" target="_blank" rel="noreferrer" aria-label="LinkedIn">
-          <img src="/passport/linkedin.png" alt="" loading="lazy" />
-        </a>
-        <a className={`${styles.website} ${styles.press}`} href="https://www.otucsclub.dev/" target="_blank" rel="noreferrer" aria-label="OTU CS Club website">
-          <img src="/passport/cs-club-website.png" alt="" loading="lazy" />
-        </a>
-      </Popup>
-    </div>
+            <button type="button" className={`${styles.scan} ${styles.press}`} onClick={() => qrRef.current?.showModal()}>
+              <img className={styles.centered} src="/passport/scanner-button.svg" alt="" />
+              <span className={styles.scanIcon}>
+                <img src="/passport/scanner-icon.png" alt="" />
+              </span>
+              <img className={styles.scanDivider} src="/passport/scanner-divider.svg" alt="" />
+              <span className={styles.scanLabel}>SCAN HIVE BADGE</span>
+            </button>
+
+            <button type="button" className={`${styles.missions} ${styles.press}`} onClick={() => missionsRef.current?.showModal()}>
+              <img className={styles.centered} src="/passport/missions-button.svg" alt="" />
+              <img className={styles.missionsLogo} src="/passport/missions-logo.svg" alt="" />
+              <img className={styles.missionsDivider} src="/passport/missions-divider.svg" alt="" />
+              <span className={styles.missionsLabel}>MISSIONS</span>
+            </button>
+
+            <button type="button" className={`${styles.club} ${styles.press}`} aria-label="Connect with the OTU CS Club" onClick={() => socialsRef.current?.showModal()}>
+              <img src="/passport/cs-club-button.png" alt="" />
+            </button>
+          </article>
+          <Decos items={FRAME_DECOS} />
+        </div>
+
+        <Popup dialogRef={qrRef} title="Your hive badge" className={styles.popup}>
+          <div className={styles.qrBody}>
+            <h2 className={styles.popupTitle}>Your Hive Badge</h2>
+            <div className={styles.qr}>
+              <CheckinQr initialQrDataUrl={initialQrDataUrl} />
+            </div>
+            <p className={styles.qrCaption}>Show this at check-in, events, and the help desk to earn badges and points.</p>
+          </div>
+        </Popup>
+
+        <Popup dialogRef={missionsRef} title="Mission log" className={styles.missionLog}>
+          <h2 className={styles.missionLogTitle}>MISSION LOG</h2>
+          <p className={styles.objectives}>ACTIVE OBJECTIVES</p>
+          <div className={styles.missionScroll}>
+            {missions.length ? (
+              <ol className={styles.missionList}>
+                {missions.map((mission) => {
+                  const earned = badgeIndex.get(mission.id);
+                  return (
+                    <li key={mission.id} className={styles.mission}>
+                      <img className={styles.missionFrame} src="/passport/mission.png" alt="" loading="lazy" />
+                      {earned !== undefined && <BadgeArt index={earned} badge={badges[earned]} className={styles.missionBadge} />}
+                      <span className={styles.missionText}>
+                        <span className={`${styles.missionTitle} ${earned !== undefined ? styles.missionDone : ""}`}>{mission.title}</span>
+                        <span className={styles.missionMeta}>
+                          +{mission.points} PTS · {earned !== undefined ? "COMPLETE" : mission.when}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className={styles.missionEmpty}>No missions yet. Events worth points show up here closer to HackHive.</p>
+            )}
+          </div>
+        </Popup>
+
+        <Popup dialogRef={socialsRef} title="Connect with the OTU CS Club" className={`${styles.popup} ${styles.socials}`}>
+          <h2 className={styles.socialTitle}>Connect with us!</h2>
+          <p className={styles.handle}>@otu.csclub</p>
+          <a className={`${styles.instagram} ${styles.press}`} href="https://www.instagram.com/otu.csclub/" target="_blank" rel="noreferrer" aria-label="Instagram">
+            <img src="/passport/instagram.png" alt="" loading="lazy" />
+          </a>
+          <a className={`${styles.tiktok} ${styles.press}`} href="https://www.tiktok.com/@otu.csclub" target="_blank" rel="noreferrer" aria-label="TikTok">
+            <img src="/passport/tiktok.png" alt="" loading="lazy" />
+          </a>
+          <p className={styles.websiteCaption}>Our Official Website</p>
+          <a className={`${styles.linkedin} ${styles.press}`} href="https://www.linkedin.com/company/otu-cs-club/" target="_blank" rel="noreferrer" aria-label="LinkedIn">
+            <img src="/passport/linkedin.png" alt="" loading="lazy" />
+          </a>
+          <a className={`${styles.website} ${styles.press}`} href="https://www.otucsclub.dev/" target="_blank" rel="noreferrer" aria-label="OTU CS Club website">
+            <img src="/passport/cs-club-website.png" alt="" loading="lazy" />
+          </a>
+        </Popup>
+      </div>
+    </>
   );
 }

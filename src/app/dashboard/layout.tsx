@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { DashboardBackgroundManager } from "@/components/DashboardBackgroundManager";
+import { DashboardBackgroundManager } from "@/components/dashboard/DashboardBackgroundManager";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
