@@ -15,7 +15,7 @@ export default function DashboardLogo() {
       className="flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hive-ink"
     >
       <Image
-        src="/Images/Hackhivelogo.png"
+        src="/Images/HackhiveLogo.png"
         alt=""
         width={40}
         height={40}

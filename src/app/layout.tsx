@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
+// import { DashboardLoadTiming } from "@/components/dashboard/DashboardLoadTiming";
 import { Navbar } from "@/components/navbar/Navbar";
 import MobileNavMenu from "@/components/navbar/MobileNavMenu";
 import NavbarShell from "@/components/navbar/NavbarShell";
@@ -15,7 +16,7 @@ import { INTRO_DECIDE_SCRIPT } from "@/components/landing/intro/decideScript";
 const geist = Geist({
   subsets: ["latin"],
   variable: "--font-sans",
-  display: "optional",
+  display: "swap",
   adjustFontFallback: true,
   preload: true,
 });
@@ -27,7 +28,6 @@ const geist = Geist({
 const grotesk = Host_Grotesk({
   subsets: ["latin"],
   variable: "--font-grotesk",
-  display: "optional",
   adjustFontFallback: true,
   preload: true,
 });
@@ -36,8 +36,6 @@ const grotesk = Host_Grotesk({
 const navFont = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-nav",
-  weight: ["500"],
-  display: "optional",
   adjustFontFallback: true,
   preload: true,
 });
@@ -76,6 +74,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         {/* Picks the homepage intro phase before first paint. See decideScript.ts. */}
         <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE_SCRIPT }} />
+        {/* <Suspense fallback={null}>
+          <DashboardLoadTiming />
+        </Suspense> */}
         <NavbarShell>
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />

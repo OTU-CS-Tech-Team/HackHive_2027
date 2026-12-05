@@ -28,7 +28,7 @@ export async function Navbar() {
             </Link>
           ))}
           {isSignedIn && (
-            <Link href="/dashboard" className="text-md font-medium whitespace-nowrap text-neutral-900">
+            <Link href="/dashboard?tab=schedule" className="text-md font-medium whitespace-nowrap text-neutral-900">
               Dashboard
             </Link>
           )}
