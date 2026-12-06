@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireTeamAccess } from './access';
 import { teammateListingIssue } from './listing';
 import { teamProfile, safeSlackProfileUrl, type TeamProfileRow, type TeamDirectoryData, type Bookmark, type RecruitingTeam, type TeamMember } from './profiles';
@@ -18,8 +19,8 @@ async function allPages<T>(query: (offset: number) => PromiseLike<PageResult>): 
     if (!data.length) return null;
   }
 }
-export async function loadTeamDirectory(): Promise<({ ok: true } & TeamDirectoryData) | { ok: false }> {
-  const access = await requireTeamAccess();
+export async function loadTeamDirectory(existing?: { session: SupabaseClient; user: { id: string } }): Promise<({ ok: true } & TeamDirectoryData) | { ok: false }> {
+  const access = existing ? { ok: true as const, session: existing.session, user: existing.user } : await requireTeamAccess();
   if (!access.ok) return { ok: false };
   const { session, user } = access;
   let columns = PROFILE_COLUMNS;

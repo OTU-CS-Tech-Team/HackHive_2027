@@ -10,7 +10,7 @@ export function ProfileNav({ active, previewingHacker = false }: { active: Profi
           <Link
             key={view}
             href={profileHref(view, { preview: previewingHacker })}
-            prefetch={true}
+            prefetch={false}
             role="tab"
             aria-selected={selected}
             className={`inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${

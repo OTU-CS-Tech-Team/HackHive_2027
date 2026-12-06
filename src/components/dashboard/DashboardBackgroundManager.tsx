@@ -1,18 +1,16 @@
 "use client";
 
-import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
 import { WaterfallRegion } from "./WaterfallHost";
 
-const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "bee", "profile", "passport"] as const;
+const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
-const subscribeNoop = () => () => { };
 
 
-type Selection = { tab: string; requestKey: string };
+type Selection = { tab: string; surface: "dashboard" | "team" | "profile"; requestKey: string };
 
 /**
  * Passport-tab background. This component owns everything about the scene's
@@ -32,7 +30,6 @@ export function DashboardBackgroundManager() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [selection, setSelection] = useState<Selection | null>(null);
-  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   useLayoutEffect(() => {
     const handleSelection = (event: Event) => {
@@ -44,20 +41,18 @@ export function DashboardBackgroundManager() {
 
   const requestedTab = searchParams.get("tab");
   const requestedView = searchParams.get("view");
-  const requestedPreview = searchParams.get("preview");
-  const requestKey = `${requestedTab ?? ""}|${requestedView ?? ""}|${requestedPreview ?? ""}`;
-  const resolvedTab = selection?.requestKey === requestKey ? selection.tab : requestedTab;
-  // Passport lives under Profile (?tab=profile&view=passport); keep old ?tab=passport working too.
-  const onPassport =
-    resolvedTab === "passport" || (resolvedTab === "profile" && requestedView === "passport") || selection?.tab === "passport";
-  const tab = TABS.find((candidate) => candidate === resolvedTab) ?? "schedule";
-  const activeBackground = pathname !== "/dashboard"
+  // Passport lives under Profile. The frame also sends tab "passport" for that view.
+  const urlTab = requestedTab === "profile" && requestedView === "passport" ? "passport" : requestedTab;
+  const tab = TABS.find((candidate) => candidate === (selection?.tab ?? urlTab)) ?? "schedule";
+  const surface = selection?.surface
+    ?? (pathname.startsWith("/dashboard/team/profile") ? "profile" : pathname === "/dashboard/team" ? "team" : "dashboard");
+  const activeBackground = surface !== "dashboard"
     ? null
     : tab === "schedule" ? "waterfall-top"
       : tab === "application" ? "waterfall-middle"
         : tab === "checkout" ? "pcb"
           : tab === "shop" ? "prize"
-            : onPassport ? "sunflower"
+            : tab === "passport" ? "sunflower"
               : null;
 
 
@@ -72,7 +67,11 @@ export function DashboardBackgroundManager() {
     });
   }, [activeBackground]);
 
-  if (pathname !== "/dashboard") return null;
+  if (surface === "team") {
+    return <WaterfallRegion region="bottom" />;
+  }
+
+  if (surface !== "dashboard") return null;
 
  return (
     <>
@@ -84,17 +83,17 @@ export function DashboardBackgroundManager() {
   );
 }
 
-export function DashboardBackgroundSelection({ tab, requestKey }: Selection) {
+export function DashboardBackgroundSelection({ tab, surface, requestKey }: Selection) {
   useLayoutEffect(() => {
     const beeTab = tab === "bee";
     document.body.toggleAttribute("data-dashboard-bee", beeTab);
     // Hide the passport from the very first client paint on this tab, so it
     // doesn't flash before the sunflower scene has mounted.
 
-    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, requestKey } }));
+    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, surface, requestKey } }));
     return () => {
       document.body.removeAttribute("data-dashboard-bee");
     };
-  }, [requestKey, tab]);
+  }, [requestKey, surface, tab]);
   return null;
 }

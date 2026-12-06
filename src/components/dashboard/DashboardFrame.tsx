@@ -1,77 +1,220 @@
 "use client";
 
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { BackgroundToggle } from "@/components/dashboard/BackgroundToggle";
+import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBackgroundManager";
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { HackerPreviewBar } from "@/components/dashboard/HackerPreviewBar";
-import { TABS, type Tab } from "@/components/dashboard/tabs";
+import { HuntLocked } from "@/components/dashboard/HuntLocked";
+import { PirateMapHunt } from "@/components/dashboard/PirateMapHunt";
+import { ProfileNav } from "@/components/dashboard/ProfileNav";
+import { isTab, parseProfileView, profileHref, type ProfileView, type Tab } from "@/components/dashboard/tabs";
+import type { HubSession } from "@/lib/dashboard/load-hub";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
+import teamStyles from "@/app/dashboard/team/team.module.css";
+
+type Surface = "dashboard" | "team" | "profile";
+
+type DashView = {
+  surface: Surface;
+  tab: Tab;
+  profileView: ProfileView;
+  preview: boolean;
+};
+
+type Hub = HubSession;
+
+function useHuntLocked(opensAt: number, effectiveAdmin: boolean) {
+  return useSyncExternalStore(
+    (notify) => {
+      const id = window.setInterval(notify, 1000);
+      return () => window.clearInterval(id);
+    },
+    () => !effectiveAdmin && Date.now() < opensAt,
+    () => !effectiveAdmin,
+  );
+}
 
 const FRAMED: Tab[] = ["schedule", "application", "checkout", "shop", "hunt"];
 
-function resolveTab(pathname: string, tabParam: string | null, allowed: Tab[]): Tab {
-  if (pathname.startsWith("/dashboard/team")) return "team";
-  // Legacy ?tab=passport redirects server-side into Profile > Passport.
-  if (tabParam === "passport") return allowed.includes("profile") ? "profile" : allowed[0];
-  const wanted = tabParam && Object.hasOwn(TABS, tabParam) ? (tabParam as Tab) : "schedule";
-  return allowed.includes(wanted) ? wanted : allowed[0];
+function viewFromPath(path: string): DashView {
+  const url = new URL(path, "http://dashboard.local");
+  const preview = url.searchParams.get("preview") === "hacker";
+  if (url.pathname.startsWith("/dashboard/team/profile")) {
+    return { surface: "profile", tab: "team", profileView: "info", preview };
+  }
+  if (url.pathname === "/dashboard/team") return { surface: "team", tab: "team", profileView: "info", preview };
+  const wanted = url.searchParams.get("tab");
+  if (wanted === "passport") return { surface: "dashboard", tab: "profile", profileView: "passport", preview };
+  const tab = wanted && isTab(wanted) ? wanted : "schedule";
+  const profileView = tab === "profile" ? parseProfileView(url.searchParams.get("view") ?? undefined) : "info";
+  return { surface: "dashboard", tab, profileView, preview };
+}
+
+function sameView(a: DashView, b: DashView) {
+  return a.surface === b.surface && a.tab === b.tab && a.profileView === b.profileView && a.preview === b.preview;
+}
+
+function hrefFor(url: URL) {
+  if (url.pathname === "/dashboard" && url.searchParams.get("tab") === "passport") {
+    return profileHref("passport", { preview: url.searchParams.get("preview") === "hacker" });
+  }
+  return url.pathname + url.search;
 }
 
 export function DashboardFrame({
-  allowed,
-  isAdmin,
-  fullName,
-  avatarUrl,
+  hub,
+  initialPath,
+  schedule,
+  application,
+  passport,
+  checkout,
+  hunt,
+  shop,
+  profile,
+  bee,
+  team,
   children,
 }: {
-  allowed: Tab[];
-  isAdmin: boolean;
-  fullName: string | null;
-  avatarUrl: string | null;
+  hub: Hub;
+  initialPath: string;
+  schedule: ReactNode;
+  application: ReactNode;
+  passport: ReactNode;
+  checkout: ReactNode;
+  hunt: ReactNode;
+  shop: ReactNode;
+  profile: ReactNode;
+  bee: ReactNode;
+  team: ReactNode;
   children: ReactNode;
 }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const requestedPreview = searchParams.get("preview");
-  const tab = resolveTab(pathname, searchParams.get("tab"), allowed);
-  const previewingHacker = isAdmin && requestedPreview === "hacker";
-  const effectiveAdmin = isAdmin && !previewingHacker;
-  const beeTheme = tab === "bee";
-  const framed = FRAMED.includes(tab);
+  const [view, setView] = useState(() => viewFromPath(initialPath));
+  const [trackedPath, setTrackedPath] = useState(initialPath);
+  if (trackedPath !== initialPath) {
+    setTrackedPath(initialPath);
+    setView(viewFromPath(initialPath));
+  }
 
-  const baseHref = "/dashboard?tab=schedule";
-  const previewHref = "/dashboard?preview=hacker";
+  const teamDenied = hub.full?.teamDenied === true;
+  const gated = gateView(view, hub.allowed, teamDenied);
+  const previewing = gated.preview && hub.isAdmin;
+  const effectiveAdmin = hub.isAdmin && !previewing;
+  const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
+  const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
+  const huntLocked = useHuntLocked(hub.huntOpensAt, effectiveAdmin);
+  const requestKey = `${gated.surface}|${gated.tab}|${gated.profileView}|${gated.preview ? "hacker" : ""}`;
+  const active: Tab = gated.surface === "dashboard" ? gated.tab : "team";
+  const backgroundTab: string =
+    gated.surface === "profile"
+      ? "profile"
+      : gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport"
+        ? "passport"
+        : active;
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname !== "/dashboard" && !url.pathname.startsWith("/dashboard/")) return;
+      const href = hrefFor(url);
+      const next = viewFromPath(href);
+      setView((current) => (sameView(current, next) ? current : next));
+      // The teammate profile editor is a real route. Every other dashboard URL
+      // only chooses a panel that is already on the page, so skip the server
+      // navigation that would otherwise show the loading fallback.
+      if (url.pathname === "/dashboard" || url.pathname === "/dashboard/team") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (href !== window.location.pathname + window.location.search) {
+          window.history.pushState({ __NA: true }, "", href);
+        }
+      }
+    };
+    const onPop = () => setView(viewFromPath(window.location.pathname + window.location.search));
+    // Capture runs before Next's link handler, so the click never starts a server navigation.
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    let desired: string | null = null;
+    if (view.surface === "dashboard" && view.tab === "team" && hub.allowed.includes("team") && !teamDenied) desired = "/dashboard/team";
+    else if ((view.surface === "team" || view.surface === "profile") && !hub.allowed.includes("team")) desired = "/dashboard";
+    else if (view.surface === "team" && teamDenied) desired = "/dashboard?tab=application";
+    if (!desired || desired === window.location.pathname + window.location.search) return;
+    window.history.replaceState({ __NA: true }, "", desired);
+  }, [hub.allowed, teamDenied, view.surface, view.tab]);
+
+  const sidebar = <DashboardSidebar allowed={hub.allowed} active={active} />;
+  const toggle = framed || gated.surface === "team" || gated.surface === "profile" ? <BackgroundToggle key={`${gated.surface}:${active}`} /> : null;
+  const selection = <DashboardBackgroundSelection tab={backgroundTab} surface={gated.surface} requestKey={requestKey} />;
+
+  if (gated.surface === "team") {
+    return (
+      <div className="pt-24 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
+        {selection}
+        {toggle}
+        {sidebar}
+        <div data-panel className="mx-auto mt-6 w-full max-w-6xl overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mt-0">
+          <main data-panel className={`${teamStyles.page} min-w-0`}>
+            <div className={teamStyles.container}>{team}</div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (gated.surface === "profile") {
+    return (
+      <div className="pt-24 md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
+        {selection}
+        {toggle}
+        {sidebar}
+        <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/80 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
+          <main data-panel className={`${teamStyles.page} min-w-0`}>
+            <div className={teamStyles.container}>{children}</div>
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${beeTheme ? `${beeStyles.page} relative z-10` : ""}`}>
-      {framed && <BackgroundToggle />}
-      <DashboardSidebar allowed={allowed} active={tab} />
-
+      {selection}
+      {toggle}
+      {sidebar}
       <div
         data-panel
         className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
-        {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
-
+        {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${beeTheme ? "border-white/15 text-white" : "border-neutral-200"}`}>
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <AvatarUpload avatarUrl={avatarUrl} />
-            <h1 className="truncate text-xl font-bold">Hey {fullName ?? "hacker"}</h1>
+            <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
+            <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
           </div>
-          {isAdmin && (
+          {hub.isAdmin && (
             <Link
-              href={previewingHacker ? baseHref : previewHref}
-              aria-pressed={previewingHacker}
+              href={previewing ? "/dashboard?tab=schedule" : "/dashboard?preview=hacker"}
+              prefetch={false}
+              aria-pressed={previewing}
               className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                previewingHacker
-                  ? "border-amber-400 bg-amber-100 text-amber-950"
-                  : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
+                previewing ? "border-amber-400 bg-amber-100 text-amber-950" : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
               }`}
             >
-              {previewingHacker ? "Exit hacker view" : "View as hacker"}
+              {previewing ? "Exit hacker view" : "View as hacker"}
             </Link>
           )}
           {effectiveAdmin && (
@@ -83,9 +226,116 @@ export function DashboardFrame({
             </Link>
           )}
         </header>
-
-        {children}
+        <DashboardPanel
+          tab={gated.tab}
+          profileView={gated.profileView}
+          previewing={previewing}
+          email={hub.user.email}
+          huntLocked={huntLocked}
+          huntOpensAt={hub.huntOpensAt}
+          schedule={schedule}
+          application={application}
+          passport={passport}
+          checkout={checkout}
+          hunt={hunt}
+          shop={shop}
+          profile={profile}
+          bee={bee}
+        />
       </div>
     </main>
   );
+}
+
+function gateView(view: DashView, allowed: Tab[], teamDenied: boolean): DashView {
+  if ((view.surface === "team" || view.surface === "profile") && !allowed.includes("team")) {
+    return { surface: "dashboard", tab: allowed[0], profileView: "info", preview: view.preview };
+  }
+  if (view.surface === "team" && teamDenied) return { surface: "dashboard", tab: "application", profileView: "info", preview: view.preview };
+  if (view.surface === "dashboard" && view.tab === "team" && allowed.includes("team") && !teamDenied) {
+    return { surface: "team", tab: "team", profileView: "info", preview: view.preview };
+  }
+  if (view.surface === "dashboard" && !allowed.includes(view.tab)) return { ...view, tab: allowed[0] };
+  return view;
+}
+
+function DashboardPanel({
+  tab,
+  profileView,
+  previewing,
+  email,
+  huntLocked,
+  huntOpensAt,
+  schedule,
+  application,
+  passport,
+  checkout,
+  hunt,
+  shop,
+  profile,
+  bee,
+}: {
+  tab: Tab;
+  profileView: ProfileView;
+  previewing: boolean;
+  email: string | null;
+  huntLocked: boolean;
+  huntOpensAt: number;
+  schedule: ReactNode;
+  application: ReactNode;
+  passport: ReactNode;
+  checkout: ReactNode;
+  hunt: ReactNode;
+  shop: ReactNode;
+  profile: ReactNode;
+  bee: ReactNode;
+}) {
+  switch (tab) {
+    case "schedule":
+      return schedule;
+    case "application":
+      return application;
+    case "team":
+      return null;
+    case "checkout":
+      return checkout;
+    case "hunt":
+      return (
+        <>
+          {!huntLocked && <PirateMapHunt />}
+          {hunt}
+          {huntLocked && <HuntLocked opensAt={huntOpensAt} />}
+        </>
+      );
+    case "shop":
+      return shop;
+    case "profile":
+      return (
+        <section>
+          <h2 className="mb-1 text-2xl font-bold">Profile</h2>
+          <p className="mb-4 text-sm text-neutral-600">{email}</p>
+          <ProfileNav active={profileView} previewingHacker={previewing} />
+          <ProfileBody view={profileView} info={profile} passport={passport} />
+        </section>
+      );
+    case "bee":
+      return bee;
+    default: {
+      const leftover: never = tab;
+      return leftover;
+    }
+  }
+}
+
+function ProfileBody({ view, info, passport }: { view: ProfileView; info: ReactNode; passport: ReactNode }) {
+  switch (view) {
+    case "info":
+      return info;
+    case "passport":
+      return passport;
+    default: {
+      const leftover: never = view;
+      return leftover;
+    }
+  }
 }

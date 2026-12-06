@@ -141,7 +141,7 @@ export function Passport({
   points: number;
   badges: PassportBadge[];
   missions: PassportMission[];
-  initialQrDataUrl: string;
+  initialQrDataUrl: string | null;
 }) {
   const qrRef = useRef<HTMLDialogElement>(null);
   const missionsRef = useRef<HTMLDialogElement>(null);
