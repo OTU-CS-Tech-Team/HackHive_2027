@@ -2,9 +2,9 @@
 export const links = [
   { href: "/#top", label: "Home" },
   { href: "/#about", label: "About" },
-  { href: "/hackhive/archive", label: "HackHive History" },
   { href: "/#sponsors", label: "Sponsors" },
   { href: "/#judges", label: "Judges" },
+  { href: "/hackhive/archive", label: "HackHive History" },
   { href: "/#faq", label: "FAQs" },
 ] as const;
 

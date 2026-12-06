@@ -662,7 +662,7 @@ export function FaqSection() {
   }, []);
 
   return (
-    <section ref={sectionRef} id="faq" aria-label="FAQ" className="faq-page scroll-mt-16">
+    <section ref={sectionRef} id="faq" data-nav-chapter="faq" aria-label="FAQ" className="faq-page scroll-mt-16">
       <HexStream />
       <h1>Frequently asked questions</h1>
       {/* Two independent columns, so opening one question doesn't push the other column around. */}

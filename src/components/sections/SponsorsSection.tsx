@@ -364,7 +364,7 @@ function TierGrid({
 
 export function SponsorsSection() {
   return (
-    <ForestMotion className={styles.section}>
+    <ForestMotion className={styles.section} data-nav-chapter="sponsors">
       {/* White hero lifts into the honey-lit sky. */}
       <div className={styles.dawn} aria-hidden="true" />
 

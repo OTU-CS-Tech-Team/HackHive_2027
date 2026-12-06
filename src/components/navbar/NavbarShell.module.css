@@ -7,7 +7,70 @@
   transition-timing-function: ease-in-out;
 }
 
-/* Over the homepage meadow the bar goes clear instead: see NAVBAR_OVER_MEADOW in HeroScroll.tsx. */
+/* On the homepage the bar goes clear instead: see NAVBAR_OVER_MEADOW in HeroScroll.tsx. */
+
+/* ---------- The homepage ----------
+   Over the meadow (data-chapter "hero", or none yet: NavbarChapters.tsx) the bar is the regular
+   one: sky glass and the plain centred links. Every chapter after it is dark, and the links move
+   onto the honey tag (SectionNav.tsx), which only the homepage renders, with the buttons as solid
+   honey chips. Unlayered, so these beat the Tailwind utilities on the links and buttons. */
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-plain-links] {
+  display: none;
+}
+
+/* Out of the way over the meadow: slid up and hidden, so it drops in as you leave it. The
+   visibility also keeps the hidden tag out of the tab order and the accessibility tree. */
+.header:is(:not([data-chapter]), [data-chapter="hero"]) [data-honey-tag] {
+  translate: 0 -100%;
+  visibility: hidden;
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-nav-cta] {
+  padding: 9px 14px;
+  background: #f5b83d;
+  color: #14110b;
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-nav-cta]:hover {
+  background: #f8c862;
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-mobile-menu] > summary {
+  border-radius: 8px;
+  background: #f5b83d;
+  color: #14110b;
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-nav-logout] {
+  border-color: rgb(245 184 61 / 0.5);
+  background: transparent;
+  color: #fdf3dc;
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) [data-nav-logout]:hover {
+  background: rgb(245 184 61 / 0.12);
+}
+
+.header[data-chapter]:not([data-chapter="hero"]) :is([data-nav-cta], [data-nav-logout], [data-mobile-menu] > summary):focus-visible {
+  outline: 2px solid #f5b83d;
+  outline-offset: 2px;
+}
+
+/* Past the meadow, below the width where the tag fits (SectionNav.module.css: xl signed out,
+   100rem signed in), the mobile menu carries the section links. Its own CSS hides it from where
+   the plain links fit in the bar (72rem signed out, 90rem signed in), which is narrower. */
+@media (min-width: 72rem) and (max-width: 79.999rem) {
+  .header[data-chapter]:not([data-chapter="hero"]) [data-mobile-menu] {
+    display: block;
+  }
+}
+
+@media (min-width: 90rem) and (max-width: 99.999rem) {
+  .header[data-chapter]:not([data-chapter="hero"]):has([data-honey-tag][data-signed-in]) [data-mobile-menu] {
+    display: block;
+  }
+}
 
 .header[data-hidden="true"] {
   transform: translateY(-100%);
@@ -28,12 +91,28 @@
   transform: none;
 }
 
-.header:focus-within [data-mlh-badge] {
+/* The honey tag too: it's 68px tall but its drips and shadow reach about 115px down, so the
+   bar's 64px plus the tag's own 68px clears them. By `translate`, which leaves the transform
+   that centres it alone. */
+.header [data-honey-tag] {
+  transition: translate 300ms ease-in-out, visibility 300ms;
+}
+
+.header[data-hidden="true"] [data-honey-tag] {
+  translate: 0 -100%;
+}
+
+.header:has([data-mobile-menu][open]) [data-honey-tag],
+.header:focus-within [data-honey-tag] {
+  translate: none;
+}
+
+.header:focus-within :is([data-mlh-badge], [data-honey-tag]) {
   transition-duration: 0ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .header [data-mlh-badge] {
+  .header :is([data-mlh-badge], [data-honey-tag]) {
     transition-duration: 0.01ms;
   }
 }
