@@ -7,7 +7,7 @@ import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
 import { WaterfallRegion } from "./WaterfallHost";
 
-const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
+const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "bee", "profile", "passport"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
 const subscribeNoop = () => () => { };
 
@@ -43,9 +43,13 @@ export function DashboardBackgroundManager() {
   }, []);
 
   const requestedTab = searchParams.get("tab");
+  const requestedView = searchParams.get("view");
   const requestedPreview = searchParams.get("preview");
-  const requestKey = `${requestedTab ?? ""}|${requestedPreview ?? ""}`;
+  const requestKey = `${requestedTab ?? ""}|${requestedView ?? ""}|${requestedPreview ?? ""}`;
   const resolvedTab = selection?.requestKey === requestKey ? selection.tab : requestedTab;
+  // Passport lives under Profile (?tab=profile&view=passport); keep old ?tab=passport working too.
+  const onPassport =
+    resolvedTab === "passport" || (resolvedTab === "profile" && requestedView === "passport") || selection?.tab === "passport";
   const tab = TABS.find((candidate) => candidate === resolvedTab) ?? "schedule";
   const activeBackground = pathname !== "/dashboard"
     ? null
@@ -53,7 +57,7 @@ export function DashboardBackgroundManager() {
       : tab === "application" ? "waterfall-middle"
         : tab === "checkout" ? "pcb"
           : tab === "shop" ? "prize"
-            : tab === "passport" ? "sunflower"
+            : onPassport ? "sunflower"
               : null;
 
 

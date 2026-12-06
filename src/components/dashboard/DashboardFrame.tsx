@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Hexagon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { BackgroundToggle } from "@/components/dashboard/BackgroundToggle";
@@ -15,6 +14,8 @@ const FRAMED: Tab[] = ["schedule", "application", "checkout", "shop", "hunt"];
 
 function resolveTab(pathname: string, tabParam: string | null, allowed: Tab[]): Tab {
   if (pathname.startsWith("/dashboard/team")) return "team";
+  // Legacy ?tab=passport redirects server-side into Profile > Passport.
+  if (tabParam === "passport") return allowed.includes("profile") ? "profile" : allowed[0];
   const wanted = tabParam && Object.hasOwn(TABS, tabParam) ? (tabParam as Tab) : "schedule";
   return allowed.includes(wanted) ? wanted : allowed[0];
 }
@@ -56,32 +57,19 @@ export function DashboardFrame({
         {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
         <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${beeTheme ? "border-white/15 text-white" : "border-neutral-200"}`}>
-          <div className="flex min-w-0 items-center gap-3 md:mr-[150px]">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <AvatarUpload avatarUrl={avatarUrl} />
             <h1 className="truncate text-xl font-bold">Hey {fullName ?? "hacker"}</h1>
           </div>
-          {allowed.includes("passport") && (
-            <Link
-              href={previewingHacker ? previewHref : "/dashboard?tab=passport"}
-              prefetch={true}
-              aria-current={tab === "passport" ? "page" : undefined}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${tab === "passport"
-                  ? "border-amber-300 bg-amber-50 text-amber-900"
-                  : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
-                }`}
-            >
-              <Hexagon className={`size-5 shrink-0 ${tab === "passport" ? "text-amber-600" : "text-neutral-500"}`} aria-hidden />
-              {TABS.passport}
-            </Link>
-          )}
           {isAdmin && (
             <Link
               href={previewingHacker ? baseHref : previewHref}
               aria-pressed={previewingHacker}
-              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${previewingHacker
+              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                previewingHacker
                   ? "border-amber-400 bg-amber-100 text-amber-950"
                   : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
-                }`}
+              }`}
             >
               {previewingHacker ? "Exit hacker view" : "View as hacker"}
             </Link>

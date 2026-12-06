@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useState, useTransition } from "react";
 import type { Avatar } from "@/lib/avatar";
+import { PASSPORT_HREF } from "@/lib/dashboard-tabs";
 import { saveAvatar } from "../actions";
 import { topBee } from "./Bee";
 import { BeeBuilder } from "./BeeBuilder";
@@ -43,7 +44,7 @@ export function AvatarPicker({ saved, savedName }: { saved: Avatar; savedName: s
         >
           {pending ? "Saving…" : "Save avatar"}
         </button>
-        <Link href="/dashboard?tab=passport" className={styles.back}>
+        <Link href={PASSPORT_HREF} className={styles.back}>
           <ArrowLeft size={16} aria-hidden="true" />
           Back to passport
         </Link>
