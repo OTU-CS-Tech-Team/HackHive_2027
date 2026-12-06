@@ -54,7 +54,7 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
   const beeTheme = active === "bee";
   return (
     <aside data-panel className={`${beeTheme ? "bg-[#0a0a0c] px-4 text-white md:border-white/10" : "bg-white/75 px-4 backdrop-blur-sm md:border-neutral-200"} md:sticky md:top-[7.5rem] md:-mb-16 md:h-[calc(100dvh-7.5rem)] md:flex md:flex-col md:border-r md:px-5 md:pb-4 rounded-2xl`}>
-      
+      <p className={`hidden pt-4 pb-3 text-xs font-bold tracking-wider uppercase md:block ${beeTheme ? "text-neutral-400" : "text-neutral-500"}`}>Dashboard</p>
       <nav aria-label="Dashboard" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
         {/* The passport has its own button in the header instead. */}
         {allowed.filter((key) => key !== "passport").map((key) => {
