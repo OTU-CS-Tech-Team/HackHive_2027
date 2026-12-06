@@ -1,10 +1,8 @@
 import Link from "next/link";
-import Image from "next/image";
 import { getVerifiedUser, getAppliedUser } from "@/lib/auth/helpers";
 import { signOut } from "@/app/actions/auth";
 import { getAccountLinks, links } from "@/components/navbar/links";
 import MobileNavMenu from "@/components/navbar/MobileNavMenu";
-import DashboardLogo from "@/components/navbar/DashboardLogo";
 import { PlainNavLogo, SectionNav } from "@/components/navbar/SectionNav";
 
 export async function Navbar() {
@@ -18,7 +16,6 @@ export async function Navbar() {
     <>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <MobileNavMenu links={links} accountLinks={accountLinks} />
-        <DashboardLogo />
       </div>
       {/* Full height of the bar, so the MLH badge's slot starts at the very top of the screen. */}
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-4">
