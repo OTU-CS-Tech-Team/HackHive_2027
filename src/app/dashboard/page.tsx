@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
 import { ActionForm } from "@/components/ActionForm";
 import { ApplicationAnswers, ApplicationStatus } from "@/components/ApplicationView";
 import { RoleApplicationCard } from "@/components/RoleApplicationView";
@@ -24,6 +23,7 @@ import { MAX_PENDING_REQUESTS } from "@/lib/itemRequests";
 import { formatDateTime, formatDay, formatTime } from "@/lib/time";
 import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBackgroundManager";
 import { DashboardFrame } from "@/components/dashboard/DashboardFrame";
+import { ProfileNav } from "@/components/dashboard/ProfileNav";
 import { saveEmergencyInfo, saveProfile, mintCheckinToken } from "./actions";
 import { ItemRequestForm } from "./ItemRequestForm";
 import { Passport } from "./Passport";
@@ -31,7 +31,13 @@ import { PirateMapHunt } from "@/components/dashboard/PirateMapHunt";
 import { isHuntOpen, HUNT_OPENS_AT } from "@/lib/pirate-map-scene";
 import { HuntLocked } from "@/components/dashboard/HuntLocked";
 import { AvatarPicker } from "./avatar/AvatarPicker";
-import { TABS, type Tab } from "@/components/dashboard/tabs";
+import {
+  isTab,
+  parseProfileView,
+  PASSPORT_HREF,
+  profileHref,
+  type Tab,
+} from "@/components/dashboard/tabs";
 
 export const metadata: Metadata = { title: "Dashboard | HackHive 2027" };
 
@@ -43,6 +49,7 @@ const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5
 
 type SearchParams = Promise<{
   tab?: string | string[];
+  view?: string | string[];
   preview?: string | string[];
 }>;
 
@@ -61,14 +68,19 @@ export default function DashboardPage({ searchParams }: { searchParams: SearchPa
 async function DashboardShell({ searchParams }: { searchParams: SearchParams }) {
   const access = await getDashboardAccess();
   if (!access) {
-    const { tab: requested } = await searchParams;
-    const wanted =
-      typeof requested === "string" && Object.hasOwn(TABS, requested) ? requested : "schedule";
-    redirect(
-      `/auth/login?next=${encodeURIComponent(
-        wanted === "schedule" ? "/dashboard?tab=schedule" : `/dashboard?tab=${wanted}`,
-      )}`,
-    );
+    const { tab: requested, view: requestedView } = await searchParams;
+    // Old ?tab=passport links still deep-link after sign-in.
+    if (requested === "passport") {
+      redirect(`/auth/login?next=${encodeURIComponent(profileHref("passport"))}`);
+    }
+    const wanted = typeof requested === "string" && isTab(requested) ? requested : "schedule";
+    const next =
+      wanted === "profile"
+        ? profileHref(parseProfileView(requestedView))
+        : wanted === "schedule"
+          ? "/dashboard?tab=schedule"
+          : `/dashboard?tab=${wanted}`;
+    redirect(`/auth/login?next=${encodeURIComponent(next)}`);
   }
 
   return (
@@ -92,47 +104,52 @@ async function DashboardTabPanel({
   searchParams: SearchParams;
   access: DashboardAccess;
 }) {
-  const { tab: requested, preview: requestedPreview } = await searchParams;
-  const wanted: Tab =
-    typeof requested === "string" && Object.hasOwn(TABS, requested) ? (requested as Tab) : "schedule";
+  const { tab: requested, view: requestedView, preview: requestedPreview } = await searchParams;
+  const previewing = requestedPreview === "hacker";
 
-  const previewingHacker = access.isAdmin && requestedPreview === "hacker";
+  // Old header/deep links used ?tab=passport; fold them into Profile > Passport.
+  if (requested === "passport") {
+    redirect(profileHref("passport", { preview: previewing }));
+  }
+
+  const wanted: Tab = typeof requested === "string" && isTab(requested) ? requested : "schedule";
+  const profileView = parseProfileView(requestedView);
+
+  const previewingHacker = access.isAdmin && previewing;
   const effectiveAdmin = access.isAdmin && !previewingHacker;
   // Same gating as before: preview does not shrink an admin's allowed tabs.
   const allowed = access.allowed;
   const tab = allowed.includes(wanted) ? wanted : allowed[0];
   if (tab === "team") redirect("/dashboard/team");
 
-  const requestKey = `${typeof requested === "string" ? requested : ""}|${typeof requestedPreview === "string" ? requestedPreview : ""}`;
+  const requestKey = `${typeof requested === "string" ? requested : ""}|${typeof requestedView === "string" ? requestedView : ""}|${typeof requestedPreview === "string" ? requestedPreview : ""}`;
   const profile = { full_name: access.fullName, avatar_url: access.avatarUrl };
+  // Passport still drives the sunflower background even though it lives under Profile.
+  const backgroundTab = tab === "profile" && profileView === "passport" ? "passport" : tab;
 
   return (
     <>
-      <DashboardBackgroundSelection tab={tab} requestKey={requestKey} />
+      <DashboardBackgroundSelection tab={backgroundTab} requestKey={requestKey} />
       {/* isHuntOpen() reads the current time — only evaluate it on the hunt tab so
           other ?tab= navigations stay prefetchable / privately cacheable. */}
       {tab === "hunt" && <HuntPanel effectiveAdmin={effectiveAdmin} />}
       {tab === "schedule" && <ScheduleSection />}
-      {tab === "passport" && (
-        <>
-          <Link
-            href="/dashboard?tab=profile"
-            prefetch={true}
-            className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-          >
-            <ArrowLeft className="size-4" aria-hidden />
-            Back to profile
-          </Link>
-          <PassportTab userId={access.userId} profile={profile} />
-        </>
-      )}
       {tab === "application" && <ApplicationTab userId={access.userId} />}
       {tab === "checkout" && <CheckoutTab userId={access.userId} />}
       {tab === "shop" && <ShopTab userId={access.userId} />}
-      {tab === "profile" && (
-        <ProfileTab userId={access.userId} email={access.email} teamFinder={allowed.includes("team")} />
-      )}
       {tab === "bee" && <BeeTab userId={access.userId} />}
+      {tab === "profile" && (
+        <section>
+          <h2 className="mb-1 text-2xl font-bold">Profile</h2>
+          <p className={`mb-4 ${muted}`}>{access.email}</p>
+          <ProfileNav active={profileView} previewingHacker={previewingHacker} />
+          {profileView === "passport" ? (
+            <PassportTab userId={access.userId} profile={profile} />
+          ) : (
+            <PersonalInfoTab userId={access.userId} teamFinder={allowed.includes("team")} />
+          )}
+        </section>
+      )}
     </>
   );
 }
@@ -156,7 +173,7 @@ async function BeeTab({ userId }: { userId: string }) {
     return (
       <p role="alert">
         Your wardrobe couldn&apos;t be loaded.{" "}
-        <Link href="/dashboard?tab=passport" className="underline">
+        <Link href={PASSPORT_HREF} className="underline">
           Back to your passport
         </Link>
       </p>
@@ -446,14 +463,11 @@ async function ShopTab({ userId }: { userId: string }) {
 }
 
 // teamFinder: accepted hackers and admins. Judges, mentors and volunteers get the profile without the teammate bits.
-async function ProfileTab({ userId, email, teamFinder }: { userId: string; email?: string; teamFinder: boolean }) {
+async function PersonalInfoTab({ userId, teamFinder }: { userId: string; teamFinder: boolean }) {
   const { profile, emergency, balance, history } = await loadProfileTab(userId);
 
   return (
-    <section>
-      <h2 className="mb-1 text-2xl font-bold">Profile</h2>
-      <p className={`mb-4 ${muted}`}>{email}</p>
-
+    <>
       {!emergency && (
         <p className="mb-6 rounded border border-amber-300 bg-amber-50 p-3">
           Add an emergency contact below before the event. Organizers only see it if they need to.
@@ -489,7 +503,12 @@ async function ProfileTab({ userId, email, teamFinder }: { userId: string; email
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
           {teamFinder && (
-            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
+            <p className={`mb-4 ${muted}`}>
+              <Link href="/dashboard/team/profile" className="underline">
+                Edit your teammate profile
+              </Link>{" "}
+              to add skills, project ideas, and the roles you&apos;re looking for.
+            </p>
           )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
@@ -514,7 +533,14 @@ async function ProfileTab({ userId, email, teamFinder }: { userId: string; email
             </label>
             <label>
               Slack profile (optional)
-              <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
+              <input
+                name="slack_url"
+                type="url"
+                maxLength={500}
+                placeholder="https://your-workspace.slack.com/team/U123ABC"
+                defaultValue={profile?.slack_url ?? ""}
+                className={input}
+              />
             </label>
             {teamFinder && (
               <label className="flex items-center gap-2">
@@ -548,6 +574,6 @@ async function ProfileTab({ userId, email, teamFinder }: { userId: string; email
           </ActionForm>
         </section>
       </div>
-    </section>
+    </>
   );
 }

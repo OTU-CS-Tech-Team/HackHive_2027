@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { beeRecord } from "@/lib/avatar";
+import { PASSPORT_HREF } from "@/lib/dashboard-tabs";
 import { createClient } from "@/lib/supabase/server";
 import { parseSlackProfileUrl } from "@/lib/team/profiles";
 import { LISTING_COLUMNS, teammateListingIssue } from "@/lib/team/listing";
@@ -107,7 +108,7 @@ export async function saveAvatar(avatar: unknown, name: unknown) {
   const { error } = await supabase.from("profiles").update({ avatar: valid }).eq("id", user.id);
   if (error) return "Your avatar couldn't be saved. Try again.";
   revalidatePath("/dashboard");
-  redirect("/dashboard?tab=passport");
+  redirect(PASSPORT_HREF);
 }
 
 // The registration form's bee step: any signed-in account, accepted or not,
