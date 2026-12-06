@@ -1,29 +1,28 @@
-import { CalendarDays, ClipboardList, Cpu, Hexagon, IdCard, MapPin, Shirt, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ClipboardList, Cpu, IdCard, MapPin, Shirt, ShoppingBag, Users, type LucideIcon } from "lucide-react";
+import { TABS, type Tab } from "@/lib/dashboard-tabs";
 
-// Sidebar entries; the dashboard picks its panel by ?tab=, schedule by default.
-export const TABS = {
-  schedule: "Schedule",
-  application: "Application",
-  team: "Looking for group",
-  checkout: "Hardware checkout",
-  hunt: "Scavenger hunt",
-  shop: "Points shop",
-  profile: "Profile",
-  bee: "Your bee",
-  passport: "Passport",
-} as const;
-export type Tab = keyof typeof TABS;
+export {
+  TABS,
+  type Tab,
+  PROFILE_VIEWS,
+  type ProfileView,
+  DEFAULT_PROFILE_VIEW,
+  isTab,
+  isProfileView,
+  parseProfileView,
+  profileHref,
+  PASSPORT_HREF,
+} from "@/lib/dashboard-tabs";
 
 export const ICONS: Record<Tab, LucideIcon> = {
   schedule: CalendarDays,
-  passport: Hexagon,
   application: ClipboardList,
   team: Users,
   checkout: Cpu,
   hunt: MapPin,
   shop: ShoppingBag,
-  profile: IdCard,
   bee: Shirt,
+  profile: IdCard,
 };
 
 export const idle = "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/5 dark:hover:text-white";
