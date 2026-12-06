@@ -7,7 +7,7 @@
   transition-timing-function: ease-in-out;
 }
 
-/* On the homepage the bar goes clear instead: see NAVBAR_OVER_MEADOW in HeroScroll.tsx. */
+/* Over the homepage meadow and dashboard the bar goes clear instead: see TRANSPARENT_NAVBAR_CSS in PageStyle.tsx. */
 
 /* ---------- The homepage ----------
    Over the meadow (data-chapter "hero", or none yet: NavbarChapters.tsx) the bar is the regular
