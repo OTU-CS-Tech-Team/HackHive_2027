@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { AvatarUpload } from "@/components/AvatarUpload";
@@ -8,12 +9,18 @@ import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBa
 import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { HackerPreviewBar } from "@/components/dashboard/HackerPreviewBar";
 import { HuntLocked } from "@/components/dashboard/HuntLocked";
-import { PirateMapHunt } from "@/components/dashboard/PirateMapHunt";
 import { ProfileNav } from "@/components/dashboard/ProfileNav";
 import { isTab, parseProfileView, profileHref, type ProfileView, type Tab } from "@/components/dashboard/tabs";
+import { huntIsLocked } from "@/lib/dashboard/hunt-lock";
 import type { HubSession } from "@/lib/dashboard/load-hub";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
 import teamStyles from "@/app/dashboard/team/team.module.css";
+
+// Code-split the ~2k-line canvas scene so other tabs don't pay for it up front.
+const PirateMapHunt = dynamic(
+  () => import("@/components/dashboard/PirateMapHunt").then((mod) => mod.PirateMapHunt),
+  { ssr: false },
+);
 
 type Surface = "dashboard" | "team" | "profile";
 
@@ -32,8 +39,9 @@ function useHuntLocked(opensAt: number, effectiveAdmin: boolean) {
       const id = window.setInterval(notify, 1000);
       return () => window.clearInterval(id);
     },
-    () => !effectiveAdmin && Date.now() < opensAt,
-    () => !effectiveAdmin,
+    () => huntIsLocked(opensAt, Date.now(), effectiveAdmin),
+    // SSR/hydration: lock non-admins so the interactive map never paints before the client clock.
+    () => huntIsLocked(opensAt, 0, effectiveAdmin),
   );
 }
 
@@ -105,6 +113,15 @@ export function DashboardFrame({
   const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
   const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
   const huntLocked = useHuntLocked(hub.huntOpensAt, effectiveAdmin);
+  const huntTabActive = gated.surface === "dashboard" && gated.tab === "hunt";
+  // Keep the pirate map mounted after the first unlocked visit so later tab
+  // switches only toggle visibility instead of rebuilding the canvas scene.
+  const [keepPirateMap, setKeepPirateMap] = useState(false);
+  if (huntLocked) {
+    if (keepPirateMap) setKeepPirateMap(false);
+  } else if (huntTabActive && !keepPirateMap) {
+    setKeepPirateMap(true);
+  }
   const requestKey = `${gated.surface}|${gated.tab}|${gated.profileView}|${gated.preview ? "hacker" : ""}`;
   const active: Tab = gated.surface === "dashboard" ? gated.tab : "team";
   const backgroundTab: string =
@@ -113,6 +130,12 @@ export function DashboardFrame({
       : gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport"
         ? "passport"
         : active;
+
+  // Prefetch the canvas module once the hunt is open so the first visit is cheaper.
+  useEffect(() => {
+    if (huntLocked) return;
+    void import("@/components/dashboard/PirateMapHunt");
+  }, [huntLocked]);
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -195,6 +218,8 @@ export function DashboardFrame({
       {selection}
       {toggle}
       {sidebar}
+      {/* Lifted out of the tab switch so the scene survives leaving Hunt. */}
+      {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
         data-panel
         className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
@@ -302,7 +327,7 @@ function DashboardPanel({
     case "hunt":
       return (
         <>
-          {!huntLocked && <PirateMapHunt />}
+          {/* Pirate map is hosted by DashboardFrame so it stays warm across tab switches. */}
           {hunt}
           {huntLocked && <HuntLocked opensAt={huntOpensAt} />}
         </>
