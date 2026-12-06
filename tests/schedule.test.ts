@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { layoutLanes, scheduleDays } from "@/lib/schedule";
+import { hackathonScheduleDays, layoutLanes, scheduleDays } from "@/lib/schedule";
+import { fromLocalInput } from "@/lib/time";
 
 const ev = (id: string, start: string, end: string) => ({
   id,
@@ -37,6 +38,38 @@ describe('Toronto schedule days', () => {
       { starts_at: '2028-01-01T04:00:00Z', ends_at: '2028-01-02T07:00:00Z' },
     ]);
     expect([...days.keys()]).toEqual(['2027-12-31', '2028-01-01', '2028-01-02', '2028-01-03']);
+  });
+});
+
+describe('hackathonScheduleDays', () => {
+  it('always returns the three event days and ignores out-of-range test data', () => {
+    const inside = {
+      id: 'opening',
+      starts_at: fromLocalInput('2027-01-29T18:00'),
+      ends_at: fromLocalInput('2027-01-29T20:00'),
+    };
+    const leftover = {
+      id: 'wadawd',
+      starts_at: fromLocalInput('2026-12-12T01:25'),
+      ends_at: fromLocalInput('2026-12-13T00:00'),
+    };
+    const days = hackathonScheduleDays([leftover, inside]);
+    expect([...days.keys()]).toEqual(['2027-01-29', '2027-01-30', '2027-01-31']);
+    expect(days.get('2027-01-29')!.events).toEqual([inside]);
+    expect(days.get('2027-01-30')!.events).toEqual([]);
+    expect(days.get('2027-01-31')!.events).toEqual([]);
+  });
+
+  it('splits overnight hackathon events across Friday and Saturday', () => {
+    const overnight = {
+      id: 'hacking',
+      starts_at: fromLocalInput('2027-01-29T22:00'),
+      ends_at: fromLocalInput('2027-01-30T08:00'),
+    };
+    const days = hackathonScheduleDays([overnight]);
+    expect(days.get('2027-01-29')!.events).toEqual([overnight]);
+    expect(days.get('2027-01-30')!.events).toEqual([overnight]);
+    expect(days.get('2027-01-31')!.events).toEqual([]);
   });
 });
 

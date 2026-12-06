@@ -1,3 +1,4 @@
+import { EVENT_DAY_KEYS } from "./event-dates";
 import { COMPASS_SEQUENCE, type CompassLetter } from "./hunt-sequence";
 
 /**
@@ -20,7 +21,7 @@ import { COMPASS_SEQUENCE, type CompassLetter } from "./hunt-sequence";
  *   // bg.destroy();
  * ---------------------------------------------------------------------------
  */
-export const HUNT_OPENS_AT = new Date(process.env.HUNT_OPENS_AT ?? "2027-01-29T00:00:00-05:00");
+export const HUNT_OPENS_AT = new Date(process.env.HUNT_OPENS_AT ?? `${EVENT_DAY_KEYS[0]}T00:00:00-05:00`);
 export const isHuntOpen = (now: Date = new Date()): boolean => now >= HUNT_OPENS_AT;
 export type EasterEggKind =
     | "compass"
