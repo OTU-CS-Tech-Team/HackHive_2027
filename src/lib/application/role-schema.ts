@@ -68,8 +68,8 @@ export const TASK_OPTIONS = [
   { value: 'anywhere', label: "Wherever I'm needed" },
 ] as const;
 
-// HackHive 2027 runs Friday January 29 to Sunday January 31 (the hero's
-// EVENT_DATE). Blocks rather than hours: organizers schedule shifts from these.
+// HackHive 2027 runs Friday January 29 to Sunday January 31 (see EVENT_DATE_LABEL
+// in event-dates). Blocks rather than hours: organizers schedule shifts from these.
 export const AVAILABILITY_OPTIONS = [
   { value: 'fri_evening', label: 'Friday evening (Jan 29)' },
   { value: 'sat_morning', label: 'Saturday morning (Jan 30)' },
