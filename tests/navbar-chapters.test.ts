@@ -20,9 +20,16 @@ describe('navbar chapter detection', () => {
     expect(at(1000)).toBe('hero');
   });
 
-  it('turns to a chapter once its mark reaches the bottom of the bar', () => {
-    expect(at(1035)).toBe('hero');
-    expect(at(1036)).toBe('about');
+  it('turns to a chapter once its mark reaches the bottom of the bar, give or take the slack', () => {
+    expect(at(1033)).toBe('hero');
+    expect(at(1034)).toBe('about');
+  });
+
+  it('counts a mark that a jump lands a fraction of a pixel past the bar as reached', () => {
+    const marks = (judges: number) => [{ slug: 'sponsors', top: -2000 }, { slug: 'judges', top: judges }];
+    expect(chapterAt(marks(64.45))).toBe('judges');
+    expect(chapterAt(marks(66))).toBe('judges');
+    expect(chapterAt(marks(67))).toBe('sponsors');
   });
 
   it('follows each chapter down the page, keeping the last one over gaps and past the end', () => {

@@ -182,6 +182,16 @@
     }
   };
 
+  // The id a #hash points at. A broken escape (#%E0%A4, #%) makes decodeURIComponent throw, so
+  // fall back to the raw text rather than letting the error escape the click handler.
+  const decodeHash = (hash) => {
+    try {
+      return decodeURIComponent(hash);
+    } catch {
+      return hash;
+    }
+  };
+
   // Next.js treats a link to the URL you're already on as a no-op, so once the address ends in
   // #top a second click on Home (or on a section whose #hash is already in the address) went
   // nowhere. Scroll there ourselves. Runs after the mobile menu has closed and restored the page.
@@ -196,7 +206,7 @@
     if (url.origin !== here.origin || url.pathname !== here.pathname || url.search !== here.search) return;
     if (!url.hash || url.hash !== here.hash) return;
 
-    const section = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+    const section = document.getElementById(decodeHash(url.hash.slice(1)));
     if (!section) return;
     event.preventDefault();
     section.scrollIntoView();

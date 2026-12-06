@@ -82,7 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navbar />
           </Suspense>
         </NavbarShell>
-        <Script src="/navbar-interactions.js?v=9" strategy="afterInteractive" />
+        <Script src="/navbar-interactions.js?v=10" strategy="afterInteractive" />
         {children}
         <Analytics />
       </body>
