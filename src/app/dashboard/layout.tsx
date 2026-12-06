@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { DashboardBackgroundManager } from "@/components/dashboard/DashboardBackgroundManager";
 import { WaterfallHost } from "@/components/dashboard/WaterfallHost";
 import { PageStyle, TRANSPARENT_NAVBAR_CSS } from "@/components/PageStyle";
+import { DashboardShell } from "./shell";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
@@ -11,7 +12,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <DashboardBackgroundManager />
         </Suspense>
-        {children}
+        <Suspense fallback={<main className="mx-auto max-w-6xl px-4 pt-24">Loading…</main>}>
+          <DashboardShell>{children}</DashboardShell>
+        </Suspense>
       </WaterfallHost>
     </>
   );

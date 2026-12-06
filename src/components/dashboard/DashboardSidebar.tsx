@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { LogOut } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "@/app/actions/auth";
 import { ICONS, TABS, idle, idleIcon, type Tab } from "@/components/dashboard/tabs";
 
@@ -11,19 +10,8 @@ export { TABS, ICONS, idle, idleIcon, type Tab } from "@/components/dashboard/ta
 // The bee tab puts the whole hub on the wardrobe's dark honeycomb (`dark` on <main>).
 const sidebarLabel = "mb-3 px-3 text-sm font-bold tracking-wider text-neutral-500 uppercase dark:text-neutral-400";
 
-function resolveActive(pathname: string, tabParam: string | null): Tab {
-  if (pathname.startsWith("/dashboard/team")) return "team";
-  // Legacy ?tab=passport redirects server-side; treat it as Profile if it still paints.
-  if (tabParam === "passport") return "profile";
-  if (tabParam && Object.hasOwn(TABS, tabParam)) return tabParam as Tab;
-  return "schedule";
-}
-
-export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active?: Tab }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const current = active ?? resolveActive(pathname, searchParams.get("tab"));
-  const beeTheme = current === "bee";
+export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: Tab }) {
+  const beeTheme = active === "bee";
 
   return (
     <aside
@@ -38,13 +26,13 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active?:
       <nav aria-label="Dashboard" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
         {allowed.map((key) => {
           const Icon = ICONS[key];
-          const isActive = current === key;
+          const isActive = active === key;
           return (
             <Link
               key={key}
               href={key === "team" ? "/dashboard/team" : `/dashboard?tab=${key}`}
-              // Per-link prefetch resolves ?tab= URL data ahead of the click (partial prefetching).
-              prefetch={true}
+              // The shell already rendered this panel. Prefetch would start the server navigation these clicks skip.
+              prefetch={false}
               aria-current={isActive ? "page" : undefined}
               className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
                 isActive
