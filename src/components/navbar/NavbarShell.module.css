@@ -58,27 +58,15 @@
 }
 
 /* Past the meadow, below the width where the tag fits (SectionNav.module.css: xl signed out,
-   100rem signed in), the mobile menu carries the section links. Its own CSS hides the menu from
-   lg and the drawer's section links from md, where the plain links are in the bar. */
-@media (min-width: 48rem) and (max-width: 79.999rem) {
-  .header[data-chapter]:not([data-chapter="hero"]) [data-section-links] {
-    display: flex;
-  }
-}
-
-@media (min-width: 64rem) and (max-width: 79.999rem) {
+   100rem signed in), the mobile menu carries the section links. Its own CSS hides it from where
+   the plain links fit in the bar (72rem signed out, 90rem signed in), which is narrower. */
+@media (min-width: 72rem) and (max-width: 79.999rem) {
   .header[data-chapter]:not([data-chapter="hero"]) [data-mobile-menu] {
     display: block;
   }
 }
 
-@media (min-width: 48rem) and (max-width: 99.999rem) {
-  .header[data-chapter]:not([data-chapter="hero"]):has([data-honey-tag][data-signed-in]) [data-section-links] {
-    display: flex;
-  }
-}
-
-@media (min-width: 64rem) and (max-width: 99.999rem) {
+@media (min-width: 90rem) and (max-width: 99.999rem) {
   .header[data-chapter]:not([data-chapter="hero"]):has([data-honey-tag][data-signed-in]) [data-mobile-menu] {
     display: block;
   }

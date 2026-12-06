@@ -55,7 +55,7 @@ function NavbarFallback() {
         </Link>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        <nav aria-label="Page sections" className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Page sections" className="hidden items-center gap-8 min-[72rem]:flex">
           {links.map((link) => (
             <Link key={link.href} href={link.href} className="text-sm font-medium whitespace-nowrap text-neutral-900">
               {link.label}

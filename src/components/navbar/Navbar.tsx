@@ -22,9 +22,10 @@ export async function Navbar() {
       </div>
       {/* Full height of the bar, so the MLH badge's slot starts at the very top of the screen. */}
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-4">
-        {/* After the meadow the homepage hangs these links on its honey tag instead. */}
+        {/* After the meadow the homepage hangs these links on its honey tag instead. Narrower
+            than these breakpoints, the mobile menu carries them (MobileNavMenu.module.css). */}
         <SectionNav isSignedIn={isSignedIn}>
-          <nav aria-label="Page sections" data-plain-links className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex">
+          <nav aria-label="Page sections" data-plain-links className={`absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 ${isSignedIn ? "min-[90rem]:flex" : "min-[72rem]:flex"}`}>
             <PlainNavLogo />
             {links.map((link) => (
               <Link key={link.href} href={link.href} className="text-md font-medium whitespace-nowrap text-neutral-900">

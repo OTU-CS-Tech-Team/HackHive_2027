@@ -15,7 +15,8 @@ export default function MobileNavMenu({
   accountLinks?: readonly NavLink[];
 }) {
   return (
-    <details data-mobile-menu className={`${styles.menu} lg:hidden`}>
+    // Signed in, the bar's link row is wider, so the menu stays to a wider screen (the CSS).
+    <details data-mobile-menu data-signed-in={accountLinks.length > 0 || undefined} className={styles.menu}>
       <summary
         aria-label="Toggle navigation menu"
         aria-controls="mobile-page-navigation"
