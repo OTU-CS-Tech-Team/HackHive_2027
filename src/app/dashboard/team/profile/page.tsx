@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireTeamAccess } from '@/lib/team/access';
-import { DashboardSidebar, TABS, type Tab } from '@/components/dashboard/DashboardSidebar';
+import { DashboardSidebar } from '@/components/dashboard/DashboardSidebar';
+import { TABS, type Tab } from '@/components/dashboard/tabs';
 import { PROFILE_COLUMNS } from '@/lib/team/load-directory';
 import { teamProfile, type TeamProfileRow } from '@/lib/team/profiles';
 import { BackgroundToggle } from '@/components/dashboard/BackgroundToggle';

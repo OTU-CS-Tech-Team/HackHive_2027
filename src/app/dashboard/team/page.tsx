@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { DashboardSidebar, getAccess } from '@/components/dashboard/DashboardSidebar';
+import { DashboardSidebar } from '@/components/dashboard/DashboardSidebar';
+import { getAccess } from '@/lib/dashboard/access';
 import { createClient } from '@/lib/supabase/server';
 import { loadTeamDirectory } from '@/lib/team/load-directory';
 import { TeamHub } from './TeamHub';
