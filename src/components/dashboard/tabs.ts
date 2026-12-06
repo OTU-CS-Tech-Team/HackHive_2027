@@ -1,5 +1,5 @@
 import { CalendarDays, ClipboardList, Cpu, IdCard, MapPin, Shirt, ShoppingBag, Users, type LucideIcon } from "lucide-react";
-import { TABS, type Tab } from "@/lib/dashboard-tabs";
+import type { Tab } from "@/lib/dashboard-tabs";
 
 export {
   TABS,

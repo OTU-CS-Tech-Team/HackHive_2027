@@ -87,6 +87,9 @@ describe("getDashboardAccess", () => {
     const { getDashboardAccess } = await import("../src/lib/dashboard/access");
     const access = await getDashboardAccess();
     expect(access?.isAdmin).toBe(true);
-    expect(access?.allowed).toContain("passport");
+    expect(access?.allowed).toContain("profile");
+    expect(access?.allowed.at(-1)).toBe("profile");
+    expect(access?.allowed).not.toContain("passport");
   });
 });
+
