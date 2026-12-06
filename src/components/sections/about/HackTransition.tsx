@@ -39,6 +39,9 @@ const TRACK_VH = 100 + ANIM_VH * 100;
 // the intro by .body's negative margin) only ever slide in over a finished, still title. They start
 // about half a screen from the top, so they come into view about half a screen before the pin lets go.
 const HOLD = 0.6;
+// Where the site bar hands over from the meadow to About's dark chapter: as the ASCII beat
+// starts and the meadow under the bar turns to glyphs on ink (NavbarChapters.tsx).
+const NAV_HANDOFF = 0.45;
 const MAX_DPR = 1.5; // full-screen text every frame: 3x phones gain nothing past this
 const FS_FROM = 10; // ASCII font size at the start of the ASCII beat (cells ~6x12 px)...
 const FS_TO = 18; // ... and at its end (~11x22). Quantised to whole px so samples can be reused.
@@ -426,6 +429,13 @@ export function HackTransition({ children }: { children: ReactNode }) {
       {/* "/#about" lands here: where the hack has finished and the title is in place, not on the
           see-through screen that overlaps the end of the hero */}
       <span id="about" className={styles.hackAnchor} style={{ top: `${(ANIM_VH - HOLD) * 100}vh` } as CSSProperties} />
+      {/* About's chapter for the site bar starts here, not at the section's top, which sits a
+          screen up over the meadow. +64px: it counts once it reaches the bar's bottom edge. */}
+      <span
+        data-nav-chapter="about"
+        className={styles.hackAnchor}
+        style={{ top: `calc(${NAV_HANDOFF * (ANIM_VH - HOLD) * 100}vh + 64px)` } as CSSProperties}
+      />
       <div className={styles.hackStage}>
         <canvas ref={canvasRef} className={styles.hackCanvas} aria-hidden="true" />
         <div ref={contentRef} className={styles.hackContent}>

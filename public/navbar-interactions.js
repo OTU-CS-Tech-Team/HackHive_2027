@@ -182,6 +182,26 @@
     }
   };
 
+  // Next.js treats a link to the URL you're already on as a no-op, so once the address ends in
+  // #top a second click on Home (or on a section whose #hash is already in the address) went
+  // nowhere. Scroll there ourselves. Runs after the mobile menu has closed and restored the page.
+  const scrollToSameHash = (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[href*='#']");
+    if (!link || (link.target && link.target !== "_self")) return;
+
+    const url = new URL(link.href, location.href);
+    const here = new URL(location.href);
+    if (url.origin !== here.origin || url.pathname !== here.pathname || url.search !== here.search) return;
+    if (!url.hash || url.hash !== here.hash) return;
+
+    const section = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+    if (!section) return;
+    event.preventDefault();
+    section.scrollIntoView();
+  };
+
   document.addEventListener("toggle", syncPageScrollLock, true);
   window.addEventListener("resize", syncPageScrollLock, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
@@ -214,6 +234,7 @@
       if (event.target.closest("[data-mobile-nav-close], [data-mobile-page-navigation] a")) {
         closeMenuFor(event.target);
       }
+      scrollToSameHash(event);
     },
     true,
   );

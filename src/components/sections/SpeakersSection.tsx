@@ -19,7 +19,7 @@ export async function SpeakersSection() {
   const judges = people.filter((person) => person.role === "judge");
 
       return (
-    <div id="judges" className="scroll-mt-16">
+    <div id="judges" data-nav-chapter="judges" className="scroll-mt-16">
       {/* Pinned scroll animation lives OUTSIDE the padded/clipped section so
           position: sticky works. When the shatter finishes, the judges section below slides
           up over it and fades in. */}

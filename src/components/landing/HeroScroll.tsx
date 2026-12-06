@@ -15,11 +15,13 @@ import styles from "@/components/path/path.module.css";
 /** How fast the camera catches up to the scroll, per second. Higher is snappier. */
 const WALK_GLIDE = 12;
 
-// Over the meadow the site bar stays clear of the canvas and fades out, so it
-// reads on the sky without a solid band. Other pages keep the white bar.
+// Over the meadow (data-chapter "hero", or none yet before NavbarChapters runs) the site bar
+// keeps its clear sky glass, so it reads on the sky without a solid band. Every chapter after it
+// hangs the links on the honey tag (SectionNav.tsx) instead, with no band behind it.
+// Other pages keep the white bar.
 const NAVBAR_OVER_MEADOW = `
 html [data-navbar-shell] { background: transparent; }
-html [data-navbar-shell]::before {
+html [data-navbar-shell]:is(:not([data-chapter]), [data-chapter="hero"])::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -130,7 +132,7 @@ export function HeroScroll({
   }, [goldBand]);
 
   return (
-    <section ref={rootRef} className={styles.heroScroll} data-hero-scroll="" aria-label="HackHive 2027">
+    <section ref={rootRef} className={styles.heroScroll} data-hero-scroll="" data-nav-chapter="hero" aria-label="HackHive 2027">
       <PageStyle css={NAVBAR_OVER_MEADOW} />
       <div className={styles.heroStage} data-hero-stage="">
         <HeroMeadow progress={progressRef} pointer={pointerRef} poster={poster} />

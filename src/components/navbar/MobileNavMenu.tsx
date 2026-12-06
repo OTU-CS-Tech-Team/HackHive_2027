@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChapterLink } from "@/components/navbar/ChapterParts";
 import styles from "./MobileNavMenu.module.css";
 
 type NavLink = {
@@ -36,15 +37,15 @@ export default function MobileNavMenu({
         data-mobile-page-navigation
         className={styles.drawer}
       >
-        <div className={styles.sectionLinks}>
+        <div data-section-links className={styles.sectionLinks}>
           {links.map((link) => (
-            <Link
+            <ChapterLink
               key={link.href}
               href={link.href}
               className={styles.link}
             >
               {link.label}
-            </Link>
+            </ChapterLink>
           ))}
         </div>
         {accountLinks.length > 0 && (

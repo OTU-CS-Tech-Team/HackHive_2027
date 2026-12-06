@@ -5,6 +5,7 @@ import { signOut } from "@/app/actions/auth";
 import { getAccountLinks, links } from "@/components/navbar/links";
 import MobileNavMenu from "@/components/navbar/MobileNavMenu";
 import DashboardLogo from "@/components/navbar/DashboardLogo";
+import { PlainNavLogo, SectionNav } from "@/components/navbar/SectionNav";
 
 export async function Navbar() {
   // Same check the pages use, so an unverified account doesn't show "Log out"
@@ -21,18 +22,22 @@ export async function Navbar() {
       </div>
       {/* Full height of the bar, so the MLH badge's slot starts at the very top of the screen. */}
       <div className="flex shrink-0 items-center gap-2 self-stretch sm:gap-4">
-        <nav aria-label="Page sections" className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex">
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} className="text-md font-medium whitespace-nowrap text-neutral-900">
-              {link.label}
-            </Link>
-          ))}
-          {isSignedIn && (
-            <Link href="/dashboard?tab=schedule" className="text-md font-medium whitespace-nowrap text-neutral-900">
-              Dashboard
-            </Link>
-          )}
-        </nav>
+        {/* After the meadow the homepage hangs these links on its honey tag instead. */}
+        <SectionNav isSignedIn={isSignedIn}>
+          <nav aria-label="Page sections" data-plain-links className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 md:flex">
+            <PlainNavLogo />
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} className="text-md font-medium whitespace-nowrap text-neutral-900">
+                {link.label}
+              </Link>
+            ))}
+            {isSignedIn && (
+              <Link href="/dashboard?tab=schedule" className="text-md font-medium whitespace-nowrap text-neutral-900">
+                Dashboard
+              </Link>
+            )}
+          </nav>
+        </SectionNav>
         {isSignedIn ? (
           <>
             {!hasApplied && (
