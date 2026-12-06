@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
-// import { DashboardLoadTiming } from "@/components/dashboard/DashboardLoadTiming";
+import { DashboardLoadTiming } from "@/components/dashboard/DashboardLoadTiming";
 import { Navbar } from "@/components/navbar/Navbar";
 import MobileNavMenu from "@/components/navbar/MobileNavMenu";
 import NavbarShell from "@/components/navbar/NavbarShell";
@@ -74,9 +74,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         {/* Picks the homepage intro phase before first paint. See decideScript.ts. */}
         <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE_SCRIPT }} />
-        {/* <Suspense fallback={null}>
+        <Suspense fallback={null}>
           <DashboardLoadTiming />
-        </Suspense> */}
+        </Suspense>
         <NavbarShell>
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />

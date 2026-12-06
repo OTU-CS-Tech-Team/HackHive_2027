@@ -4,10 +4,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 
-export async function createClient() {
-  // Session checks compare token expiry to Date.now(), so they must run per
-  // request; otherwise cacheComponents prerenders past cookies() and errors.
-  await connection();
+async function createCookieClient() {
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -31,6 +28,18 @@ export async function createClient() {
       },
     }
   );
+}
+
+export async function createClient() {
+  // Session checks compare token expiry to Date.now(), so they must run per
+  // request; otherwise cacheComponents prerenders past cookies() and errors.
+  await connection();
+  return createCookieClient();
+}
+
+/** Cookie session client for `'use cache: private'` — must not call `connection()`. */
+export async function createSessionClient() {
+  return createCookieClient();
 }
 
 export function createServiceClient() {
