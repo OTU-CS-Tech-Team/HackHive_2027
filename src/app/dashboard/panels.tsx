@@ -291,12 +291,6 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
   const emergency = full.emergency;
   return (
     <>
-      {!emergency && (
-        <p className="mb-6 rounded border border-amber-300 bg-amber-50 p-3">
-          Add an emergency contact below before the event. Organizers only see it if they need to.
-        </p>
-      )}
-
       <div className="mb-6">
         <section className={card}>
           <h3 className="text-lg font-semibold">Points</h3>
