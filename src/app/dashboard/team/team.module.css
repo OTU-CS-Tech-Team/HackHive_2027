@@ -2,26 +2,14 @@
 .container { max-width:1200px; margin:0 auto; }
 .back { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding-block:0.35rem; font-size:.85rem; color:var(--muted); text-decoration:none; }
 .back:hover { color:var(--ink); }
+.pageHead { margin-bottom:1.5rem; }
+.pageTitle { margin:0; font-size:1.75rem; line-height:1.15; letter-spacing:-.03em; font-weight:700; }
+.pageSubtitle { margin:.4rem 0 0; max-width:36rem; font-size:.95rem; color:var(--muted); }
 .hero { display:flex; align-items:center; justify-content:space-between; gap:2rem; margin-bottom:1.5rem; }
-.discoveryHero { position:relative; overflow:hidden; min-height:190px; padding:1.4rem 1.75rem; background:#211c12; color:#fff8e9; border-radius:14px; }
 .hero h1 { margin:.45rem 0; font-size:1.9rem; line-height:1.2; letter-spacing:-.03em; font-weight:700; }
 .hero p { max-width:36rem; font-size:.94rem; color:var(--muted); }
-.discoveryHero p { color:#d8cbb0; }
 .eyebrow { display:flex; align-items:center; gap:.6rem; font-size:.7rem; font-weight:700; letter-spacing:.12em; }
 .eyebrow span { width:6px; height:6px; border-radius:50%; background:#e5bd63; }
-.discoveryHero .eyebrow { color:#e6c578; }
-.hiveAnimation { position:relative; flex-shrink:0; width:280px; height:160px; }
-.hiveScene { position:absolute; inset:0; color:#d9b768; }
-.hiveScene svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-.shimmerAcross { animation:shimmerAcross 4.2s linear infinite; }
-.hiveScene[data-motion=paused] .shimmerAcross { animation-play-state:paused; }
-@keyframes shimmerAcross {
-  from { transform:translate(-170px,-35px) rotate(-30deg); }
-  to { transform:translate(170px,35px) rotate(-30deg); }
-}
-@media(prefers-reduced-motion:reduce) {
-  .hiveScene .shimmerAcross { animation:none; opacity:0; }
-}
 .ownPanel { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; margin-bottom:1.25rem; background:white; border:1px solid var(--line); border-radius:12px; }
 .ownIdentity { display:flex; align-items:center; gap:.85rem; min-width:0; }
 .ownName { font-size:.93rem; font-weight:650; }
@@ -153,10 +141,8 @@
   .hero { gap:1rem; margin-bottom:1.1rem; }
   .hero h1 { font-size:1.65rem; }
   .hero p { font-size:.88rem; }
-  .discoveryHero { min-height:165px; padding:1.25rem; }
-  .discoveryHero>div:first-child { position:relative; z-index:1; }
-  .discoveryHero .eyebrow { font-size:.6rem; letter-spacing:.08em; }
-  .discoveryHero>.hiveAnimation { position:absolute; right:-65px; top:8px; width:200px; height:150px; opacity:.18; }
+  .pageTitle { font-size:1.5rem; }
+  .pageSubtitle { font-size:.88rem; }
   .ownPanel { padding:.9rem; gap:.9rem; }
   .ownName { font-size:.85rem; }
   .ownIdentity .avatar { width:42px; height:46px; }
@@ -216,7 +202,6 @@
   border-radius: 0.85rem;
   backdrop-filter: none;
 }
-.discoveryHero { border-radius: 1.25rem; }
 .chip, .badge, .count, .role { border-radius: 9999px; }
 
 @media (max-width: 700px) {
@@ -231,12 +216,6 @@
   background: rgb(255 255 255 / 0.48);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   backdrop-filter: blur(12px) saturate(1.2);
-}
-.discoveryHero {
-  border-color: rgb(255 248 233 / 0.25);
-  background: rgb(33 28 18 / 0.72);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-  backdrop-filter: blur(14px) saturate(1.15);
 }
 :is(.search, .selectTrigger, .form input:not([type=checkbox]), .form textarea, .textarea, .choice, .close) {
   background: rgb(255 255 255 / 0.68);
@@ -281,17 +260,11 @@
 .avatar[data-tone='2'] { background: rgb(245 234 203 / 0.7); }
 .feedback[role=alert] { background: rgb(255 242 239 / 0.78); }
 
-/* Keep the waterfall visible; reserve the solid surface for the title banner. */
+/* Keep the waterfall visible behind the teammate finder. */
 .container {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.discoveryHero {
-  border-color: #000;
-  background: #000;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
