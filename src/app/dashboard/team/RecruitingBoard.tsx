@@ -77,6 +77,7 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
           <label>Team goal<SelectControl label="Team goal" name="goal" defaultValue={editor?.goal ?? 'both'} options={Object.entries(TEAM_GOALS).map(([value,label])=>({value,label}))} /></label>
           <label>Team size limit<SelectControl label="Team size limit" name="capacity" defaultValue={String(editor?.capacity ?? 4)} options={[2,3,4].map(size=>({value:String(size),label:`Up to ${size} people`}))} /></label>
         </div>
+        <label>How many more people do you need?<SelectControl label="How many more people do you need?" name="spots_needed" defaultValue={editor?.spots_needed != null ? String(editor.spots_needed) : ''} options={[{value:'',label:'Choose…'},{value:'1',label:'1 more'},{value:'2',label:'2 more'},{value:'3',label:'3 more'}]} /><span className={styles.small}>Required when you publish or save a team post.</span></label>
         <label>Recruitment<SelectControl label="Recruitment" name="status" defaultValue={editor?.status ?? 'recruiting'} options={[{value:'recruiting',label:'Open to teammates'},{value:'closed',label:'Closed — team complete'}]} /></label>
         {renderFeedback()}<button type="submit" className={styles.primary} disabled={pending}>{pending ? 'Saving…' : editor ? 'Save changes' : 'Publish team post'}</button>
       </form>
@@ -87,7 +88,13 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
 function TeamCard({team}: {team: RecruitingTeam}) {
   const slack = safeSlackProfileUrl(team.slack_url ?? null);
   return <article className={styles.card}>
-    <div className={styles.cardMeta}><span className={`${styles.badge} ${team.status === 'closed' ? styles.badgeHidden : ''}`}>{team.status === 'recruiting' ? 'Recruiting' : 'Recruitment closed'}</span><span className={styles.small}>Up to {team.capacity} people</span></div>
+    <div className={styles.cardMeta}>
+      <div className={styles.chipGroup}>
+        <span className={`${styles.badge} ${team.status === 'closed' ? styles.badgeHidden : ''}`}>{team.status === 'recruiting' ? 'Recruiting' : 'Recruitment closed'}</span>
+        {team.spots_needed != null && <span className={styles.badge}>Needs {team.spots_needed} more</span>}
+      </div>
+      <span className={styles.small}>Up to {team.capacity} people</span>
+    </div>
     <h3 className={styles.teamTitle}>{team.name}</h3><p className={styles.bio}>{team.pitch}</p>
     <span className={styles.label}>Looking for</span><div className={styles.chipGroup}>{team.roles_needed.length ? team.roles_needed.map(role => <span className={`${styles.chip} ${styles.role}`} key={role}>{role}</span>) : <span className={styles.small}>Open to different strengths</span>}</div>
     <span className={styles.label}>Interests & goal</span><div className={styles.chipGroup}>{team.interests.map(value => <span className={styles.chip} key={value}>{value}</span>)}<span className={styles.chip}>{TEAM_GOALS[team.goal]}</span></div>

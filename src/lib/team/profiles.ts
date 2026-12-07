@@ -24,6 +24,7 @@ export type RecruitingTeam = {
   id: string; owner_id: string; name: string; pitch: string; roles_needed: string[];
   interests: string[]; goal: TeamGoal; capacity: number; status: 'recruiting' | 'closed'; created_at: string;
   slack_url?: string | null;
+  spots_needed?: number | null;
 };
 export type TeamMember = { id: string; team_id: string; user_id: string; display_name: string };
 export type TeamDirectoryData = {

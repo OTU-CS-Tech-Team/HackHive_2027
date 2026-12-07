@@ -42,10 +42,19 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
     const results = await Promise.all([
       allPages<Bookmark>(offset => session.from('teammate_bookmarks').select('id,target_id,saved', { count: 'exact' }).eq('owner_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),
       allPages<RecruitingTeam>(async offset => {
-        const columns = 'id,owner_id,name,pitch,roles_needed,interests,goal,capacity,status,created_at';
-        const query = (includeContact: boolean) => session.from('recruiting_teams').select(columns + (includeContact ? ',slack_url' : ''), { count: 'exact' }).order('id').range(offset, offset + PAGE_SIZE - 1);
-        const result = await query(recruitingReady);
-        if (['42703', 'PGRST204'].includes(result.error?.code ?? '')) { recruitingReady = false; return query(false); }
+        const base = 'id,owner_id,name,pitch,roles_needed,interests,goal,capacity,status,created_at';
+        const query = (columns: string) => session.from('recruiting_teams').select(columns, { count: 'exact' }).order('id').range(offset, offset + PAGE_SIZE - 1);
+        let columns = recruitingReady ? `${base},slack_url,spots_needed` : `${base},spots_needed`;
+        let result = await query(columns);
+        if (['42703', 'PGRST204'].includes(result.error?.code ?? '') && columns.includes('spots_needed')) {
+          columns = columns.replace(',spots_needed', '');
+          result = await query(columns);
+        }
+        if (['42703', 'PGRST204'].includes(result.error?.code ?? '') && columns.includes('slack_url')) {
+          recruitingReady = false;
+          columns = base;
+          result = await query(columns);
+        }
         return result;
       }),
       allPages<TeamMember>(offset => session.from('team_memberships').select('id,team_id,user_id,display_name', { count: 'exact' }).eq('user_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),

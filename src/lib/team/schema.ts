@@ -23,6 +23,7 @@ export const recruitingTeamSchema = z.object({
   name: z.string().trim().min(2, 'Give your team a name.').max(60),
   pitch: z.string().trim().min(10, 'Describe your idea in at least 10 characters.').max(500),
   roles_needed: roleArray, interests: tagArray, goal, capacity: z.coerce.number().int().min(2).max(4),
+  spots_needed: z.coerce.number().int().min(1, 'Choose how many more people you need.').max(3),
   status: z.enum(['recruiting', 'closed']),
   slack_url: slack.refine(value => !!value, 'Add a Slack member-profile link so hackers can contact you.'),
 });
@@ -43,6 +44,7 @@ export function recruitingInput(form: FormData) {
   return {
     name: value(form, 'name'), pitch: value(form, 'pitch'), roles_needed: form.getAll('roles_needed'),
     interests: tags(value(form, 'interests')), goal: value(form, 'goal'),
-    capacity: value(form, 'capacity'), status: value(form, 'status'), slack_url: value(form, 'slack_url'),
+    capacity: value(form, 'capacity'), spots_needed: value(form, 'spots_needed'),
+    status: value(form, 'status'), slack_url: value(form, 'slack_url'),
   };
 }
