@@ -7,7 +7,6 @@ import { beeRecord } from "@/lib/avatar";
 import { PASSPORT_HREF } from "@/lib/dashboard-tabs";
 import { createClient } from "@/lib/supabase/server";
 import { parseSlackProfileUrl } from "@/lib/team/profiles";
-import { LISTING_COLUMNS, teammateListingIssue } from "@/lib/team/listing";
 
 // The page hides these tabs, but actions can be called directly, so check here too.
 async function requireHubUser() {
@@ -49,18 +48,8 @@ function webUrl(formData: FormData, key: string) {
 export async function saveProfile(formData: FormData) {
   const { supabase, user } = await requireHubUser();
   try {
-    // Listing yourself is part of the teammate finder: accepted hackers (and admins) only.
-    // Judges, mentors and volunteers don't see the checkbox; a stray "on" from them is dropped.
-    const wantsListing = formData.get("looking_for_team") === "on";
-    const lookingForTeam = wantsListing && (await supabase.rpc("has_hub_access")).data === true;
-    if (lookingForTeam) {
-      const { data: current, error } = await supabase.from("profiles").select(LISTING_COLUMNS).eq("id", user.id).maybeSingle();
-      if (error || !current) return "Your teammate profile could not be checked. Try again later.";
-      const issue = teammateListingIssue({ ...current, full_name: text(formData, "full_name"),
-        ...(formData.has("slack_url") ? { slack_url: parseSlackProfileUrl(String(formData.get("slack_url") ?? "")) } : {}),
-      });
-      if (issue) return `${issue} Open Edit your teammate profile to finish your card.`;
-    }
+    // Personal info only. Looking-for-group discoverability is edited on the
+    // teammate profile page, so never touch looking_for_team here.
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -70,7 +59,6 @@ export async function saveProfile(formData: FormData) {
         github_url: webUrl(formData, "github_url"),
         instagram_url: webUrl(formData, "instagram_url"),
         ...(formData.has("slack_url") ? { slack_url: parseSlackProfileUrl(String(formData.get("slack_url") ?? "")) } : {}),
-        looking_for_team: lookingForTeam,
       })
       .eq("id", user.id);
     if (error) return error.message;

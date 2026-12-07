@@ -289,7 +289,6 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
   if (!full) return null;
   const profile = full.profile;
   const emergency = full.emergency;
-  const teamFinder = hub.allowed.includes("team");
   return (
     <>
       {!emergency && (
@@ -326,9 +325,6 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
-          {teamFinder && (
-            <p className={`mb-4 ${muted}`}><Link href="/dashboard/team/profile" className="underline">Edit your teammate profile</Link> to add skills, project ideas, and the roles you&apos;re looking for.</p>
-          )}
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
               Name
@@ -354,12 +350,6 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
               Slack profile (optional)
               <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
             </label>
-            {teamFinder && (
-              <label className="flex items-center gap-2">
-                <input name="looking_for_team" type="checkbox" defaultChecked={profile?.looking_for_team ?? false} />
-                I&apos;m looking for teammates (shows your profile and provided social links to other hackers)
-              </label>
-            )}
           </ActionForm>
         </section>
 
