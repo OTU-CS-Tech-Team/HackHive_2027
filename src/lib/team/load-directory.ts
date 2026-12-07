@@ -8,6 +8,7 @@ const LEGACY_COLUMNS = 'id,full_name,school,avatar_url,github_url,linkedin_url,i
 export const PROFILE_COLUMNS = `${LEGACY_COLUMNS},team_bio,team_skills,team_roles,team_seeking,team_interests,team_goal,team_experience,team_found,team_confirmed_at`;
 const PAGE_SIZE = 500;
 type PageResult = { data: unknown[] | null; count: number | null; error: unknown };
+type DirectoryRow = TeamProfileRow & { total_count?: number | string | null };
 async function allPages<T>(query: (offset: number) => PromiseLike<PageResult>): Promise<T[] | null> {
   const rows: T[] = [];
   for (let offset = 0; ;) {
@@ -18,6 +19,28 @@ async function allPages<T>(query: (offset: number) => PromiseLike<PageResult>): 
     if (offset >= count) return rows;
     if (!data.length) return null;
   }
+}
+async function loadDirectoryPages(
+  session: SupabaseClient,
+  columns: string,
+  userId: string,
+): Promise<TeamProfileRow[] | null> {
+  const first = await session.rpc('teammate_directory', { p_offset: 0, p_limit: PAGE_SIZE });
+  if ((first.error as { code?: string } | null)?.code === 'PGRST202') {
+    // Privacy RPC not applied yet; keep the pre-migration directory query.
+    return allPages<TeamProfileRow>(offset => session.from('profiles').select(columns, { count: 'exact' })
+      .eq('looking_for_team', true).neq('id', userId).order('id').range(offset, offset + PAGE_SIZE - 1));
+  }
+  if (first.error) return null;
+  return allPages<TeamProfileRow>(async offset => {
+    const { data, error } = offset === 0
+      ? first
+      : await session.rpc('teammate_directory', { p_offset: offset, p_limit: PAGE_SIZE });
+    if (error) return { data: null, count: null, error };
+    const rows = (data ?? []) as DirectoryRow[];
+    if (!rows.length) return { data: [], count: offset === 0 ? 0 : offset, error: null };
+    return { data: rows, count: Number(rows[0].total_count ?? 0), error: null };
+  });
 }
 export async function loadTeamDirectory(existing?: { session: SupabaseClient; user: { id: string } }): Promise<({ ok: true } & TeamDirectoryData) | { ok: false }> {
   const access = existing ? { ok: true as const, session: existing.session, user: existing.user } : await requireTeamAccess();
@@ -33,8 +56,8 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
   }
   if (ownResult.error || !ownResult.data) return { ok: false };
   const own = ownResult.data as unknown as TeamProfileRow;
-  const profiles = await allPages<TeamProfileRow>(offset => session.from('profiles').select(columns, { count: 'exact' })
-    .eq('looking_for_team', true).neq('id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1));
+  // Other hackers' cards come from teammate_directory(), never a direct profiles select.
+  const profiles = await loadDirectoryPages(session, columns, user.id);
   if (!profiles) return { ok: false };
   let bookmarks: Bookmark[] = [], teams: RecruitingTeam[] = [], members: TeamMember[] = [];
   let recruitingReady = upgraded;
