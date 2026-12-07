@@ -157,7 +157,7 @@ export function Passport({
   return (
     <div className={`${pixel.variable} ${terminal.variable} ${styles.wrap}`}>
       <div className={styles.stage}>
-        <article className={styles.card} aria-label="HackHive passport">
+        <article className={styles.card} aria-label="HackHive Badge">
           <Decos items={CARD_DECOS} />
           <img className={styles.logo} src="/passport/hackhive-logo.png" alt="HackHive" />
 
