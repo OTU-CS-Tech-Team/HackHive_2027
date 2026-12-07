@@ -8,7 +8,7 @@ export const TABS = {
   hunt: "Scavenger hunt",
   shop: "Points shop",
   bee: "Your bee",
-  // Last sidebar item: Profile hosts Passport + Personal info as nested views.
+  // Last sidebar item: Profile hosts HackHive Badge + Personal info as nested views.
   profile: "Profile",
 } as const;
 
@@ -16,7 +16,7 @@ export type Tab = keyof typeof TABS;
 
 export const PROFILE_VIEWS = {
   info: "Personal info",
-  passport: "Passport",
+  passport: "HackHive Badge",
 } as const;
 
 export type ProfileView = keyof typeof PROFILE_VIEWS;

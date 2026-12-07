@@ -380,7 +380,7 @@ export function BeePanel({ full }: { full: FullHub }) {
       <p role="alert">
         Your wardrobe couldn&apos;t be loaded.{" "}
         <Link href={PASSPORT_HREF} className="underline">
-          Back to your passport
+          Back to your HackHive Badge
         </Link>
       </p>
     );

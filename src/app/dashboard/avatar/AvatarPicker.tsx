@@ -46,7 +46,7 @@ export function AvatarPicker({ saved, savedName }: { saved: Avatar; savedName: s
         </button>
         <Link href={PASSPORT_HREF} className={styles.back}>
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to passport
+          Back to HackHive Badge
         </Link>
         <p role="status" className={styles.message}>
           {message}
