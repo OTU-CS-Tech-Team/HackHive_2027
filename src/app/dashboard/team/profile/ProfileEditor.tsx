@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { TEAM_GOALS, TEAM_ROLES, tags, safeWebUrl, safeSlackProfileUrl, type TeamProfile } from '@/lib/team/profiles';
@@ -21,7 +22,7 @@ export function ProfileEditor({ own, listed, hasTeam, returnTo }: { own: TeamPro
   const preview = { ...draft, name: draft.name || 'Your name', avatarUrl: own.avatarUrl,
     githubUrl: safeWebUrl(draft.githubUrl), linkedinUrl: safeWebUrl(draft.linkedinUrl), instagramUrl: safeWebUrl(draft.instagramUrl), slackUrl: safeSlackProfileUrl(draft.slackUrl) };
   return <>
-    <Link href={returnTo} className={styles.back}>Back to teammate finder</Link>
+    <Link href={returnTo} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Back to teammate finder</Link>
     <header className={styles.hero}><div><div className={styles.eyebrow}><span />YOUR TEAMMATE PROFILE</div><h1>Your place in the hive</h1><p>Add your skills and what you want to build. Your email stays out of the directory.</p></div></header>
     <div className={styles.editorGrid}>
       <div className={styles.editorPanel}>
