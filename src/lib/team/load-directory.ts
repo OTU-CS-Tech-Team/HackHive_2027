@@ -44,17 +44,17 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
       allPages<RecruitingTeam>(async offset => {
         const base = 'id,owner_id,name,pitch,roles_needed,interests,goal,capacity,status,created_at';
         const query = (columns: string) => session.from('recruiting_teams').select(columns, { count: 'exact' }).order('id').range(offset, offset + PAGE_SIZE - 1);
-        let columns = recruitingReady ? `${base},slack_url,spots_needed` : `${base},spots_needed`;
-        let result = await query(columns);
-        if (['42703', 'PGRST204'].includes(result.error?.code ?? '') && columns.includes('spots_needed')) {
-          columns = columns.replace(',spots_needed', '');
+        const attempts = recruitingReady
+          ? [`${base},slack_url,spots_needed`, `${base},slack_url`, `${base},spots_needed`, base]
+          : [`${base},spots_needed`, base];
+        let used = attempts[0];
+        let result = await query(used);
+        for (const columns of attempts.slice(1)) {
+          if (!['42703', 'PGRST204'].includes((result.error as { code?: string } | null)?.code ?? '')) break;
+          used = columns;
           result = await query(columns);
         }
-        if (['42703', 'PGRST204'].includes(result.error?.code ?? '') && columns.includes('slack_url')) {
-          recruitingReady = false;
-          columns = base;
-          result = await query(columns);
-        }
+        if (!used.includes('slack_url')) recruitingReady = false;
         return result;
       }),
       allPages<TeamMember>(offset => session.from('team_memberships').select('id,team_id,user_id,display_name', { count: 'exact' }).eq('user_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),
