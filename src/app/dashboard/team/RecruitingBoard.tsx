@@ -1,5 +1,5 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TEAM_GOALS, TEAM_ROLES, safeSlackProfileUrl, type TeamDirectoryData, type RecruitingTeam } from '@/lib/team/profiles';
 import { saveRecruitingTeam, leaveTeam, type TeamActionResult } from './actions';
@@ -9,7 +9,7 @@ import { SelectControl } from './SelectControl';
 import { updateTeamQuery } from './team-query';
 import styles from './team.module.css';
 
-export function RecruitingBoard({ data, mine }: { data: TeamDirectoryData; mine: boolean }) {
+export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
   const router = useRouter();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -19,7 +19,7 @@ export function RecruitingBoard({ data, mine }: { data: TeamDirectoryData; mine:
   const myTeam = data.teams.find(team => team.owner_id === data.own.id);
   const legacyTeam = data.teams.find(team => team.id === membership?.team_id);
   const q = params.get('tq') ?? '', role = params.get('trole') ?? '', goal = params.get('tgoal') ?? '';
-  const teams = data.teams.filter(team => team.status === 'recruiting' &&
+  const teams = data.teams.filter(team => team.status === 'recruiting' && team.owner_id !== data.own.id &&
     (!role || team.roles_needed.includes(role)) && (!goal || team.goal === goal) &&
     `${team.name} ${team.pitch} ${team.roles_needed.join(' ')} ${team.interests.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
   const act = (work: () => Promise<TeamActionResult>, onSuccess?: () => void) => {
@@ -31,36 +31,42 @@ export function RecruitingBoard({ data, mine }: { data: TeamDirectoryData; mine:
   };
   const start = () => { setFeedback(null); setEditor(null); };
   const renderFeedback = () => feedback && <p role={feedback.ok ? 'status' : 'alert'} className={styles.feedback}>{feedback.message}</p>;
+
+  useEffect(() => {
+    if (!myTeam || params.get('focus') !== 'mine') return;
+    const node = document.getElementById('own-team-post');
+    node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [myTeam, params]);
+
   return <section aria-labelledby="recruiting-heading">
-    <div className={styles.sectionHead}><div><h2 id="recruiting-heading">{mine ? 'Your team post' : 'Teams recruiting'}</h2><p className={styles.small}>{mine ? 'Keep your open roles and Slack contact up to date.' : 'Find an idea you like. Message the team directly on Slack.'}</p></div>
+    <div className={styles.sectionHead}><div><h2 id="recruiting-heading">Team posts</h2><p className={styles.small}>Find an idea you like. Message the team directly on Slack.</p></div>
       {!membership && !myTeam && <button type="button" className={styles.primary} disabled={!data.recruitingReady} onClick={start}>Post your team</button>}
-      {!mine && myTeam && <button type="button" className={styles.secondary} onClick={() => updateTeamQuery({view:'mine'})}>Edit your post</button>}
+      {myTeam && <button type="button" className={styles.secondary} onClick={() => { setFeedback(null); setEditor(myTeam); }}>Edit your post</button>}
     </div>
     {!data.recruitingReady && <p className={styles.notice}>Team contact links are being updated. Hacker profiles and saved profiles are still available.</p>}
     {editor === undefined && renderFeedback()}
-    {mine ? <>
-      {myTeam ? <>
-        <div className={styles.singleCard}><TeamCard team={myTeam} /></div>
-        <div className={`${styles.inlineActions} mt-4`}>
-          <button type="button" className={styles.secondary} disabled={pending || !data.recruitingReady} onClick={() => { setFeedback(null); setEditor(myTeam); }}>Edit team post</button>
-          <button type="button" className={styles.danger} disabled={pending} onClick={() => { if (window.confirm('Remove this recruitment post from the directory?')) act(() => leaveTeam(myTeam.id, true)); }}>Remove post</button>
+    {myTeam ? <div id="own-team-post" className={styles.pinnedPost}>
+      <div className={styles.pinnedHead}><h3 className={styles.pinnedLabel}>Your team post</h3>
+        <div className={styles.inlineActions}>
+          <button type="button" className={styles.secondary} disabled={pending || !data.recruitingReady} onClick={() => { setFeedback(null); setEditor(myTeam); }}>Edit</button>
+          <button type="button" className={styles.danger} disabled={pending} onClick={() => { if (window.confirm('Remove this recruitment post from the directory?')) act(() => leaveTeam(myTeam.id, true)); }}>Remove</button>
         </div>
-        <p className={`${styles.small} mt-4`}>When you have your teammates, edit the post and close recruitment.</p>
-      </> : legacyTeam ? <div className={styles.empty}><h3>You&apos;re on {legacyTeam.name}</h3><p>You can contact other teams on Slack. Leave your existing roster here if you want to publish a new team post.</p><button type="button" className={styles.secondary} disabled={pending} onClick={() => act(() => leaveTeam(legacyTeam.id))}>Leave existing roster</button></div> : <div className={styles.empty}><h3>Looking for people to join your idea?</h3><p>Post your project and the roles you need. Interested hackers will contact you on Slack.</p><button type="button" className={styles.primary} disabled={!data.recruitingReady} onClick={start}>Post your team</button></div>}
-    </> : <>
-      <div className={`${styles.searchRow} ${styles.teamFilters}`}>
-        <label className={styles.search}><Icon name="search" /><span className={styles.srOnly}>Search recruiting teams</span><input type="search" maxLength={100} placeholder="Search projects, interests, or roles" value={q} onChange={e => updateTeamQuery({tq:e.target.value || null})} /></label>
-        <div className={styles.sort}><SelectControl label="Open role" value={role} onValueChange={value => updateTeamQuery({trole:value || null})} options={[{value:'',label:'Any open role'},...TEAM_ROLES.map(value=>({value,label:value}))]} /></div>
-        <div className={styles.sort}><SelectControl label="Team goal" value={goal} onValueChange={value => updateTeamQuery({tgoal:value || null})} options={[{value:'',label:'Any goal'},...Object.entries(TEAM_GOALS).map(([value,label])=>({value,label}))]} /></div>
       </div>
-      <p className={`${styles.small} mb-4`} role="status">{teams.length} {teams.length === 1 ? 'team' : 'teams'} recruiting</p>
-      {teams.length ? <div className={styles.grid}>{teams.map(team => <TeamCard key={team.id} team={team} />)}</div> : <div className={styles.empty}><h3>{q || role || goal ? 'No teams match these filters' : 'No teams are recruiting yet'}</h3><p>{q || role || goal ? 'Try a different role or broaden your search.' : 'Start with your idea and let other hackers find you.'}</p>
-        {(q || role || goal) && <button type="button" className={styles.secondary} onClick={() => updateTeamQuery({tq:null,trole:null,tgoal:null})}>Clear filters</button>}
-      </div>}
-    </>}
+      <TeamCard team={myTeam} />
+    </div> : legacyTeam ? <div className={styles.empty}><h3>You&apos;re on {legacyTeam.name}</h3><p>You can contact other teams on Slack. Leave your existing roster here if you want to publish a new team post.</p><button type="button" className={styles.secondary} disabled={pending} onClick={() => act(() => leaveTeam(legacyTeam.id))}>Leave existing roster</button></div> : null}
+    <div className={`${styles.searchRow} ${styles.teamFilters}`}>
+      <label className={styles.search}><Icon name="search" /><span className={styles.srOnly}>Search recruiting teams</span><input type="search" maxLength={100} placeholder="Search projects, interests, or roles" value={q} onChange={e => updateTeamQuery({tq:e.target.value || null})} /></label>
+      <div className={styles.sort}><SelectControl label="Open role" value={role} onValueChange={value => updateTeamQuery({trole:value || null})} options={[{value:'',label:'Any open role'},...TEAM_ROLES.map(value=>({value,label:value}))]} /></div>
+      <div className={styles.sort}><SelectControl label="Team goal" value={goal} onValueChange={value => updateTeamQuery({tgoal:value || null})} options={[{value:'',label:'Any goal'},...Object.entries(TEAM_GOALS).map(([value,label])=>({value,label}))]} /></div>
+    </div>
+    <p className={`${styles.small} mb-4`} role="status">{teams.length} {teams.length === 1 ? 'team' : 'teams'} recruiting</p>
+    {teams.length ? <div className={styles.grid}>{teams.map(team => <TeamCard key={team.id} team={team} />)}</div> : <div className={styles.empty}><h3>{q || role || goal ? 'No teams match these filters' : myTeam ? 'No other teams are recruiting yet' : 'No teams are recruiting yet'}</h3><p>{q || role || goal ? 'Try a different role or broaden your search.' : 'Start with your idea and let other hackers find you.'}</p>
+      {(q || role || goal) && <button type="button" className={styles.secondary} onClick={() => updateTeamQuery({tq:null,trole:null,tgoal:null})}>Clear filters</button>}
+      {!myTeam && !legacyTeam && !membership && !(q || role || goal) && <button type="button" className={styles.primary} disabled={!data.recruitingReady} onClick={start}>Post your team</button>}
+    </div>}
     {editor !== undefined && <Modal title={editor ? 'Edit team post' : 'Post your team'} onClose={() => setEditor(undefined)}>
       <p className={`${styles.small} mb-4`}>Share your idea and open roles. Arrange your team on Slack, then close the post when you&apos;re ready.</p>
-      <form className={styles.form} onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); act(() => saveRecruitingTeam(form), () => { setEditor(undefined); updateTeamQuery({view:'mine'}); }); }}>
+      <form className={styles.form} onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); act(() => saveRecruitingTeam(form), () => { setEditor(undefined); updateTeamQuery({view:'teams'}); }); }}>
         {editor && <input type="hidden" name="id" value={editor.id} />}
         <label>Team name<input name="name" required minLength={2} maxLength={60} defaultValue={editor?.name ?? ''} /></label>
         <label>Project idea<textarea name="pitch" required minLength={10} maxLength={500} defaultValue={editor?.pitch ?? ''} placeholder="What are you building, and who would you like to build it with?" /></label>

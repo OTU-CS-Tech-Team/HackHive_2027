@@ -79,6 +79,10 @@
 .confirmed { color:#7a6c54; font-size:.7rem; }
 .contactMissing { display:flex; align-items:center; justify-content:center; min-height:44px; border:1px dashed #ddcba4; border-radius:8px; color:#776b56; font-size:.8rem; }
 .singleCard { max-width:540px; }
+.pinnedPost { margin-bottom:1.5rem; }
+.pinnedHead { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.75rem; }
+.pinnedLabel { margin:0; font-size:.95rem; font-weight:650; letter-spacing:-.01em; }
+.pinnedPost .card { max-width:540px; }
 .loadMore { display:flex; flex-direction:column; align-items:center; gap:.5rem; margin-top:1.75rem; }
 .empty { padding:2.5rem 1.25rem; border:1px dashed #d3b97d; border-radius:14px; background:#fffdf7; text-align:center; }
 .empty h3 { font-size:1.15rem; font-weight:650; }
