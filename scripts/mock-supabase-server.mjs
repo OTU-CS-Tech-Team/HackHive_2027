@@ -73,6 +73,9 @@ const TABLES = {
   checkin_tokens: [],
   sponsors: [],
   speakers_judges: [],
+  teammate_bookmarks: [],
+  recruiting_teams: [],
+  team_memberships: [],
 };
 
 function sleep(ms) {
