@@ -121,7 +121,8 @@ describe('teammate directory privacy', () => {
 
   it('returns only safe directory columns through teammate_directory', async () => {
     await asUser(2);
-    const result = await db.query(`select * from public.teammate_directory(0, 500);`);
+    type DirectoryRow = { id: string; full_name: string; school: string; total_count: number | string };
+    const result = await db.query<DirectoryRow>(`select * from public.teammate_directory(0, 500);`);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
       id: user(1),

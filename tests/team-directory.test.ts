@@ -41,7 +41,8 @@ function setup(legacy: boolean, missingContact = false, incomplete = false) {
       const offset = Number(args.p_offset ?? 0);
       const limit = Number(args.p_limit ?? 500);
       const page = profiles.slice(offset, offset + limit).map(profile => {
-        const { email: _email, looking_for_team: _looking, ...safe } = profile;
+        const { email, looking_for_team, ...safe } = profile;
+        void email; void looking_for_team;
         return { ...safe, total_count: profiles.length };
       });
       ranges.push([offset, offset + limit - 1]);
