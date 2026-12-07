@@ -222,7 +222,7 @@ export function DashboardFrame({
       {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
         data-panel
-        className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
+        className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${beeTheme ? "border-white/15 text-white" : "border-neutral-200"}`}>

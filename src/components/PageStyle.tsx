@@ -30,7 +30,8 @@ export function HideSiteNavbar() {
 // should blend into a full-bleed background (homepage meadow, dashboard waterfall).
 // On the homepage, the sky glass only shows for data-chapter "hero" (or none yet
 // before NavbarChapters runs); later chapters hang links on the honey tag instead.
-// Dashboard has no data-chapter, so :not([data-chapter]) keeps the glass visible.
+// Dashboard has no data-chapter, so :not([data-chapter]) keeps the glass visible —
+// pair with DASHBOARD_NAV_SKY_CSS so non-Schedule tabs can opt out (see that export).
 export const TRANSPARENT_NAVBAR_CSS = `
 html [data-navbar-shell] { background: transparent; }
 html [data-navbar-shell]:is(:not([data-chapter]), [data-chapter="hero"])::before {
@@ -44,4 +45,19 @@ html [data-navbar-shell]:is(:not([data-chapter]), [data-chapter="hero"])::before
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+}`;
+
+// Dashboard-only: the sky glass blurs whatever sits under the bar. That looks right
+// over waterfall-top (Schedule) and the homepage meadow, but over darker/busier
+// dashboard backdrops (hunt map, PCB, prize wall, team valley, …) it reads as a
+// hazy dark strip. Keep the glass off unless Schedule sets data-nav-sky="on".
+// Lives in its own PageStyle sheet so homepage Activity caches don't keep matching.
+export const DASHBOARD_NAV_SKY_CSS = `
+html:not([data-nav-sky="on"]) [data-navbar-shell]::before {
+  content: none;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
 }`;
