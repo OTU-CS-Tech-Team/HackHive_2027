@@ -50,9 +50,11 @@ describe('richer teammate profiles', () => {
     expect(teammateProfileSchema.safeParse({ ...valid, team_skills: Array.from({ length: 11 }, (_, index) => String(index)) }).success).toBe(false);
   });
   it('limits team size to the registration limit of four', () => {
-    const input = { name: 'A real idea', pitch: 'An accessible campus guide', roles_needed: ['Backend'], interests: ['Accessibility'], goal: 'learn', capacity: 4, status: 'recruiting', slack_url:'https://demo.slack.com/team/U123ABC' };
+    const input = { name: 'A real idea', pitch: 'An accessible campus guide', roles_needed: ['Backend'], interests: ['Accessibility'], goal: 'learn', capacity: 4, spots_needed: 2, status: 'recruiting', slack_url:'https://demo.slack.com/team/U123ABC' };
     expect(recruitingTeamSchema.safeParse(input).success).toBe(true);
     expect(recruitingTeamSchema.safeParse({ ...input, capacity: 5 }).success).toBe(false);
+    expect(recruitingTeamSchema.safeParse({ ...input, spots_needed: 4 }).success).toBe(false);
+    expect(recruitingTeamSchema.safeParse({ ...input, spots_needed: '' }).success).toBe(false);
     expect(recruitingTeamSchema.safeParse({ ...input, pitch: '' }).success).toBe(false);
     expect(recruitingTeamSchema.safeParse({ ...input, slack_url: '' }).success).toBe(false);
     expect(recruitingTeamSchema.safeParse({ ...input, slack_url: 'https://slack.com.evil.test/team/U123ABC' }).success).toBe(false);
