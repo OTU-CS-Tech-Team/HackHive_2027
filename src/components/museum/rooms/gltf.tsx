@@ -7,7 +7,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
-  Texture,
   Vector3,
   type Group,
   type Material,
@@ -147,7 +146,7 @@ export function disposeObjectMaterials(root: Object3D) {
 
 /** Dispose geometries, materials, and texture maps on a cached GLTF tree. */
 export function disposeObjectTree(root: Object3D) {
-  const textures = new Set<Texture>();
+  const textures = new Set<{ dispose: () => void }>();
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     node.geometry?.dispose?.();
@@ -155,7 +154,9 @@ export function disposeObjectTree(root: Object3D) {
     for (const material of materials) {
       if (!material) continue;
       for (const value of Object.values(material)) {
-        if (value instanceof Texture) textures.add(value);
+        if (value && typeof value === "object" && "isTexture" in value && typeof value.dispose === "function") {
+          textures.add(value as { dispose: () => void });
+        }
       }
       material.dispose?.();
     }
