@@ -184,9 +184,9 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   );
 }
 
-export function Banner({ theme: _theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  /** Navy fabric — readable on navy walls via cream trim, not a blue glow. */
-  const cloth = "#1b2a4a";
+export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  /** Navy fabric — darker than `theme.walls` so it still reads on the classic room. */
+  const cloth = theme.style === "classic" ? "#1b2a4a" : "#1b2a4a";
   const trim = "#e8e0d0";
   return (
     <group position={position}>
