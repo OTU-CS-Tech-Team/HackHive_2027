@@ -72,9 +72,9 @@ export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
 
 /** Hit areas for reduced-motion stills (percent of the honeycomb still frame). */
 export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string; width: string; height: string }> = {
-  topLeft: { left: "20.0%", top: "1.0%", width: "32.0%", height: "52.0%" },
-  topRight: { left: "46.5%", top: "1.0%", width: "32.0%", height: "52.0%" },
-  bottom: { left: "31.5%", top: "35.0%", width: "35.0%", height: "55.0%" },
+  topLeft: { left: "4.0%", top: "4.0%", width: "48.0%", height: "52.0%" },
+  topRight: { left: "46.0%", top: "4.0%", width: "48.0%", height: "52.0%" },
+  bottom: { left: "20.0%", top: "40.0%", width: "56.0%", height: "54.0%" },
 };
 
 export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];

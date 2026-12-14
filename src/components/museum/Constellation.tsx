@@ -12,8 +12,7 @@ const TOUR_MS = 2000;
 function poster(project: HackHiveProject) {
   return project.thumbnail || (project.youtubeId ? `https://img.youtube.com/vi/${project.youtubeId}/hqdefault.jpg` : null);
 }
-const pct = (value: number, digits = 4) => Number(value.toFixed(digits));
-const at = (point: StarPoint) => ({ left: `${pct(point.x / 10)}%`, top: `${pct(point.y / 8)}%` });
+const at = (point: StarPoint) => ({ left: `${point.x / 10}%`, top: `${point.y / 8}%` });
 const line = (from: StarPoint, to: StarPoint) => `M${from.x} ${from.y}L${to.x} ${to.y}`;
 
 export default function Constellation({ collection, active, revealed, reducedMotion }: {
@@ -34,21 +33,16 @@ export default function Constellation({ collection, active, revealed, reducedMot
   const touring = active && !paused && !watching && !focused && !reducedMotion && projects.length > 1;
   const to = shape.points[selected];
   // Keep neighboring star targets from intercepting each other on small maps.
-  const hitSizes = hosts.map((point, index) => pct(Math.min(100, ...hosts
+  const hitSizes = hosts.map((point, index) => Math.min(100, ...hosts
     .filter((_, other) => other !== index)
-    .map(other => Math.hypot((point.x - other.x) / 10, (point.y - other.y) / 8) * .85)), 6));
+    .map(other => Math.hypot((point.x - other.x) / 10, (point.y - other.y) / 8) * .85)));
   // The hovered (or toured) star lights its own lines and the stars they reach.
   const lit = hovered ?? selected;
   const neighbours = new Set(shape.edges.flatMap(([a, b]) => a === lit ? [b] : b === lit ? [a] : []));
   // Each star flies in from its plan origin; offsets use the map's container units so they track its size.
   const flight = (index: number) => {
     const { from, delay, duration } = plan.stars[index], point = shape.points[index];
-    return {
-      "--dx": `${pct((from.x - point.x) / 10, 6)}cqw`,
-      "--dy": `${pct((from.y - point.y) / 8, 6)}cqh`,
-      "--delay": `${pct(delay, 4)}s`,
-      "--dur": `${pct(duration, 4)}s`,
-    } as CSSProperties;
+    return { "--dx": `${(from.x - point.x) / 10}cqw`, "--dy": `${(from.y - point.y) / 8}cqh`, "--delay": `${delay}s`, "--dur": `${duration}s` } as CSSProperties;
   };
 
   useEffect(() => {

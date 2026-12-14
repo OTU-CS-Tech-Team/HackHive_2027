@@ -184,32 +184,43 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   );
 }
 
-export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const cloth = "#3a6bb5";
+export function Banner({ theme: _theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  /** Navy fabric — readable on navy walls via cream trim, not a blue glow. */
+  const cloth = "#1b2a4a";
+  const trim = "#e8e0d0";
   return (
     <group position={position}>
       <mesh position={[0, 0.72, 0.04]}>
         <boxGeometry args={[0.72, 1.4, 0.05]} />
         <meshStandardMaterial
           color={cloth}
-          emissive="#4a7fd0"
-          emissiveIntensity={0.7}
-          roughness={0.45}
-          metalness={0.05}
+          emissive={cloth}
+          emissiveIntensity={0.12}
+          roughness={0.72}
+          metalness={0.04}
           flatShading
         />
       </mesh>
       <mesh position={[0, 0.9, 0.07]}>
         <boxGeometry args={[0.26, 0.55, 0.02]} />
-        <meshStandardMaterial {...mat("#f5efe4")} />
+        <meshStandardMaterial {...mat(trim)} />
       </mesh>
       <mesh position={[0, 1.42, 0.02]}>
         <boxGeometry args={[0.78, 0.09, 0.09]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.6 })} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.35, roughness: 0.45 })} />
+      </mesh>
+      {/* Side rails + tip so the banner silhouette reads against the wall */}
+      <mesh position={[-0.34, 0.72, 0.05]}>
+        <boxGeometry args={[0.04, 1.4, 0.04]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
+      </mesh>
+      <mesh position={[0.34, 0.72, 0.05]}>
+        <boxGeometry args={[0.04, 1.4, 0.04]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
       </mesh>
       <mesh position={[0, 0.05, 0.04]} rotation={[0, 0, Math.PI / 4]}>
         <boxGeometry args={[0.32, 0.32, 0.04]} />
-        <meshStandardMaterial color={cloth} emissive="#4a7fd0" emissiveIntensity={0.55} flatShading />
+        <meshStandardMaterial color={cloth} emissive={cloth} emissiveIntensity={0.1} roughness={0.72} flatShading />
       </mesh>
     </group>
   );

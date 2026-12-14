@@ -47,14 +47,6 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     notes: "2024. Shades recoloured warm gold.",
   },
   {
-    name: "Arch",
-    author: "CreativeTrio",
-    sourceUrl: "https://poly.pizza/m/UNjhI7hudt",
-    licence: "CC0 (Public Domain)",
-    status: "shipped",
-    notes: "2024. Scaled up from tiny source units; recoloured gold.",
-  },
-  {
     name: "Painting Frame (2024/2025)",
     author: "CreativeTrio",
     sourceUrl: "https://poly.pizza/m/Pi6oReAizt",
@@ -77,14 +69,6 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     licence: "CC-BY (credit required)",
     status: "shipped",
     notes: "2025. Listed in Credits UI.",
-  },
-  {
-    name: "Wall Banner",
-    author: "Quaternius",
-    sourceUrl: "https://poly.pizza/m/dQjx8fBjIl",
-    licence: "CC0 (Public Domain)",
-    status: "shipped",
-    notes: "2025. Recoloured navy.",
   },
   {
     name: "Bench",
@@ -117,6 +101,13 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     licence: "CC0 (Public Domain)",
     status: "shipped",
     notes: "Track lights for modern gallery.",
+  },
+  {
+    name: "Arch (2024) + wall banners (2025)",
+    author: "HackHive (coded)",
+    licence: "n/a — coded stand-in",
+    status: "coded-fallback",
+    notes: "Drawn in code for silhouette clarity; GLBs removed.",
   },
   {
     name: "Glass cases + neon light strips (2026)",

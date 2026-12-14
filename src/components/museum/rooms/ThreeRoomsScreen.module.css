@@ -49,6 +49,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* Let the page gradient show through transparent still pixels / letterbox. */
+  background: transparent;
 }
 
 /* Matches object-fit:contain geometry so hit % stay aligned with the still. */
@@ -58,8 +60,9 @@
   height: 100%;
   max-width: 100%;
   max-height: 100%;
-  aspect-ratio: 1440 / 677;
+  aspect-ratio: 900 / 870;
   margin: auto;
+  background: transparent;
 }
 
 .stillImage {
@@ -71,6 +74,7 @@
   pointer-events: none;
   display: block;
   user-select: none;
+  background: transparent;
 }
 
 .stillNav {
