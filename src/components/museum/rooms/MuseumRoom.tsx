@@ -3,8 +3,8 @@
 /**
  * Reusable cutaway museum room for HackHive.
  *
- * Camera-agnostic — parents own orbit / framing. Selection screen keeps the
- * room still; year view enables orbit around this group.
+ * Camera-agnostic — parents own orbit / framing. The selection screen keeps
+ * rooms still; year routes can wrap this group with their own camera.
  */
 
 import { useMemo, type ReactNode } from "react";
@@ -37,10 +37,10 @@ export type MuseumRoomProps = {
   lifted?: boolean;
   /** Drop non-essential props on phones. */
   compact?: boolean;
-  /** Enable painting pointer hits (year view). */
+  /** Enable painting pointer hits (for year-route consumers). */
   interactivePaintings?: boolean;
   onPaintingSelect?: (painting: RoomPainting) => void;
-  /** Optional overlay (e.g. phase-2 hit targets). */
+  /** Optional overlay / year-route additions. */
   children?: ReactNode;
   position?: [number, number, number];
   scale?: number;

@@ -16,21 +16,25 @@ export type PaintingSlot = {
   scale: number;
 };
 
-/** Year banner only — used on the three-room selection for a lighter scene. */
+/** Year banner plus up to three projects — selection-screen preview only. */
 export function selectionPaintingsForYear(collections: ArchiveCollection[], year: MuseumYear): RoomPainting[] {
-  const projects = paintingsForYear(collections, year).filter((p) => p.kind === "project").slice(0, 3);
-  return [{ id: `banner-${year}`, title: `${year} HackHive`, kind: "banner" }, ...projects];
-}
-
-/** Year banner plus every project for that year (year view). */
-export function paintingsForYear(collections: ArchiveCollection[], year: MuseumYear): RoomPainting[] {
   const collection = collections.find((entry) => entry.year === year);
   const projects = collection?.projects ?? [];
+  const winners = pickPreviewProjects(projects);
   return [
     { id: `banner-${year}`, title: `${year} HackHive`, kind: "banner" },
-    ...projects.map((project) => toPainting(project)),
+    ...winners.map((project) => ({
+      id: project.id,
+      projectId: project.id,
+      title: project.title,
+      kind: "project" as const,
+      thumbnail: projectPaintingImage(project),
+    })),
   ];
 }
+
+/** Alias kept for the reusable template API. */
+export const paintingsForYear = selectionPaintingsForYear;
 
 export function projectPaintingImage(project: HackHiveProject): string | undefined {
   if (project.thumbnail) return project.thumbnail;
@@ -38,48 +42,25 @@ export function projectPaintingImage(project: HackHiveProject): string | undefin
   return undefined;
 }
 
-function toPainting(project: HackHiveProject): RoomPainting {
-  return {
-    id: project.id,
-    projectId: project.id,
-    title: project.title,
-    kind: "project",
-    thumbnail: projectPaintingImage(project),
-  };
+function pickPreviewProjects(projects: HackHiveProject[]): HackHiveProject[] {
+  const awarded = projects.filter((project) => Boolean(project.award));
+  const pool = awarded.length >= 2 ? awarded : projects;
+  return pool.slice(0, 3);
 }
 
-/**
- * Lay paintings across the two visible walls (back + left).
- * Scales down slightly as the count grows so 9–10 still fit cleanly.
- */
+/** Lay a few preview paintings across the two visible walls. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {
   if (count <= 0) return [];
-  const scale = count > 8 ? 0.72 : count > 6 ? 0.8 : count > 4 ? 0.88 : 1;
-  const backCols = Math.min(4, Math.ceil(count * 0.55));
-  const leftCols = count - backCols;
-  const slots: PaintingSlot[] = [];
-
-  for (let i = 0; i < backCols; i++) {
-    const t = backCols === 1 ? 0.5 : i / (backCols - 1);
-    const x = -1.15 + t * 2.35;
-    const y = 1.35 + (i % 2 === 0 ? 0.12 : -0.08);
-    slots.push({
-      position: [x, y, -1.55],
-      rotation: [0, 0, 0],
-      scale: scale * (theme.style === "modern" ? 0.92 : 1),
-    });
-  }
-
-  for (let i = 0; i < leftCols; i++) {
-    const t = leftCols === 1 ? 0.5 : i / (leftCols - 1);
-    const z = 1.15 - t * 2.2;
-    const y = 1.4 + (i % 2 === 0 ? 0.05 : -0.1);
-    slots.push({
-      position: [-1.55, y, z],
-      rotation: [0, Math.PI / 2, 0],
-      scale: scale * 0.95,
-    });
-  }
-
-  return slots.slice(0, count);
+  const back: PaintingSlot[] = [
+    { position: [-0.75, 1.5, -1.55], rotation: [0, 0, 0], scale: theme.style === "modern" ? 0.9 : 1 },
+    { position: [0.45, 1.42, -1.55], rotation: [0, 0, 0], scale: 0.85 },
+    { position: [1.25, 1.38, -1.55], rotation: [0, 0, 0], scale: 0.75 },
+  ];
+  const left: PaintingSlot[] = [
+    { position: [-1.55, 1.48, 0.85], rotation: [0, Math.PI / 2, 0], scale: 0.9 },
+    { position: [-1.55, 1.4, -0.2], rotation: [0, Math.PI / 2, 0], scale: 0.8 },
+  ];
+  if (theme.style === "grand") return [...left.slice(0, 1), ...back.slice(0, Math.max(0, count - 1))].slice(0, count);
+  if (theme.style === "classic") return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);
+  return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);
 }

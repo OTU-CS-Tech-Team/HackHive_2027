@@ -1,5 +1,5 @@
 import HackHiveMuseum from '@/components/museum/HackHiveMuseum';
-import MuseumFlow from '@/components/museum/rooms/MuseumFlow';
+import ThreeRoomsScreen from '@/components/museum/rooms/ThreeRoomsScreen';
 import { getArchiveCollections } from '@/data/hackhive';
 
 export const metadata = {
@@ -12,7 +12,7 @@ export default function HackHiveArchivePage() {
   return (
     <main className="pt-16">
       {/* Opening / hero frame mounts above this in a separate PR. */}
-      <MuseumFlow collections={collections} />
+      <ThreeRoomsScreen collections={collections} />
       <HackHiveMuseum collections={collections} />
     </main>
   );

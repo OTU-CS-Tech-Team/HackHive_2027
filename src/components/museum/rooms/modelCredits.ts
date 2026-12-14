@@ -9,10 +9,11 @@ export type ModelCredit = {
 };
 
 /**
- * Provenance for museum room props. Poly Pizza / Sketchfab shortlist assets
- * could not be downloaded in this environment (Cloudflare challenge / login),
- * so those props are built as low-poly geometry in code. The tevy rope barrier
- * GLB is the only third-party model shipped.
+ * Provenance for museum room props.
+ *
+ * Retried Poly Pizza static GLB URLs and Quaternius/CreativeTrio mirrors;
+ * Cloudflare still blocks poly.pizza from this environment. Only the tevy
+ * rope barrier GLB ships; remaining shortlisted props stay coded stand-ins.
  */
 export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
   {
@@ -29,7 +30,7 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     sourceUrl: "https://poly.pizza/m/fLy8KmmD1t",
     licence: "CC0 (Public Domain)",
     status: "coded-fallback",
-    notes: "Poly Pizza blocked by Cloudflare challenge; low-poly trophy built in code for 2024.",
+    notes: "Poly Pizza static CDN still Cloudflare-challenged; coded for 2024.",
   },
   {
     name: "Round Pedestal",
@@ -37,7 +38,7 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     sourceUrl: "https://poly.pizza/m/n8ZvVFcJhl",
     licence: "CC0 (Public Domain)",
     status: "coded-fallback",
-    notes: "Coded pedestal stand-in for 2024.",
+    notes: "No reachable itch/GitHub mirror without login; coded pedestal.",
   },
   {
     name: "Chandelier",
@@ -101,7 +102,7 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     sourceUrl: "https://poly.pizza/bundle/Modular-Dungeons-Pack-HaFPqhAp3w",
     licence: "CC0 (Public Domain)",
     status: "coded-fallback",
-    notes: "Pack download not available without Cloudflare; coded columns / pedestals instead.",
+    notes: "Quaternius site links Google Drive (not downloadable here); coded columns / pedestals.",
   },
   {
     name: "Bench (shared)",

@@ -24,10 +24,7 @@ export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]
   2025: { position: [0.15, -0.85, 2.35], scale: 1 },
 };
 
-/**
- * Single WebGL canvas hosting all three rooms.
- * Phase-2: swap the framing or add OrbitControls around one room.
- */
+/** Single WebGL canvas hosting all three rooms on the selection screen. */
 export default function RoomsCanvas({ collections, hoveredYear, compact, reducedMotion, className }: RoomsCanvasProps) {
   const dpr = compact ? ([1, 1.25] as [number, number]) : ([1, 1.75] as [number, number]);
 
@@ -77,13 +74,12 @@ function CameraAim() {
   return null;
 }
 
-/** Hook for phase-2 year views: isolate one room's world pose + default camera. */
+/** Suggested framing for a single room — year routes can extend with orbit. */
 export function useRoomCameraTarget(year: MuseumYear) {
   return useMemo(
     () => ({
       room: ROOM_WORLD[year],
       theme: ROOM_THEMES[year],
-      /** Suggested single-room framing — extend with orbit in phase 2. */
       camera: {
         position: [4.6, 3.8, 4.6] as [number, number, number],
         lookAt: ROOM_WORLD[year].position,

@@ -28,7 +28,7 @@ export type ThreeRoomsScreenProps = {
 
 /**
  * Year-selection screen: three dollhouse rooms on a blank stage.
- * Room links deep-link into the year view via `?year=`.
+ * Cube links go to `/hackhive/archive/{year}` (routes land in a separate PR).
  */
 export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps) {
   const reducedMotion = useReducedMotion();
@@ -73,7 +73,6 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
                 key={year}
                 href={museumYearHref(year)}
                 className={`${styles.hit} ${HIT_CLASS[theme.slot]}`}
-                scroll={false}
                 onMouseEnter={() => setHovered(year)}
                 onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
                 onFocus={() => setHovered(year)}

@@ -1,33 +1,28 @@
 /**
- * HackHive Museum — three-room selection, year rooms, painting pages.
+ * HackHive Museum — three-room selection + reusable room template.
  *
- * ## Deep links (for Jiwoo’s opening menu)
- * - 2024 → `/hackhive/archive?year=2024`
- * - 2025 → `/hackhive/archive?year=2025`
- * - 2026 → `/hackhive/archive?year=2026`
- * - Painting → `/hackhive/archive?year=2024&project=<project-id>`
- * - Selection → `/hackhive/archive`
+ * ## Deep links (Jiwoo’s opening menu + cube clicks)
+ * - 2024 → `/hackhive/archive/2024`
+ * - 2025 → `/hackhive/archive/2025`
+ * - 2026 → `/hackhive/archive/2026`
+ * Year routes are owned by a separate PR — this package only links to them.
  *
- * ## Public API
- * - `MuseumFlow` — URL-driven selection → year view → painting page
- * - `ThreeRoomsScreen` — year picker (still rooms, hover lift)
- * - `YearRoomView` — single room with clamped orbit / zoom
- * - `PaintingPage` — ornate frame + project copy / links
- * - `MuseumRoom` — reusable cutaway template (`theme`, `paintings`, `compact`,
- *   `interactivePaintings`, `onPaintingSelect`, `position` / `scale`)
- * - `ROOM_THEMES` / `paintingsForYear` / `selectionPaintingsForYear`
- * - `useRoomCameraTarget(year)` / `ClampedOrbit` — orbit helpers
- * - `MUSEUM_YEAR_HREF` / `museumYearHref` / `museumProjectHref`
+ * ## Public API for the year-room teammate
+ * - `MuseumRoom` — cutaway dollhouse (`theme`, `paintings`, `lifted?`, `compact?`,
+ *   `interactivePaintings?`, `onPaintingSelect?`, `position` / `scale`, `children`)
+ * - `ROOM_THEMES` / `ROOM_ORDER` / `ROOM_LAYOUT` — per-year colours + Figma slots
+ * - `selectionPaintingsForYear` / `paintingsForYear` — banner + 2–3 preview projects
+ * - `ROOM_WORLD` + `useRoomCameraTarget(year)` — world pose + suggested camera
+ *   framing to extend with orbit in the year-route PR
+ * - `MUSEUM_YEAR_HREF` / `museumYearHref`
  * - `MUSEUM_MODEL_CREDITS`
+ *
+ * Selection screen keeps rooms still (hover lift only) on one lazy R3F canvas.
  */
 
-export { default as MuseumFlow } from "./MuseumFlow";
 export { default as ThreeRoomsScreen } from "./ThreeRoomsScreen";
-export { default as YearRoomView } from "./YearRoomView";
-export { default as PaintingPage } from "./PaintingPage";
 export { MuseumRoom, type MuseumRoomProps } from "./MuseumRoom";
 export { default as RoomsCanvas, ROOM_WORLD, useRoomCameraTarget, useCompactRooms } from "./RoomsCanvas";
-export { ClampedOrbit } from "./ClampedOrbit";
 export {
   paintingsForYear,
   selectionPaintingsForYear,
@@ -44,11 +39,5 @@ export {
   type MuseumYear,
   type RoomTheme,
 } from "./roomThemes";
-export {
-  MUSEUM_YEAR_HREF,
-  museumYearHref,
-  museumProjectHref,
-  museumSelectionHref,
-  parseMuseumYear,
-} from "./museumNav";
+export { MUSEUM_YEAR_HREF, museumYearHref, parseMuseumYear } from "./museumNav";
 export { MUSEUM_MODEL_CREDITS, type ModelCredit } from "./modelCredits";
