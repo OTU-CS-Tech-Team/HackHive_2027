@@ -63,18 +63,18 @@
 .yearLabel {
   position: absolute;
   left: var(--chrome-inset, 1.75rem);
-  bottom: 1.35rem;
+  bottom: max(1.75rem, calc(env(safe-area-inset-bottom, 0px) + 1.25rem));
   z-index: 4;
   margin: 0;
   max-width: min(48vw, 20rem);
-  padding-right: 0.5rem;
+  padding: 0.15rem 0.5rem 0.2rem 0;
   overflow: visible;
   color: var(--year-ink);
   font-family: var(--font-nav), ui-monospace, monospace;
-  font-size: clamp(1.05rem, 2.8vw, 1.9rem);
+  font-size: clamp(1.05rem, 2.8vw, 1.75rem);
   font-weight: 500;
   letter-spacing: 0.01em;
-  line-height: 1.15;
+  line-height: 1.25;
   white-space: nowrap;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
@@ -439,7 +439,7 @@
   }
 
   .yearLabel {
-    bottom: 3.5rem;
+    bottom: max(3.75rem, calc(env(safe-area-inset-bottom, 0px) + 3.25rem));
     left: var(--chrome-inset, 1.5rem);
     max-width: calc(100% - 3rem);
     white-space: normal;

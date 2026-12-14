@@ -63,10 +63,10 @@ export default function RoomScene({
 
   return (
     <>
-      <fog attach="fog" args={["#070707", 30, 52]} />
-      <ambientLight intensity={theme.ambient * 0.95} />
-      <hemisphereLight args={["#fff1dc", "#1a1210", 0.7]} />
-      <directionalLight position={[8, 10, 6]} intensity={theme.sun * 0.75} color="#fff4e0" />
+      <fog attach="fog" args={["#0a0a0a", 36, 58]} />
+      <ambientLight intensity={theme.ambient * 1.05} />
+      <hemisphereLight args={["#fff6e8", "#1a1210", 0.85]} />
+      <directionalLight position={[8, 10, 6]} intensity={theme.sun * 0.85} color="#fff4e0" />
 
       <group ref={room}>
         <RoomShell theme={theme} lite={lite} />
