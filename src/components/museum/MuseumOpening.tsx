@@ -3,6 +3,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { Cormorant_Garamond } from "next/font/google";
+import AdmissionTicketsMenu from "./AdmissionTicketsMenu";
+import ExhibitSpotlightMenu from "./ExhibitSpotlightMenu";
+import {
+  MUSEUM_MENU,
+  isModifiedClick,
+  resolveMuseumMenuConcept,
+  scrollToMuseumTarget,
+  type MuseumMenuConcept,
+} from "./museumMenuShared";
 import styles from "./MuseumOpening.module.css";
 
 const display = Cormorant_Garamond({
@@ -12,14 +21,11 @@ const display = Cormorant_Garamond({
   display: "swap",
 });
 
-const MENU = [
-  { label: "Enter Museum", href: "#hackhive-museum", targetId: "hackhive-museum" },
-  { label: "HackHive 2026", href: "/hackhive/archive#year-2026", targetId: "year-2026" },
-  { label: "HackHive 2025", href: "/hackhive/archive#year-2025", targetId: "year-2025" },
-  { label: "HackHive 2024", href: "/hackhive/archive#year-2024", targetId: "year-2024" },
-] as const;
+type Props = {
+  menuConcept?: string | string[];
+};
 
-export default function MuseumOpening() {
+export default function MuseumOpening({ menuConcept }: Props) {
   // Poster-first so SSR and hydration match; video mounts only after we know
   // motion is allowed (never loaded under prefers-reduced-motion).
   const [playVideo, setPlayVideo] = useState(false);
@@ -27,6 +33,7 @@ export default function MuseumOpening() {
   // Game-menu selection: Enter Museum highlighted by default.
   const [activeIndex, setActiveIndex] = useState(0);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
+  const concept: MuseumMenuConcept = resolveMuseumMenuConcept(menuConcept);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -49,8 +56,7 @@ export default function MuseumOpening() {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const delta = event.key === "ArrowDown" ? 1 : -1;
-      const next = (activeIndex + delta + MENU.length) % MENU.length;
-      activateItem(next);
+      activateItem((activeIndex + delta + MUSEUM_MENU.length) % MUSEUM_MENU.length);
       return;
     }
 
@@ -62,7 +68,7 @@ export default function MuseumOpening() {
 
     if (event.key === "End") {
       event.preventDefault();
-      activateItem(MENU.length - 1);
+      activateItem(MUSEUM_MENU.length - 1);
     }
   };
 
@@ -70,6 +76,7 @@ export default function MuseumOpening() {
     <section
       className={`${styles.opening} ${display.variable}`}
       aria-label="The Hackhive Museum opening"
+      data-menu-concept={concept}
     >
       <div className={styles.media} aria-hidden="true">
         {playVideo ? (
@@ -105,64 +112,60 @@ export default function MuseumOpening() {
           </p>
         </header>
 
-        <nav
-          className={styles.menu}
-          aria-label="Museum menu"
-          onKeyDown={onMenuKeyDown}
-        >
-          <span className={styles.post} aria-hidden="true" />
-          {MENU.map((item, index) => {
-            const isActive = index === activeIndex;
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                ref={(node) => {
-                  itemRefs.current[index] = node;
-                }}
-                className={`${styles.plaque}${isActive ? ` ${styles.plaqueActive}` : ""}`}
-                tabIndex={isActive ? 0 : -1}
-                aria-current={isActive ? "true" : undefined}
-                onMouseEnter={() => setActiveIndex(index)}
-                onFocus={() => setActiveIndex(index)}
-                onClick={(event) => {
-                  // Let Cmd/Ctrl/Shift/Alt or non-primary clicks use the browser default
-                  // (new tab/window). Only plain left-clicks get the in-page smooth scroll.
-                  if (
-                    event.metaKey
-                    || event.ctrlKey
-                    || event.shiftKey
-                    || event.altKey
-                    || event.button !== 0
-                  ) {
-                    return;
-                  }
-                  const target = document.getElementById(item.targetId);
-                  if (!target) return;
-                  event.preventDefault();
-                  const hash = `#${item.targetId}`;
-                  if (window.location.hash !== hash) {
-                    window.history.pushState(null, "", hash);
-                  }
-                  target.scrollIntoView({
-                    behavior: reducedMotion ? "instant" : "smooth",
-                    block: "start",
-                  });
-                }}
-              >
-                <span className={styles.bracket} aria-hidden="true">
-                  <span className={styles.rivet} />
-                  <span className={styles.rivet} />
-                </span>
-                <span className={styles.plaqueFace}>
-                  <span className={styles.plaquePanel}>
-                    <span className={styles.plaqueLabel}>{item.label}</span>
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
+        {(() => {
+          switch (concept) {
+            case "spotlight":
+              return <ExhibitSpotlightMenu reducedMotion={reducedMotion} />;
+            case "tickets":
+              return <AdmissionTicketsMenu reducedMotion={reducedMotion} />;
+            case "signpost":
+              return (
+                <nav
+                  className={styles.menu}
+                  aria-label="Museum menu"
+                  onKeyDown={onMenuKeyDown}
+                >
+                  <span className={styles.post} aria-hidden="true" />
+                  {MUSEUM_MENU.map((item, index) => {
+                    const isActive = index === activeIndex;
+                    return (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        ref={(node) => {
+                          itemRefs.current[index] = node;
+                        }}
+                        className={`${styles.plaque}${isActive ? ` ${styles.plaqueActive}` : ""}`}
+                        tabIndex={isActive ? 0 : -1}
+                        aria-current={isActive ? "true" : undefined}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onFocus={() => setActiveIndex(index)}
+                        onClick={(event) => {
+                          if (isModifiedClick(event)) return;
+                          if (!scrollToMuseumTarget(item.targetId, reducedMotion)) return;
+                          event.preventDefault();
+                        }}
+                      >
+                        <span className={styles.bracket} aria-hidden="true">
+                          <span className={styles.rivet} />
+                          <span className={styles.rivet} />
+                        </span>
+                        <span className={styles.plaqueFace}>
+                          <span className={styles.plaquePanel}>
+                            <span className={styles.plaqueLabel}>{item.label}</span>
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              );
+            default: {
+              const _exhaustive: never = concept;
+              return _exhaustive;
+            }
+          }
+        })()}
       </div>
     </section>
   );

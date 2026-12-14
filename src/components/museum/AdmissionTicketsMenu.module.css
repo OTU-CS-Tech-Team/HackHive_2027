@@ -1,0 +1,331 @@
+.menu {
+  --paper: #f3ebda;
+  --paper-deep: #e4d7bf;
+  --ink: #1c140c;
+  --muted: #6a5740;
+  --year-2024: #c43b2e;
+  --year-2024-gold: #d4a84a;
+  --year-2025: #1e3a6e;
+  --year-2026: #2a2d33;
+  --enter: #8a6a28;
+  width: min(100%, 23rem);
+  justify-self: start;
+  pointer-events: auto;
+  animation: riseIn 1s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  margin: 0;
+  padding: 0;
+}
+
+.mainItem {
+  margin-bottom: 0.15rem;
+}
+
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 4.1rem;
+  align-items: stretch;
+  width: 100%;
+  min-height: 52px;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: 0.2rem;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #faf4e8 0%, var(--paper) 45%, var(--paper-deep) 100%);
+  box-shadow:
+    0 10px 22px #00000066,
+    inset 0 0 0 1px #00000014;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease,
+    filter 0.24s ease,
+    background 0.24s ease;
+  isolation: isolate;
+}
+
+.mainTicket {
+  min-height: 74px;
+  grid-template-columns: 1fr 4.6rem;
+}
+
+.stubTicket {
+  min-height: 48px;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 3px,
+      #00000006 3px 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 5px,
+      #ffffff10 5px 6px
+    ),
+    radial-gradient(circle at 18% 30%, #ffffff55, transparent 40%),
+    radial-gradient(circle at 78% 70%, #c9a64b18, transparent 35%);
+  mix-blend-mode: multiply;
+}
+
+.perforation {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 4.05rem;
+  width: 12px;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, #05070c 0 2.2px, transparent 2.4px) center / 12px 11px repeat-y;
+  mask-image: linear-gradient(180deg, transparent 4%, #000 10%, #000 90%, transparent 96%);
+}
+
+.mainTicket .perforation {
+  right: 4.55rem;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12rem;
+  padding: 0.65rem 1rem 0.65rem 0.95rem;
+  min-width: 0;
+}
+
+.kicker,
+.meta {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.label {
+  font-family: var(--font-museum-display), "Palatino Linotype", Palatino, Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(1.05rem, 2vw, 1.28rem);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  color: var(--ink);
+  text-shadow: 0 1px 0 #fff8e8aa;
+}
+
+.mainTicket .label {
+  font-size: clamp(1.2rem, 2.3vw, 1.45rem);
+}
+
+.stub {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px dashed #00000033;
+  background:
+    linear-gradient(180deg, #efe4cc 0%, #ddd0b4 100%);
+}
+
+.stamp {
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--stamp, var(--enter)) 75%, #000);
+  color: color-mix(in srgb, var(--stamp, var(--enter)) 90%, #000);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  transform: rotate(-18deg);
+  opacity: 0.72;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stamp, var(--enter)) 25%, transparent);
+}
+
+.mainTicket .stamp {
+  width: 2.9rem;
+  height: 2.9rem;
+  font-size: 0.72rem;
+}
+
+.admitStamp {
+  position: absolute;
+  right: 5.2rem;
+  top: 50%;
+  z-index: 3;
+  padding: 0.2rem 0.45rem;
+  border: 2px solid color-mix(in srgb, var(--stamp, var(--enter)) 80%, #000);
+  border-radius: 0.15rem;
+  color: color-mix(in srgb, var(--stamp, var(--enter)) 92%, #000);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  transform: translateY(-50%) rotate(-12deg) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.year_enter { --stamp: var(--enter); }
+.year_2026 { --stamp: #5a6575; }
+.year_2025 { --stamp: var(--year-2025); }
+.year_2024 { --stamp: var(--year-2024); }
+
+.active:not(.touch) {
+  transform: translateX(0.7rem);
+  box-shadow:
+    0 14px 28px #00000073,
+    0 0 0 1px color-mix(in srgb, var(--stamp) 35%, transparent),
+    inset 0 0 0 1px #ffffff55;
+  filter: saturate(1.05);
+}
+
+.active .admitStamp {
+  opacity: 0.88;
+  transform: translateY(-50%) rotate(-12deg) scale(1);
+}
+
+.active.year_enter {
+  background:
+    linear-gradient(180deg, #f8efd2 0%, #e8d49a 48%, #d4b86a 100%);
+}
+
+.active.year_2026 {
+  background:
+    linear-gradient(180deg, #eceff3 0%, #cfd5de 50%, #aeb6c2 100%);
+}
+
+.active.year_2026 .label,
+.active.year_2026 .kicker,
+.active.year_2026 .meta {
+  color: #1a1c20;
+}
+
+.active.year_2025 {
+  background:
+    linear-gradient(180deg, #dbe6f6 0%, #9fb6d8 48%, #6f8fbf 100%);
+}
+
+.active.year_2025 .label,
+.active.year_2025 .kicker,
+.active.year_2025 .meta {
+  color: #0f1c33;
+}
+
+.active.year_2024 {
+  background:
+    linear-gradient(180deg, #f7e2d8 0%, #e8b29f 42%, #c45a45 78%, #a83828 100%);
+  box-shadow:
+    0 14px 28px #00000073,
+    0 0 0 1px color-mix(in srgb, var(--year-2024-gold) 45%, transparent),
+    inset 0 0 0 1px #ffffff44;
+}
+
+.active.year_2024 .label,
+.active.year_2024 .kicker,
+.active.year_2024 .meta {
+  color: #2a100c;
+  text-shadow: 0 1px 0 #ffd9c855;
+}
+
+.active.year_2024 .stub {
+  background: linear-gradient(180deg, #f0c9a8 0%, #d9896a 100%);
+}
+
+.active.year_2025 .stub {
+  background: linear-gradient(180deg, #c5d4ec 0%, #7f9bc8 100%);
+}
+
+.active.year_2026 .stub {
+  background: linear-gradient(180deg, #dde2ea 0%, #9aa3b0 100%);
+}
+
+.active.year_enter .stub {
+  background: linear-gradient(180deg, #f0dfa0 0%, #c9a64b 100%);
+}
+
+.stamping .admitStamp {
+  opacity: 1;
+  transform: translateY(-50%) rotate(-12deg) scale(1.08);
+}
+
+.ticket:focus-visible {
+  outline: 2px solid #e8d48a;
+  outline-offset: 3px;
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .menu {
+    width: 100%;
+  }
+
+  .ticket {
+    min-height: 50px;
+  }
+
+  .mainTicket {
+    min-height: 72px;
+  }
+
+  .stubTicket {
+    min-height: 46px;
+  }
+
+  .admitStamp {
+    right: 4.6rem;
+    font-size: 0.55rem;
+  }
+
+  .active:not(.touch) {
+    transform: translateX(0.4rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+
+  .ticket,
+  .admitStamp {
+    transition: none;
+  }
+
+  .active:not(.touch) {
+    transform: none;
+  }
+
+  .stamping .admitStamp {
+    transform: translateY(-50%) rotate(-12deg) scale(1);
+  }
+}
