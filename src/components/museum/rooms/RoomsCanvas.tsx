@@ -3,7 +3,7 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box3, OrthographicCamera, Vector3 } from "three";
+import { ACESFilmicToneMapping, Box3, OrthographicCamera, Vector3 } from "three";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { preloadGLTF } from "./gltf";
 import { museumYearHref } from "./museumNav";
@@ -38,8 +38,8 @@ export type RoomsCanvasProps = {
   className?: string;
 };
 
-/** Top-only hover headroom: LIFT (0.20) + outline halo radius (0.06) in world +Y. */
-const HOVER_TOP_PAD = 0.26;
+/** Top-only hover headroom: LIFT (0.20) + thick hex frame halo radius (0.09) in world +Y. */
+const HOVER_TOP_PAD = 0.28;
 /**
  * Landscape / square: resting painted hex hull fills ~90% of .canvasArea
  * (~88–90% of the usable area between top marquee and bottom hint).
@@ -113,7 +113,13 @@ export default function RoomsCanvas({
     <div ref={wrapRef} className={className} style={{ width: "100%", height: "100%" }}>
       <Canvas
         dpr={dpr}
-        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          powerPreference: "high-performance",
+          toneMapping: ACESFilmicToneMapping,
+          toneMappingExposure: 1.08,
+        }}
         orthographic
         camera={{ position: [10, 10, 10], near: 0.1, far: 80, zoom: 48 }}
         frameloop={visible ? "demand" : "never"}
@@ -131,9 +137,11 @@ export default function RoomsCanvas({
       >
         <FitCamera />
         <InvalidateOnHover hoveredYear={hoveredYear} />
-        <ambientLight intensity={1.12} color="#fff8f0" />
-        <directionalLight position={[6, 13, 7]} intensity={1.55} color="#fffaf2" />
-        <hemisphereLight args={["#dce6f5", "#3d2a20", 0.72]} />
+        {/* Warm moody evening gallery lighting: lower ambient + warm key + subtle architectural fill */}
+        <ambientLight intensity={0.44} color="#ffe8cc" />
+        <hemisphereLight args={["#9fb6d8", "#241812", 0.36]} />
+        <directionalLight position={[5.5, 13.5, 7]} intensity={1.72} color="#ffebd0" />
+        <directionalLight position={[-6.5, 8.5, 5.5]} intensity={0.52} color="#ffd3a0" />
         {ROOM_ORDER.map((year) => {
           const place = ROOM_WORLD[year];
           return (

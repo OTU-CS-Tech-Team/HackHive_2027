@@ -6,7 +6,7 @@
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
@@ -14,7 +14,6 @@ import {
   FramedPainting,
   GlassCase,
   GlowBeam,
-  LightStrip,
   Pedestal,
 } from "./CodedProps";
 import {
@@ -30,6 +29,13 @@ import {
 } from "./ModelProps";
 import { paintingLayouts, type RoomPainting } from "./paintings";
 import { createIsoCubeHexGeometry, yearAtWorldPoint } from "./roomHex";
+import {
+  createContactAoTexture,
+  createFloorRoughnessTexture,
+  createFloorTexture,
+  createPropShadowTexture,
+  createWallTexture,
+} from "./roomTextures";
 import { RopeBarrier } from "./RopeBarrier";
 import type { MuseumYear, RoomTheme } from "./roomThemes";
 
@@ -99,18 +105,19 @@ export function MuseumRoom({
         {year != null ? (
           <HexHitMesh year={year} onHover={onHover} onSelect={onSelect} />
         ) : null}
-        {/* Thin cube outline — hex silhouette for honeycomb tiling (no floor discs). */}
-        <RoomCubeOutline accent={lifted ? theme.glow : "#070708"} glow={lifted ? glowIntensity : 0} />
+        {/* Thick dark slate-navy hex frame — lifts cleanly with theme glow on hover. */}
+        <RoomCubeOutline accent={lifted ? theme.glow : "#232c3e"} glow={lifted ? glowIntensity : 0} />
         <FakeReflection
           color={
             theme.style === "modern"
-              ? "#e4ebf5"
+              ? "#dbe5f5"
               : theme.style === "grand"
-                ? "#f0ca62"
-                : "#fff4e0"
+                ? "#f5d384"
+                : "#ffefd4"
           }
-          opacity={(theme.style === "modern" ? 0.18 : theme.style === "grand" ? 0.14 : 0.16) + (lifted ? 0.08 : 0)}
+          opacity={(theme.style === "modern" ? 0.16 : theme.style === "grand" ? 0.15 : 0.14) + (lifted ? 0.08 : 0)}
         />
+        <PropContactShadows compact={compact} style={theme.style} />
 
         <Bench theme={theme} position={[0, 0, 1.14]} compact={compact} />
         {!compact && <Plant theme={theme} position={[-1.08, 0, 1.06]} variant={0} />}
@@ -165,21 +172,21 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
     return { corners: pts, segments: segs };
   }, []);
   const active = glow > 0;
-  const radius = active ? 0.036 : 0.033;
-  const haloRadius = 0.06;
-  const color = active ? accent : "#43434a";
+  const radius = active ? 0.062 : 0.058;
+  const haloRadius = 0.095;
+  const color = active ? accent : "#242e42";
   const order = active ? 6 : 2;
   return (
     <group>
       {active
         ? segments.map((seg) => (
             <mesh key={`halo-${seg.key}`} position={seg.mid} quaternion={seg.quat} renderOrder={order - 1}>
-              <cylinderGeometry args={[haloRadius, haloRadius, seg.len, 12]} />
+              <cylinderGeometry args={[haloRadius, haloRadius, seg.len, 14]} />
               <meshBasicMaterial
                 color={color}
                 toneMapped={false}
                 transparent
-                opacity={0.24}
+                opacity={0.22}
                 depthWrite={false}
               />
             </mesh>
@@ -187,26 +194,46 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
         : null}
       {segments.map((seg) => (
         <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={order}>
-          <cylinderGeometry args={[radius, radius, seg.len, 12]} />
-          <meshBasicMaterial
-            color={color}
-            toneMapped={false}
-            transparent={active}
-            opacity={active ? 0.96 : 1}
-            depthWrite={false}
-          />
+          <cylinderGeometry args={[radius, radius, seg.len, 14]} />
+          {active ? (
+            <meshBasicMaterial
+              color={color}
+              toneMapped={false}
+              transparent
+              opacity={0.96}
+              depthWrite={false}
+            />
+          ) : (
+            <meshStandardMaterial
+              color={color}
+              metalness={0.32}
+              roughness={0.44}
+              emissive="#1a2234"
+              emissiveIntensity={0.55}
+            />
+          )}
         </mesh>
       ))}
       {corners.map((pt, i) => (
         <mesh key={`c-${i}`} position={pt} renderOrder={order}>
-          <sphereGeometry args={[radius, 12, 10]} />
-          <meshBasicMaterial
-            color={color}
-            toneMapped={false}
-            transparent={active}
-            opacity={active ? 0.96 : 1}
-            depthWrite={false}
-          />
+          <sphereGeometry args={[radius, 14, 12]} />
+          {active ? (
+            <meshBasicMaterial
+              color={color}
+              toneMapped={false}
+              transparent
+              opacity={0.96}
+              depthWrite={false}
+            />
+          ) : (
+            <meshStandardMaterial
+              color={color}
+              metalness={0.32}
+              roughness={0.44}
+              emissive="#1a2234"
+              emissiveIntensity={0.55}
+            />
+          )}
         </mesh>
       ))}
     </group>
@@ -269,66 +296,295 @@ function HexHitMesh({
 }
 
 function RoomShell({ theme }: { theme: RoomTheme }) {
-  const wall = theme.walls;
-  const floor = theme.floor;
   const half = SIZE / 2;
   /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
-  const wallHeight = SIZE - 0.05;
-  const wallY = wallHeight / 2 + 0.025;
+  const wallHeight = SIZE - 0.04;
+  const wallY = wallHeight / 2 + 0.02;
   /** Decorative only — selection hits use HexHitMesh. */
   const noRaycast = { raycast: () => null } as const;
 
+  const textures = useMemo(() => {
+    const wallMap = createWallTexture(theme.style);
+    const floorMap = createFloorTexture(theme.style);
+    const floorRough = createFloorRoughnessTexture(theme.style);
+    const aoMap = createContactAoTexture();
+    return { wallMap, floorMap, floorRough, aoMap };
+  }, [theme.style]);
+
+  useEffect(() => {
+    return () => {
+      textures.wallMap?.dispose();
+      textures.floorMap?.dispose();
+      textures.floorRough?.dispose();
+      textures.aoMap?.dispose();
+    };
+  }, [textures]);
+
+  const baseboardColor =
+    theme.style === "grand"
+      ? "#240a0e"
+      : theme.style === "classic"
+        ? "#141a28"
+        : "#12141a";
+  const pilasterColor =
+    theme.style === "grand"
+      ? "#320b12"
+      : theme.style === "classic"
+        ? "#1a2234"
+        : "#1a1d24";
+  const crownWoodColor =
+    theme.style === "grand"
+      ? "#2c0b11"
+      : theme.style === "classic"
+        ? "#171e2f"
+        : "#181a21";
+  const trackMetal = theme.style === "modern" ? "#262932" : "#221e1b";
+  const spotBulbColor = theme.style === "modern" ? "#f5ecdc" : "#ffe2aa";
+
   return (
     <group>
+      {/* Polished stone / marble floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false} {...noRaycast}>
         <planeGeometry args={[SIZE, SIZE]} />
-        <meshStandardMaterial
-          color={floor}
-          roughness={theme.style === "modern" ? 0.28 : theme.style === "grand" ? 0.72 : 0.55}
-          metalness={theme.style === "modern" ? 0.28 : theme.style === "grand" ? 0.18 : 0.03}
-          emissive={theme.style === "classic" ? "#efe2c8" : theme.style === "grand" ? "#1a1816" : "#9a9aa0"}
-          emissiveIntensity={theme.style === "modern" ? 0.08 : theme.style === "grand" ? 0.04 : 0.16}
-          flatShading
+        <meshPhysicalMaterial
+          color="#ffffff"
+          map={textures.floorMap}
+          roughnessMap={textures.floorRough}
+          roughness={1}
+          metalness={theme.style === "grand" ? 0.14 : theme.style === "modern" ? 0.16 : 0.06}
+          clearcoat={0.68}
+          clearcoatRoughness={theme.style === "classic" ? 0.22 : 0.15}
+          reflectivity={0.85}
+          emissive={theme.style === "classic" ? "#4a4034" : theme.style === "grand" ? "#1c1512" : "#1f2430"}
+          emissiveIntensity={theme.style === "classic" ? 0.18 : 0.14}
           side={FrontSide}
           polygonOffset
           polygonOffsetFactor={1}
           polygonOffsetUnits={1}
         />
       </mesh>
-      {/* Back wall — faces into the room (+Z). Raised so the bottom clears the floor. */}
+
+      {/* Back wall — faces into the room (+Z) */}
       <mesh position={[0, wallY, -half + 0.01]} {...noRaycast}>
         <planeGeometry args={[SIZE, wallHeight]} />
         <meshStandardMaterial
-          color={wall}
-          roughness={0.75}
-          metalness={0}
-          emissive={wall}
-          emissiveIntensity={0.22}
-          flatShading
+          color="#ffffff"
+          map={textures.wallMap}
+          roughness={0.72}
+          metalness={0.04}
+          emissive={theme.walls}
+          emissiveIntensity={0.28}
           side={FrontSide}
         />
       </mesh>
-      {/* Left wall — faces into the room (+X). */}
+
+      {/* Left wall — faces into the room (+X) */}
       <mesh position={[-half + 0.01, wallY, 0]} rotation={[0, Math.PI / 2, 0]} {...noRaycast}>
         <planeGeometry args={[SIZE, wallHeight]} />
         <meshStandardMaterial
-          color={wall}
-          roughness={0.75}
-          metalness={0}
-          emissive={wall}
-          emissiveIntensity={0.22}
-          flatShading
+          color="#ffffff"
+          map={textures.wallMap}
+          roughness={0.72}
+          metalness={0.04}
+          emissive={theme.walls}
+          emissiveIntensity={0.28}
           side={FrontSide}
         />
       </mesh>
-      <mesh position={[0, SIZE - 0.06, -half + 0.055]}>
-        <boxGeometry args={[SIZE - 0.08, 0.07, 0.07]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
+
+      {/* Floor-to-wall contact shadow (fake AO strips along base of both walls) */}
+      {textures.aoMap ? (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.007, -half + 0.22]} {...noRaycast}>
+            <planeGeometry args={[SIZE - 0.04, 0.42]} />
+            <meshBasicMaterial map={textures.aoMap} transparent opacity={0.72} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[-half + 0.22, 0.007, 0]} {...noRaycast}>
+            <planeGeometry args={[SIZE - 0.04, 0.42]} />
+            <meshBasicMaterial map={textures.aoMap} transparent opacity={0.72} depthWrite={false} />
+          </mesh>
+          {/* Back-left vertical corner crease AO */}
+          <mesh position={[-half + 0.14, wallY, -half + 0.022]} rotation={[0, 0, Math.PI / 2]} {...noRaycast}>
+            <planeGeometry args={[wallHeight, 0.24]} />
+            <meshBasicMaterial map={textures.aoMap} transparent opacity={0.48} depthWrite={false} />
+          </mesh>
+          <mesh position={[-half + 0.022, wallY, -half + 0.14]} rotation={[0, Math.PI / 2, -Math.PI / 2]} {...noRaycast}>
+            <planeGeometry args={[wallHeight, 0.24]} />
+            <meshBasicMaterial map={textures.aoMap} transparent opacity={0.48} depthWrite={false} />
+          </mesh>
+        </>
+      ) : null}
+
+      {/* 3D Architectural Baseboards / Skirting + Metallic Cap Trim */}
+      <mesh position={[0, 0.068, -half + 0.036]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.04, 0.136, 0.056]} />
+        <meshStandardMaterial color={baseboardColor} roughness={0.48} metalness={0.12} />
       </mesh>
-      <mesh position={[-half + 0.055, SIZE - 0.06, 0]}>
-        <boxGeometry args={[0.07, 0.07, SIZE - 0.08]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
+      <mesh position={[-half + 0.036, 0.068, 0]} {...noRaycast}>
+        <boxGeometry args={[0.056, 0.136, SIZE - 0.04]} />
+        <meshStandardMaterial color={baseboardColor} roughness={0.48} metalness={0.12} />
       </mesh>
+      <mesh position={[0, 0.14, -half + 0.042]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.06, 0.018, 0.064]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.72} roughness={0.28} />
+      </mesh>
+      <mesh position={[-half + 0.042, 0.14, 0]} {...noRaycast}>
+        <boxGeometry args={[0.064, 0.018, SIZE - 0.06]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.72} roughness={0.28} />
+      </mesh>
+
+      {/* 3D Stepped Crown Moulding along ceiling edge */}
+      <mesh position={[0, SIZE - 0.065, -half + 0.052]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.06, 0.095, 0.088]} />
+        <meshStandardMaterial color={crownWoodColor} roughness={0.46} metalness={0.12} />
+      </mesh>
+      <mesh position={[-half + 0.052, SIZE - 0.065, 0]} {...noRaycast}>
+        <boxGeometry args={[0.088, 0.095, SIZE - 0.06]} />
+        <meshStandardMaterial color={crownWoodColor} roughness={0.46} metalness={0.12} />
+      </mesh>
+      <mesh position={[0, SIZE - 0.12, -half + 0.044]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.08, 0.026, 0.065]} />
+        <meshStandardMaterial
+          color={theme.trim}
+          metalness={0.8}
+          roughness={0.24}
+          emissive={theme.trim}
+          emissiveIntensity={0.14}
+        />
+      </mesh>
+      <mesh position={[-half + 0.044, SIZE - 0.12, 0]} {...noRaycast}>
+        <boxGeometry args={[0.065, 0.026, SIZE - 0.08]} />
+        <meshStandardMaterial
+          color={theme.trim}
+          metalness={0.8}
+          roughness={0.24}
+          emissive={theme.trim}
+          emissiveIntensity={0.14}
+        />
+      </mesh>
+
+      {/* 3D Architectural Corner & Edge Pilasters */}
+      {(
+        [
+          [-half + 0.05, -half + 0.05],
+          [-half + 0.045, half - 0.07],
+          [half - 0.07, -half + 0.045],
+        ] as [number, number][]
+      ).map(([px, pz], idx) => (
+        <group key={`pilaster-${idx}`} position={[px, 0, pz]}>
+          <mesh position={[0, SIZE / 2, 0]} {...noRaycast}>
+            <boxGeometry args={[0.095, SIZE - 0.12, 0.095]} />
+            <meshStandardMaterial color={pilasterColor} roughness={0.55} metalness={0.08} />
+          </mesh>
+          <mesh position={[0, SIZE - 0.16, 0]} {...noRaycast}>
+            <boxGeometry args={[0.118, 0.05, 0.118]} />
+            <meshStandardMaterial color={theme.trim} metalness={0.75} roughness={0.26} />
+          </mesh>
+          <mesh position={[0, 0.11, 0]} {...noRaycast}>
+            <boxGeometry args={[0.118, 0.16, 0.118]} />
+            <meshStandardMaterial color={baseboardColor} roughness={0.45} metalness={0.15} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Row of small gallery track spotlights along the top of BOTH back walls */}
+      <GalleryTrackRail
+        position={[0, SIZE - 0.21, -half + 0.14]}
+        rotation={[0, 0, 0]}
+        metalColor={trackMetal}
+        bulbColor={spotBulbColor}
+      />
+      <GalleryTrackRail
+        position={[-half + 0.14, SIZE - 0.21, 0]}
+        rotation={[0, Math.PI / 2, 0]}
+        metalColor={trackMetal}
+        bulbColor={spotBulbColor}
+      />
+    </group>
+  );
+}
+
+/** Architectural ceiling track rail with three small angled gallery spotlight heads. */
+function GalleryTrackRail({
+  position,
+  rotation,
+  metalColor,
+  bulbColor,
+}: {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  metalColor: string;
+  bulbColor: string;
+}) {
+  const noRaycast = { raycast: () => null } as const;
+  return (
+    <group position={position} rotation={rotation}>
+      <mesh {...noRaycast}>
+        <boxGeometry args={[2.56, 0.024, 0.026]} />
+        <meshStandardMaterial color={metalColor} metalness={0.65} roughness={0.35} />
+      </mesh>
+      {([-0.92, 0, 0.92] as const).map((x) => (
+        <group key={x} position={[x, -0.05, 0.025]} rotation={[0.48, 0, 0]}>
+          <mesh {...noRaycast}>
+            <cylinderGeometry args={[0.032, 0.04, 0.095, 10]} />
+            <meshStandardMaterial color={metalColor} metalness={0.72} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.05, 0.012]} {...noRaycast}>
+            <sphereGeometry args={[0.032, 10, 8]} />
+            <meshStandardMaterial
+              color={bulbColor}
+              emissive={bulbColor}
+              emissiveIntensity={1.9}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Soft grounded contact shadows beneath room furnishings so props sit firmly on polished stone. */
+function PropContactShadows({ compact, style }: { compact: boolean; style: RoomTheme["style"] }) {
+  const map = useMemo(() => createPropShadowTexture(), []);
+  useEffect(() => () => map?.dispose(), [map]);
+  if (!map) return null;
+  const noRaycast = { raycast: () => null } as const;
+  return (
+    <group>
+      {/* Center pedestal */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.04, 0.008, -0.1]} {...noRaycast}>
+        <planeGeometry args={[0.92, 0.92]} />
+        <meshBasicMaterial map={map} transparent opacity={0.58} depthWrite={false} />
+      </mesh>
+      {/* Front bench */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.14]} {...noRaycast}>
+        <planeGeometry args={[compact ? 1.45 : 1.72, 0.72]} />
+        <meshBasicMaterial map={map} transparent opacity={0.52} depthWrite={false} />
+      </mesh>
+      {/* Corner plants */}
+      {!compact ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.08, 0.008, 1.06]} {...noRaycast}>
+          <planeGeometry args={[0.78, 0.78]} />
+          <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
+        </mesh>
+      ) : null}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.12, 0.008, -1.04]} {...noRaycast}>
+        <planeGeometry args={[0.78, 0.78]} />
+        <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
+      </mesh>
+      {style === "modern" ? (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.88, 0.008, 0.04]} {...noRaycast}>
+            <planeGeometry args={[0.86, 0.72]} />
+            <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.88, 0.008, -0.06]} {...noRaycast}>
+            <planeGeometry args={[0.86, 0.72]} />
+            <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+        </>
+      ) : null}
     </group>
   );
 }
@@ -340,8 +596,8 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
       <Arch theme={theme} position={[0, 0, -1.44]} />
       <Trophy theme={theme} position={[0.04, 0, -0.1]} />
       <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
-      <Chandelier theme={theme} position={[-1.08, 3.06, -1.08]} />
-      <GlowBeam color="#f2cf66" position={[0.04, 1.72, -0.1]} opacity={lifted ? 0.28 : 0.18} />
+      <Chandelier theme={theme} position={[-1.08, 3.04, -1.08]} />
+      <GlowBeam color="#ffd894" position={[0.04, 1.72, -0.1]} opacity={lifted ? 0.22 : 0.13} />
     </group>
   );
 }
@@ -356,7 +612,7 @@ function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: b
       <Banner theme={theme} position={[0, 0.78, -1.53]} rotation={[0, 0, 0]} />
       {!compact && <Sconce theme={theme} position={[-1.49, 2.48, 0]} rotation={[0, Math.PI / 2, 0]} />}
       {!compact && <Sconce theme={theme} position={[0, 2.48, -1.49]} rotation={[0, 0, 0]} />}
-      <GlowBeam color="#dce8ff" position={[0.04, 1.74, -0.1]} opacity={lifted ? 0.25 : 0.16} />
+      <GlowBeam color="#ffe6bd" position={[0.04, 1.74, -0.1]} opacity={lifted ? 0.2 : 0.12} />
     </group>
   );
 }
@@ -365,17 +621,22 @@ function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: bo
   return (
     <group>
       <TrackLights theme={theme} compact={compact} />
-      {/* Architectural upper-wall gallery valance light strips — clear of all paintings */}
-      <LightStrip color={theme.glow} position={[-1.54, 2.66, 0]} rotation={[Math.PI / 2, 0, 0]} length={2.55} />
-      <LightStrip color={theme.glow} position={[0, 2.66, -1.54]} rotation={[0, 0, Math.PI / 2]} length={2.55} />
       <GlassCase theme={theme} position={[0.88, 0, 0.04]} />
       <GlassCase theme={theme} position={[-0.88, 0, -0.06]} />
       <Pedestal color="#22252e" height={0.66} radius={0.25} position={[0.04, 0, -0.14]} />
       <mesh position={[0.04, 0.99, -0.14]}>
-        <sphereGeometry args={[0.32, 22, 16]} />
-        <meshStandardMaterial color="#eef3fa" metalness={0.45} roughness={0.18} emissive={theme.glow} emissiveIntensity={lifted ? 0.78 : 0.58} />
+        <sphereGeometry args={[0.32, 24, 18]} />
+        <meshPhysicalMaterial
+          color="#edf2fa"
+          metalness={0.22}
+          roughness={0.14}
+          clearcoat={0.85}
+          clearcoatRoughness={0.1}
+          emissive="#dce8ff"
+          emissiveIntensity={lifted ? 0.78 : 0.55}
+        />
       </mesh>
-      <GlowBeam color="#eef4ff" position={[0.04, 1.78, -0.14]} opacity={lifted ? 0.26 : 0.17} />
+      <GlowBeam color="#eef4ff" position={[0.04, 1.78, -0.14]} opacity={lifted ? 0.22 : 0.13} />
     </group>
   );
 }

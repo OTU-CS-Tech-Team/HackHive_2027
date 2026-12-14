@@ -85,11 +85,11 @@ export type Recolor =
   | { kind: "bench"; color: string; trim?: string }
   | { kind: "plant"; pot: string; foliage: string };
 
-const GOLD = new Color("#c9a227");
-const WARM_GOLD = new Color("#e8c547");
-const BRONZE = new Color("#8a6a3a");
-const NAVY = new Color("#1e3560");
-const MARBLE = new Color("#c4bba8");
+const GOLD = new Color("#cfa63d");
+const WARM_GOLD = new Color("#e8c352");
+const BRONZE = new Color("#9b7746");
+const NAVY = new Color("#202a40");
+const MARBLE = new Color("#cbc2b0");
 
 function applyMaterial(material: Material, mutate: (next: MeshStandardMaterial) => void): Material {
   const next = material.clone();
@@ -117,8 +117,10 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
         case "gold":
           return applyMaterial(material, (next) => {
             next.color.copy(GOLD);
-            next.metalness = Math.max(next.metalness, 0.55);
-            next.roughness = Math.min(next.roughness, 0.4);
+            next.metalness = Math.max(next.metalness, 0.78);
+            next.roughness = Math.min(next.roughness, 0.28);
+            next.emissive.set("#5c4412");
+            next.emissiveIntensity = 0.14;
           });
         case "warmGold":
           return applyMaterial(material, (next) => {
@@ -131,53 +133,67 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
               next.transparent;
             if (isShade) {
               next.color.copy(WARM_GOLD);
-              next.emissive.copy(WARM_GOLD);
-              next.emissiveIntensity = 0.95;
+              next.emissive.set("#ffe09e");
+              next.emissiveIntensity = 1.15;
             } else {
               next.color.copy(WARM_GOLD);
-              next.emissive.copy(GOLD);
-              next.emissiveIntensity = 0.28;
-              next.metalness = 0.45;
-              next.roughness = 0.35;
+              next.emissive.set("#946e20");
+              next.emissiveIntensity = 0.45;
+              next.metalness = 0.72;
+              next.roughness = 0.26;
             }
           });
         case "bronze":
           return applyMaterial(material, (next) => {
             next.color.copy(BRONZE);
-            next.metalness = Math.max(next.metalness, 0.5);
-            next.roughness = Math.min(next.roughness, 0.45);
+            next.metalness = Math.max(next.metalness, 0.72);
+            next.roughness = Math.min(next.roughness, 0.32);
+            next.emissive.set("#3a2a14");
+            next.emissiveIntensity = 0.12;
           });
         case "navy":
           return applyMaterial(material, (next) => {
             if (name.includes("wood")) {
-              next.color.set("#705147");
+              next.color.set("#6a4d42");
+              next.roughness = 0.55;
             } else if (name.includes("metal")) {
               next.color.copy(GOLD);
-              next.metalness = 0.7;
+              next.metalness = 0.78;
+              next.roughness = 0.26;
             } else {
               next.color.copy(NAVY);
               next.emissive.copy(NAVY);
-              next.emissiveIntensity = 0.18;
+              next.emissiveIntensity = 0.14;
+              next.roughness = 0.38;
+              next.metalness = 0.12;
               next.map = null;
             }
           });
         case "marble":
           return applyMaterial(material, (next) => {
             next.color.copy(MARBLE);
-            next.metalness = Math.min(next.metalness, 0.12);
-            next.roughness = Math.max(next.roughness, 0.55);
+            next.metalness = 0.08;
+            next.roughness = 0.32;
             next.emissive.set("#d8d0c0");
-            next.emissiveIntensity = 0.08;
+            next.emissiveIntensity = 0.06;
             next.map = null;
           });
         case "rope":
           return applyMaterial(material, (next) => {
-            if (recolor.mode !== "black") return;
+            if (recolor.mode !== "black") {
+              if (name.includes("metal") || name.includes("brass") || name.includes("post") || name.includes("pole")) {
+                next.metalness = 0.8;
+                next.roughness = 0.25;
+              }
+              return;
+            }
             if (name.includes("rope") || name.includes("velvet") || name.includes("cloth") || name.includes("red")) {
-              next.color.set("#1a1a1e");
+              next.color.set("#23252d");
+              next.roughness = 0.82;
             } else {
-              next.color.set("#2c2c32");
-              next.metalness = Math.min(next.metalness, 0.45);
+              next.color.set("#3b3f4c");
+              next.metalness = 0.65;
+              next.roughness = 0.3;
             }
           });
         case "bench":
@@ -185,12 +201,15 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             if (name.includes("metal") || name.includes("leg") || name.includes("trim")) {
               next.color.set(recolor.trim ?? "#c9a227");
               next.emissive.set(recolor.trim ?? "#c9a227");
-              next.emissiveIntensity = 0.14;
-              next.metalness = 0.45;
+              next.emissiveIntensity = 0.1;
+              next.metalness = 0.68;
+              next.roughness = 0.3;
             } else {
               next.color.set(recolor.color);
               next.emissive.set(recolor.color);
-              next.emissiveIntensity = 0.16;
+              next.emissiveIntensity = 0.14;
+              next.roughness = 0.62;
+              next.metalness = 0.06;
             }
           });
         case "plant":

@@ -168,7 +168,7 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   const radius = 0.37;
   const tube = 0.072;
   const columnH = 1.16;
-  const trim = mat(theme.trim, { metalness: 0.65, roughness: 0.25 });
+  const trim = mat(theme.trim, { metalness: 0.78, roughness: 0.24, emissive: "#5a4212", emissiveIntensity: 0.14, flat: false });
   return (
     <group position={position} rotation={rotation}>
       <mesh position={[-radius, 0.055, 0.02]}>
@@ -314,14 +314,14 @@ export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec
           </mesh>
         )),
       )}
-      <mesh position={[0, 1.14, 0]}>
-        <boxGeometry args={[0.56, 0.06, 0.44]} />
-        <meshStandardMaterial {...mat("#262832", { metalness: 0.6, roughness: 0.3 })} />
+      {/* Dark gunmetal cap + recessed warm-cool interior downlight */}
+      <mesh position={[0, 1.15, 0]}>
+        <boxGeometry args={[0.56, 0.065, 0.44]} />
+        <meshStandardMaterial color="#20242e" metalness={0.72} roughness={0.26} />
       </mesh>
-      {/* Soft top showcase LED rim */}
-      <mesh position={[0, 1.18, 0]}>
-        <boxGeometry args={[0.54, 0.024, 0.42]} />
-        <meshStandardMaterial color={theme.glow} emissive={theme.glow} emissiveIntensity={1.25} flatShading />
+      <mesh position={[0, 1.11, 0]}>
+        <boxGeometry args={[0.46, 0.018, 0.34]} />
+        <meshStandardMaterial color="#e8f0ff" emissive="#dce8ff" emissiveIntensity={1.15} />
       </mesh>
       {/* Prominent luminous exhibition artifact inside vitrine */}
       <mesh position={[0, 0.56, 0]} rotation={[0.45, 0.65, 0.2]}>
@@ -550,19 +550,43 @@ export function FramedPainting({
       {/* Metallic gold (2024/2025) or brushed bronze (2026) frame rails */}
       <mesh position={[0, h / 2 + thickness / 2, 0.018]}>
         <boxGeometry args={[w + thickness * 2, thickness, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.78, roughness: 0.24 })} />
+        <meshStandardMaterial
+          color={frameColor}
+          metalness={0.82}
+          roughness={0.22}
+          emissive={modern ? "#382814" : "#5e4612"}
+          emissiveIntensity={0.18}
+        />
       </mesh>
       <mesh position={[0, -h / 2 - thickness / 2, 0.018]}>
         <boxGeometry args={[w + thickness * 2, thickness, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.78, roughness: 0.24 })} />
+        <meshStandardMaterial
+          color={frameColor}
+          metalness={0.82}
+          roughness={0.22}
+          emissive={modern ? "#382814" : "#5e4612"}
+          emissiveIntensity={0.18}
+        />
       </mesh>
       <mesh position={[-w / 2 - thickness / 2, 0, 0.018]}>
         <boxGeometry args={[thickness, h, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.78, roughness: 0.24 })} />
+        <meshStandardMaterial
+          color={frameColor}
+          metalness={0.82}
+          roughness={0.22}
+          emissive={modern ? "#382814" : "#5e4612"}
+          emissiveIntensity={0.18}
+        />
       </mesh>
       <mesh position={[w / 2 + thickness / 2, 0, 0.018]}>
         <boxGeometry args={[thickness, h, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.78, roughness: 0.24 })} />
+        <meshStandardMaterial
+          color={frameColor}
+          metalness={0.82}
+          roughness={0.22}
+          emissive={modern ? "#382814" : "#5e4612"}
+          emissiveIntensity={0.18}
+        />
       </mesh>
       {modern ? (
         <GlbProp
