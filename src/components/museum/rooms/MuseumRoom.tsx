@@ -9,23 +9,24 @@
 
 import { useMemo, type ReactNode } from "react";
 import {
-  Arch,
-  Banner,
-  Bench,
-  Bust,
-  Chandelier,
-  Column,
   FakeReflection,
   FramedPainting,
   GlassCase,
   GlowBeam,
   LightStrip,
   Pedestal,
+} from "./CodedProps";
+import {
+  Arch,
+  Banner,
+  Bench,
+  Bust,
+  Chandelier,
   Plant,
   Sconce,
   TrackLights,
   Trophy,
-} from "./CodedProps";
+} from "./ModelProps";
 import { paintingLayouts, type RoomPainting } from "./paintings";
 import { RopeBarrier } from "./RopeBarrier";
 import type { RoomTheme } from "./roomThemes";
@@ -85,8 +86,8 @@ export function MuseumRoom({
         <pointLight position={[-0.8, 1.6, 0.6]} intensity={0.35} color={theme.glow} distance={5} decay={2} />
 
         <Bench theme={theme} compact={compact} />
-        {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} />}
-        <Plant theme={theme} position={[1.3, 0, -0.85]} />
+        {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} variant={0} />}
+        <Plant theme={theme} position={[1.3, 0, -0.85]} variant={1} />
 
         {paintings.map((painting, index) => {
           const slot = slots[index];
@@ -157,12 +158,12 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      <Arch theme={theme} position={[-1.55, 0, 0.15]} rotation={[0, Math.PI / 2, 0]} />
+      <Arch theme={theme} position={[-1.45, 0, 0.2]} rotation={[0, Math.PI / 2, 0]} />
       <Trophy theme={theme} position={[0.15, 0, -0.15]} />
       <RopeBarrier theme={theme} position={[0.15, 0, 0.55]} scale={0.75} />
       {!compact && <RopeBarrier theme={theme} position={[0.15, 0, -0.85]} rotation={[0, Math.PI / 2, 0]} scale={0.55} />}
-      <Chandelier theme={theme} position={[0.2, 2.35, 0.1]} />
-      {!compact && <Column theme={theme} position={[1.35, 0, -1.35]} />}
+      <Chandelier theme={theme} position={[0.2, 2.55, 0.1]} />
+      {!compact && <Pedestal color="#c9a227" height={0.55} radius={0.1} position={[1.3, 0, -1.3]} />}
       <GlowBeam color={theme.glow} position={[0.2, 1.6, 0.1]} />
     </group>
   );
@@ -173,10 +174,10 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
     <group>
       <Bust theme={theme} position={[0.1, 0, -0.2]} />
       <RopeBarrier theme={theme} position={[0.1, 0, 0.5]} scale={0.8} />
-      {!compact && <Banner theme={theme} position={[-1.52, 0.55, 0.6]} />}
-      <Banner theme={theme} position={[-1.52, 0.55, -0.5]} />
-      <Sconce theme={theme} position={[-1.52, 1.55, 0.95]} />
-      <Sconce theme={theme} position={[-0.9, 1.55, -1.55]} />
+      {!compact && <Banner theme={theme} position={[-1.45, 0, 0.55]} />}
+      <Banner theme={theme} position={[-1.45, 0, -0.45]} />
+      <Sconce theme={theme} position={[-1.48, 1.55, 0.95]} />
+      <Sconce theme={theme} position={[-0.9, 1.55, -1.5]} />
       {!compact && <Pedestal color="#15151a" height={0.35} radius={0.18} position={[1.1, 0, 1.1]} />}
       {!compact && (
         <mesh position={[1.1, 0.48, 1.1]}>

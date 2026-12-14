@@ -3,9 +3,28 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import type { ArchiveCollection } from "@/data/hackhive";
+import { preloadGLTF } from "./gltf";
 import { MuseumRoom } from "./MuseumRoom";
 import { selectionPaintingsForYear } from "./paintings";
 import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
+
+const PRELOAD_URLS = [
+  "/museum/rooms/brass-rope-barrier.glb",
+  "/museum/rooms/trophy.glb",
+  "/museum/rooms/pedestal.glb",
+  "/museum/rooms/chandelier.glb",
+  "/museum/rooms/arch.glb",
+  "/museum/rooms/frame-2024.glb",
+  "/museum/rooms/frame-2026.glb",
+  "/museum/rooms/bust.glb",
+  "/museum/rooms/sconce.glb",
+  "/museum/rooms/banner.glb",
+  "/museum/rooms/bench-1.glb",
+  "/museum/rooms/plant-1.glb",
+  "/museum/rooms/plant-2.glb",
+  "/museum/rooms/plant-3.glb",
+  "/museum/rooms/spotlight-2026.glb",
+];
 
 export type RoomsCanvasProps = {
   collections: ArchiveCollection[];
@@ -40,6 +59,7 @@ export default function RoomsCanvas({ collections, hoveredYear, compact, reduced
         gl.setClearColor(0x000000, 0);
         camera.lookAt(0, 0.15, 0);
         camera.updateProjectionMatrix();
+        for (const url of PRELOAD_URLS) void preloadGLTF(url);
       }}
     >
       <CameraAim />

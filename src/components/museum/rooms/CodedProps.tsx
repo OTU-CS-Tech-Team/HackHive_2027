@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { GlbProp, useGLTF } from "./gltf";
 import type { RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
 
@@ -399,8 +400,11 @@ export function FramedPainting({
 }) {
   const texture = usePaintingTexture(painting, theme);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const frameColor = theme.style === "modern" ? theme.trim : theme.accent;
-  const thickness = theme.style === "modern" ? 0.03 : 0.07;
+  const modern = theme.style === "modern";
+  const frameUrl = modern ? "/museum/rooms/frame-2026.glb" : "/museum/rooms/frame-2024.glb";
+  const frameReady = Boolean(useGLTF(frameUrl));
+  const frameColor = modern ? theme.trim : theme.accent;
+  const thickness = modern ? 0.03 : 0.07;
   const w = 0.55 * scale;
   const h = 0.7 * scale;
   const selectable = interactive && painting.kind === "project" && Boolean(onSelect);
@@ -425,26 +429,42 @@ export function FramedPainting({
         if (dx * dx + dy * dy < 36) onSelect?.(painting);
       } : undefined}
     >
-      <mesh position={[0, 0, -0.01]}>
-        <planeGeometry args={[w, h]} />
+      <mesh position={[0, 0, 0.002]}>
+        <planeGeometry args={[w * (frameReady ? 0.82 : 0.92), h * (frameReady ? 0.82 : 0.92)]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
-      <mesh position={[0, h / 2 + thickness / 2, 0]}>
-        <boxGeometry args={[w + thickness * 2, thickness, 0.05]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-      </mesh>
-      <mesh position={[0, -h / 2 - thickness / 2, 0]}>
-        <boxGeometry args={[w + thickness * 2, thickness, 0.05]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-      </mesh>
-      <mesh position={[-w / 2 - thickness / 2, 0, 0]}>
-        <boxGeometry args={[thickness, h, 0.05]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-      </mesh>
-      <mesh position={[w / 2 + thickness / 2, 0, 0]}>
-        <boxGeometry args={[thickness, h, 0.05]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-      </mesh>
+      {frameReady ? (
+        modern ? (
+          <GlbProp url={frameUrl} targetHeight={h * 1.12} sitOnFloor={false} recolor={{ kind: "bronze" }} />
+        ) : (
+          <GlbProp
+            url={frameUrl}
+            targetHeight={h * 1.12}
+            sitOnFloor={false}
+            localRotation={[Math.PI / 2, 0, 0]}
+            recolor={{ kind: "gold" }}
+          />
+        )
+      ) : (
+        <>
+          <mesh position={[0, h / 2 + thickness / 2, 0]}>
+            <boxGeometry args={[w + thickness * 2, thickness, 0.04]} />
+            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
+          </mesh>
+          <mesh position={[0, -h / 2 - thickness / 2, 0]}>
+            <boxGeometry args={[w + thickness * 2, thickness, 0.04]} />
+            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
+          </mesh>
+          <mesh position={[-w / 2 - thickness / 2, 0, 0]}>
+            <boxGeometry args={[thickness, h, 0.04]} />
+            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
+          </mesh>
+          <mesh position={[w / 2 + thickness / 2, 0, 0]}>
+            <boxGeometry args={[thickness, h, 0.04]} />
+            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }

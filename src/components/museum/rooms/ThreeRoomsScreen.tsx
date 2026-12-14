@@ -121,6 +121,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
                       {credit.licence}
                       {" · "}
                       {credit.status === "shipped" ? "shipped GLB" : "coded stand-in"}
+                      {credit.licence.toLowerCase().includes("cc-by") ? " · attribution required" : ""}
                       {credit.notes ? ` · ${credit.notes}` : ""}
                     </span>
                   </li>
