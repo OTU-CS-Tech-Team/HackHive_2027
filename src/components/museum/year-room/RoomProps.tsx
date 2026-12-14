@@ -64,7 +64,7 @@ function TechPedestal({ height = 1.15, width = 0.85 }: { height?: number; width?
 }
 
 function SoftArmillary({ color, scale = 1 }: { color: string; scale?: number }) {
-  const ring = { color, metalness: 0.92, roughness: 0.16, emissive: "#ffc878", emissiveIntensity: 0.55 };
+  const ring = { color, metalness: 0.92, roughness: 0.16, emissive: "#ffc878", emissiveIntensity: 0.7 };
   return (
     <group scale={scale}>
       <mesh>
@@ -73,31 +73,35 @@ function SoftArmillary({ color, scale = 1 }: { color: string; scale?: number }) 
       </mesh>
       <mesh rotation={[1.1, 0.35, 0]}>
         <torusGeometry args={[0.42, 0.028, 12, 36]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.45} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.55} />
       </mesh>
       <mesh rotation={[0.25, 1.2, 0.4]}>
         <torusGeometry args={[0.34, 0.024, 10, 28]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.4} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.5} />
       </mesh>
       <mesh rotation={[0.8, 0.9, 0.2]}>
         <torusGeometry args={[0.26, 0.02, 10, 24]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.35} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.45} />
       </mesh>
       <mesh>
-        <sphereGeometry args={[0.16, 16, 16]} />
+        <sphereGeometry args={[0.18, 16, 16]} />
         <meshStandardMaterial
           color="#ffe2a8"
           metalness={0.95}
-          roughness={0.12}
+          roughness={0.1}
           emissive="#ffb84a"
-          emissiveIntensity={2.4}
+          emissiveIntensity={3.4}
           toneMapped={false}
         />
       </mesh>
-      {/* Soft fake bloom disc under the core */}
+      {/* Soft fake bloom discs around the core */}
+      <mesh>
+        <sphereGeometry args={[0.32, 16, 16]} />
+        <meshBasicMaterial color="#ffc878" transparent opacity={0.18} toneMapped={false} depthWrite={false} />
+      </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <circleGeometry args={[0.55, 24]} />
-        <meshBasicMaterial color="#ffc878" transparent opacity={0.22} toneMapped={false} depthWrite={false} />
+        <circleGeometry args={[0.7, 24]} />
+        <meshBasicMaterial color="#ffc878" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -175,67 +179,97 @@ function WallSconce({
 /**
  * Tall glowing arched doorway for 2026 — bright white strip outline, soft bloom
  * halo, and a dark recessed void (no warm fill, no point lights).
+ *
+ * Local frame after the Y rotation: +X = along the left wall, +Y = up, +Z = into room.
  */
 function LightStripPortal({ along }: { along: number; emissive?: string }) {
-  const strip = 0.09;
-  const r = 0.78;
-  const springY = WALL_HEIGHT * 0.5;
+  const strip = 0.11;
+  const halfW = 0.72;
+  const postH = WALL_HEIGHT * 0.62;
+  const archR = halfW;
+  const voidH = postH + archR * 0.92;
   const stripMat = {
     color: "#ffffff",
-    emissive: "#ffffff",
-    emissiveIntensity: 6.5,
+    emissive: "#f5fbff",
+    emissiveIntensity: 7.2,
     toneMapped: false as const,
-    roughness: 0.15,
-    metalness: 0.05,
+    roughness: 0.12,
+    metalness: 0.04,
   };
+  // Approximate the semicircle with short box segments so the arch reads from any angle.
+  const archSegs = 14;
+  const archPieces = Array.from({ length: archSegs }, (_, i) => {
+    const t0 = (i / archSegs) * Math.PI;
+    const t1 = ((i + 1) / archSegs) * Math.PI;
+    const tm = (t0 + t1) / 2;
+    const x = Math.cos(tm) * archR;
+    const y = postH + Math.sin(tm) * archR;
+    const ang = tm - Math.PI / 2;
+    const chord = 2 * archR * Math.sin((t1 - t0) / 2);
+    return { x, y, ang, chord: Math.max(chord, strip) };
+  });
   return (
-    <group position={[0.16, 0, along]} rotation={[0, Math.PI / 2, 0]}>
-      {/* Pitch-black recess — the “void” inside the doorway */}
-      <mesh position={[0, (springY + r) * 0.48, -0.08]}>
-        <planeGeometry args={[r * 1.95, springY + r]} />
+    <group position={[0.18, 0, along]} rotation={[0, Math.PI / 2, 0]}>
+      {/* Soft cool bloom plane behind the doorway */}
+      <mesh position={[0, voidH * 0.52, -0.22]}>
+        <planeGeometry args={[halfW * 3.1, voidH * 1.35]} />
+        <meshBasicMaterial color="#cfe6ff" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+      </mesh>
+      {/* Recessed black void — sits just behind the light frame */}
+      <mesh position={[0, voidH * 0.5, -0.1]}>
+        <planeGeometry args={[halfW * 1.92, voidH]} />
         <meshBasicMaterial color="#000000" />
       </mesh>
-      {/* Soft white bloom halo (cool white only — never theme warm emissive) */}
-      <mesh position={[0, (springY + r) * 0.5, -0.18]}>
-        <planeGeometry args={[r * 2.7, springY + r * 1.35]} />
-        <meshBasicMaterial color="#d8ecff" transparent opacity={0.2} toneMapped={false} depthWrite={false} />
+      {/* Inner dark box for depth */}
+      <mesh position={[0, voidH * 0.48, -0.32]}>
+        <boxGeometry args={[halfW * 1.7, voidH * 0.92, 0.35]} />
+        <meshBasicMaterial color="#050508" />
       </mesh>
-      {/* Vertical posts */}
-      <mesh position={[-r, springY / 2, 0.02]}>
-        <boxGeometry args={[strip, springY, strip]} />
+      {/* Vertical light posts */}
+      <mesh position={[-halfW, postH / 2, 0.03]}>
+        <boxGeometry args={[strip, postH, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      <mesh position={[r, springY / 2, 0.02]}>
-        <boxGeometry args={[strip, springY, strip]} />
+      <mesh position={[halfW, postH / 2, 0.03]}>
+        <boxGeometry args={[strip, postH, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      {/* Semicircle arch crown */}
-      <mesh position={[0, springY, 0.02]} rotation={[Math.PI / 2, 0, Math.PI]}>
-        <torusGeometry args={[r, strip * 0.58, 10, 32, Math.PI]} />
-        <meshStandardMaterial {...stripMat} />
+      {/* Soft bloom posts */}
+      <mesh position={[-halfW - 0.08, postH / 2, -0.01]}>
+        <boxGeometry args={[strip * 0.9, postH, strip * 0.35]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.42} toneMapped={false} depthWrite={false} />
       </mesh>
-      {/* Outer soft halo ring */}
-      <mesh position={[0, springY, -0.02]} rotation={[Math.PI / 2, 0, Math.PI]}>
-        <torusGeometry args={[r + 0.1, strip * 0.4, 8, 28, Math.PI]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.45} toneMapped={false} depthWrite={false} />
+      <mesh position={[halfW + 0.08, postH / 2, -0.01]}>
+        <boxGeometry args={[strip * 0.9, postH, strip * 0.35]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.42} toneMapped={false} depthWrite={false} />
       </mesh>
-      <mesh position={[-r - 0.1, springY / 2, -0.02]}>
-        <boxGeometry args={[strip * 0.75, springY, strip * 0.45]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
-      </mesh>
-      <mesh position={[r + 0.1, springY / 2, -0.02]}>
-        <boxGeometry args={[strip * 0.75, springY, strip * 0.45]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
-      </mesh>
+      {/* Segmented arch crown + outer halo */}
+      {archPieces.map((piece) => (
+        <group key={`arch-${piece.x.toFixed(3)}-${piece.y.toFixed(3)}`}>
+          <mesh position={[piece.x, piece.y, 0.03]} rotation={[0, 0, piece.ang]}>
+            <boxGeometry args={[piece.chord * 1.15, strip, strip]} />
+            <meshStandardMaterial {...stripMat} />
+          </mesh>
+          <mesh position={[piece.x * 1.12, postH + (piece.y - postH) * 1.12, -0.01]} rotation={[0, 0, piece.ang]}>
+            <boxGeometry args={[piece.chord * 1.2, strip * 0.7, strip * 0.35]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
 
-/** Vertical light poles in wall end margins (sole set — not duplicated in RoomShell). */
-function WallLightPoles({ emissive }: { emissive: string }) {
+/** Vertical light poles framing the walls (sole set — not duplicated in RoomShell). */
+function WallLightPoles() {
+  // Cool white strips to match the Figma 2026 light architecture.
+  const color = "#f4f8ff";
   const poles: Array<{ wall: "left" | "right"; along: number }> = [
     { wall: "left", along: ROOM_SIZE * 0.08 },
+    { wall: "left", along: ROOM_SIZE * 0.52 },
     { wall: "right", along: ROOM_SIZE * 0.08 },
+    { wall: "right", along: ROOM_SIZE * 0.42 },
+    { wall: "right", along: ROOM_SIZE * 0.72 },
     { wall: "right", along: ROOM_SIZE * 0.92 },
   ];
   return (
@@ -245,8 +279,8 @@ function WallLightPoles({ emissive }: { emissive: string }) {
           pole.wall === "left" ? [0.1, WALL_HEIGHT * 0.45, pole.along] : [pole.along, WALL_HEIGHT * 0.45, 0.1];
         return (
           <mesh key={`${pole.wall}-${pole.along}`} position={pos}>
-            <boxGeometry args={[0.06, WALL_HEIGHT * 0.9, 0.06]} />
-            <meshStandardMaterial color={emissive} emissive={emissive} emissiveIntensity={4.0} toneMapped={false} />
+            <boxGeometry args={[0.07, WALL_HEIGHT * 0.92, 0.07]} />
+            <meshStandardMaterial color={color} emissive={color} emissiveIntensity={4.6} toneMapped={false} />
           </mesh>
         );
       })}
@@ -291,16 +325,16 @@ function DisplayVitrine({
   height: number;
   children?: ReactNode;
 }) {
-  const frame = "#c9a45c";
-  const t = 0.055;
+  const frame = "#b8975a";
+  const t = 0.075;
   const glass = {
-    color: "#8aa8b8",
+    color: "#6e8fa3",
     transparent: true,
-    opacity: 0.38,
-    roughness: 0.06,
-    metalness: 0.08,
-    emissive: "#b8d4e8",
-    emissiveIntensity: 0.32,
+    opacity: 0.48,
+    roughness: 0.05,
+    metalness: 0.1,
+    emissive: "#9ec4de",
+    emissiveIntensity: 0.45,
     depthWrite: false,
     toneMapped: false as const,
   };
@@ -420,7 +454,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
         <group position={[cx, 0, cz]}>
           <TechPedestal height={1.35} width={1.35} />
           <group position={[0, 1.75, 0]}>
-            <SoftArmillary color="#e0b56a" scale={2.85} />
+            <SoftArmillary color="#e8c878" scale={3.05} />
           </group>
         </group>
       )}
@@ -429,11 +463,11 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
         src={PROP.bench}
         position={
           theme.year === 2026
-            ? [ROOM_SIZE * 0.48, 0, ROOM_SIZE * 0.72]
+            ? [ROOM_SIZE * 0.42, 0, ROOM_SIZE * 0.62]
             : [ROOM_SIZE * 0.55, 0, ROOM_SIZE * 0.82]
         }
         rotation={[0, -0.35, 0]}
-        scale={theme.year === 2026 ? 1.45 : theme.year === 2025 ? 1.3 : 1.25}
+        scale={theme.year === 2026 ? 1.55 : theme.year === 2025 ? 1.3 : 1.25}
         color={theme.year === 2024 ? theme.fabric : "#151515"}
       />
 
@@ -531,7 +565,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {theme.year === 2026 && (
         <>
           <LightStripPortal along={portal.along} />
-          <WallLightPoles emissive={theme.emissive} />
+          <WallLightPoles />
 
           {/* Pull props toward the centre so the floor reads curated, not empty. */}
           <group position={[ROOM_SIZE * 0.58, 0, 2.55]}>
@@ -570,31 +604,38 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
             </group>
           )}
 
-          <group position={[ROOM_SIZE * 0.7, 0, ROOM_SIZE * 0.38]} rotation={[0, -0.25, 0]}>
-            <DisplayVitrine width={1.35} depth={0.72} height={0.55}>
-              <group position={[0, 0.12, 0]}>
+          <group position={[ROOM_SIZE * 0.68, 0, ROOM_SIZE * 0.34]} rotation={[0, -0.2, 0]}>
+            <DisplayVitrine width={1.45} depth={0.78} height={0.62}>
+              <group position={[0, 0.16, 0]} scale={1.15}>
                 <CaseObject variant="ring" />
               </group>
-              <group position={[0.28, 0.1, 0.06]}>
+              <group position={[0.32, 0.14, 0.06]} scale={1.2}>
                 <CaseObject variant="orb" />
               </group>
-              <group position={[-0.28, 0.1, -0.05]}>
+              <group position={[-0.32, 0.14, -0.05]} scale={1.15}>
                 <CaseObject variant="bar" />
               </group>
             </DisplayVitrine>
           </group>
+          <group position={[ROOM_SIZE * 0.78, 0, ROOM_SIZE * 0.55]} rotation={[0, -0.15, 0]}>
+            <DisplayVitrine width={0.72} depth={0.72} height={1.05}>
+              <group position={[0, 0.38, 0]} scale={1.05}>
+                <CaseObject variant="orb" />
+              </group>
+            </DisplayVitrine>
+          </group>
           {!lite && (
-            <group position={[ROOM_SIZE * 0.32, 0, ROOM_SIZE * 0.55]} rotation={[0, 0.35, 0]}>
-              <DisplayVitrine width={0.65} depth={0.65} height={1.15}>
-                <group position={[0, 0.45, 0]} scale={0.75}>
-                  <SoftArmillary color="#e0b56a" />
+            <group position={[ROOM_SIZE * 0.3, 0, ROOM_SIZE * 0.5]} rotation={[0, 0.35, 0]}>
+              <DisplayVitrine width={0.72} depth={0.72} height={1.25}>
+                <group position={[0, 0.5, 0]} scale={0.85}>
+                  <SoftArmillary color="#e8c878" />
                 </group>
               </DisplayVitrine>
             </group>
           )}
 
-          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.85, 0, ROOM_SIZE * 0.62]} scale={1.15} />
-          {!lite && <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.55, 0, ROOM_SIZE * 0.88]} scale={1.1} />}
+          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.82, 0, ROOM_SIZE * 0.7]} scale={1.2} />
+          {!lite && <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.5, 0, ROOM_SIZE * 0.82]} scale={1.15} />}
         </>
       )}
     </group>
