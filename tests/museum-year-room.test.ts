@@ -107,18 +107,32 @@ describe("computeCameraFit", () => {
 });
 
 describe("paintingSlotsFor", () => {
-  it("keeps both walls clear of the arch corner in 2024", () => {
+  it("keeps both walls clear of the corner and evenly spaced in 2024", () => {
     const projects = Array.from({ length: 6 }, (_, i) => sample({ id: `p${i}`, title: `P${i}` }));
     const slots = paintingSlotsFor(2024, projects);
     const left = slots.filter((s) => s.wall === "left");
     const right = slots.filter((s) => s.wall === "right");
-    expect(left.length).toBeGreaterThan(0);
-    expect(right.length).toBeGreaterThan(0);
+    expect(left.length).toBe(3);
+    expect(right.length).toBe(3);
     for (const slot of left) {
-      expect(slot.position[2]).toBeGreaterThan(3.2);
+      expect(slot.position[2]).toBeGreaterThan(2.5);
+      expect(slot.position[1]).toBeCloseTo(left[0].position[1], 5);
     }
     for (const slot of right) {
-      expect(slot.position[0]).toBeGreaterThan(3.0);
+      expect(slot.position[0]).toBeGreaterThan(2.5);
+      expect(slot.position[1]).toBeCloseTo(right[0].position[1], 5);
     }
+    // No overlaps: consecutive centres are at least one width apart.
+    for (let i = 1; i < left.length; i++) {
+      expect(left[i].position[2] - left[i - 1].position[2]).toBeGreaterThan(left[i].width * 0.95);
+    }
+  });
+});
+
+describe("youtubePlaybackKey", () => {
+  it("builds a stable iframe key that remounts when playback stops", async () => {
+    const { youtubePlaybackKey } = await import("../src/components/museum/year-room/youtubePlayback");
+    expect(youtubePlaybackKey("abc12345678", true)).toBe("yt-abc12345678");
+    expect(youtubePlaybackKey("abc12345678", false)).toBeNull();
   });
 });

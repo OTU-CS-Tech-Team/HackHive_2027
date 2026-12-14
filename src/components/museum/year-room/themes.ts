@@ -50,8 +50,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#2a2a2e",
     frameStyle: "ornate-portrait",
     lightStyle: "warm-points",
-    ambient: 0.9,
-    sun: 1.35,
+    ambient: 1.05,
+    sun: 1.55,
   },
   2025: {
     year: 2025,
@@ -72,8 +72,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#152038",
     frameStyle: "ornate-landscape",
     lightStyle: "spot-tracks",
-    ambient: 0.7,
-    sun: 1.15,
+    ambient: 0.9,
+    sun: 1.35,
   },
   2026: {
     year: 2026,
@@ -94,8 +94,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#2e2e2e",
     frameStyle: "thin-bronze",
     lightStyle: "glow-strips",
-    ambient: 0.75,
-    sun: 1.2,
+    ambient: 0.95,
+    sun: 1.4,
   },
 };
 

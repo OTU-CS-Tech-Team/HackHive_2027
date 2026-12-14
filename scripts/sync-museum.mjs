@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -111,17 +111,38 @@ export async function syncMuseum({
     name: path.posix.basename(thumbnail),
     bytes: Buffer.from(await (await request(`${RAW_ROOT}/${commit}/public${thumbnail}`)).arrayBuffer()),
   })));
-  const content = {
-    source: { repository: SOURCE_REPOSITORY, commit, path: SOURCE_PATH },
-    years,
-    projects: projects.map((project) => ({
-      ...project,
-      ...(project.thumbnail ? { thumbnail: `/museum/projects/${path.posix.basename(project.thumbnail)}` } : {}),
-    })),
-  };
+  const mappedProjects = projects.map((project) => ({
+    ...project,
+    ...(project.thumbnail ? { thumbnail: `/museum/projects/${path.posix.basename(project.thumbnail)}` } : {}),
+  }));
   await mkdir(path.join(root, 'public/museum/projects'), { recursive: true });
   await mkdir(path.join(root, 'src/data/generated'), { recursive: true });
   await Promise.all(assets.map((asset) => writeFile(path.join(root, 'public/museum/projects', asset.name), asset.bytes)));
+  // Re-apply local Devpost enrichment so `prebuild` sync does not wipe museum copy.
+  let enrichedProjects = mappedProjects;
+  try {
+    const enrichmentPath = path.join(root, 'src/data/museum-enrichment.json');
+    const enrichment = JSON.parse(await readFile(enrichmentPath, 'utf8'));
+    enrichedProjects = mappedProjects.map((project) => {
+      const extra = enrichment[project.id];
+      if (!extra) return project;
+      return {
+        ...project,
+        description: extra.description || project.description,
+        ...(extra.team ? { team: extra.team } : {}),
+        ...(extra.techStack ? { techStack: extra.techStack } : {}),
+        ...(extra.githubUrl ? { githubUrl: extra.githubUrl } : {}),
+        ...(extra.devpostUrl ? { devpostUrl: extra.devpostUrl } : {}),
+      };
+    });
+  } catch {
+    // Enrichment file is optional during first sync.
+  }
+  const content = {
+    source: { repository: SOURCE_REPOSITORY, commit, path: SOURCE_PATH },
+    years,
+    projects: enrichedProjects,
+  };
   await writeFile(path.join(root, 'src/data/generated/hackhive.json'), `${JSON.stringify(content, null, 2)}\n`);
   return content;
 }

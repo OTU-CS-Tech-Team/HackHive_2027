@@ -45,22 +45,28 @@ export default function RoomScene({
     start.current = performance.now();
   }, []);
 
-  useFrame(() => {
+  const bobAccum = useRef(0);
+
+  useFrame((_, delta) => {
     if (!room.current || reducedMotion || !animate) {
       if (room.current) room.current.position.y = 0;
       return;
     }
+    // Subtle idle bob — throttle invalidation so we don't redraw every frame forever.
+    bobAccum.current += delta;
+    if (bobAccum.current < 1 / 24) return;
+    bobAccum.current = 0;
     const t = (performance.now() - start.current) / 1000;
-    room.current.position.y = Math.sin(t * 0.35) * 0.012;
+    room.current.position.y = Math.sin(t * 0.28) * 0.008;
     invalidate();
   });
 
   return (
     <>
       <fog attach="fog" args={["#070707", 30, 52]} />
-      <ambientLight intensity={theme.ambient * 0.85} />
-      <hemisphereLight args={["#ffe8c8", "#1a1210", 0.55]} />
-      <directionalLight position={[8, 10, 6]} intensity={theme.sun * 0.65} color="#fff4e0" />
+      <ambientLight intensity={theme.ambient * 0.95} />
+      <hemisphereLight args={["#fff1dc", "#1a1210", 0.7]} />
+      <directionalLight position={[8, 10, 6]} intensity={theme.sun * 0.75} color="#fff4e0" />
 
       <group ref={room}>
         <RoomShell theme={theme} lite={lite} />

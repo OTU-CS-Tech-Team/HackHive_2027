@@ -69,18 +69,13 @@ function tint(
   return next;
 }
 
+/** Dispose only the cloned materials — shared texture maps stay on the cached GLTF. */
 function disposeMaterials(root: Object3D) {
   root.traverse((node: Object3D) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh) return;
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of materials) {
-      const std = material as MeshStandardMaterial;
-      std.map?.dispose();
-      std.normalMap?.dispose();
-      std.roughnessMap?.dispose();
-      std.metalnessMap?.dispose();
-      std.emissiveMap?.dispose();
       (material as Material).dispose();
     }
   });

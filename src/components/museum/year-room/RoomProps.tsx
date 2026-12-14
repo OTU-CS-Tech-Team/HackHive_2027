@@ -134,17 +134,9 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
   return (
     <group>
-      {/* Arch / doorway tucked into the near-corner so it never covers paintings. */}
-      {theme.year === 2025 ? (
-        <PropModel src={PROP.doorway} position={[0.08, 0, ROOM_SIZE * 0.16]} rotation={[0, Math.PI / 2, 0]} scale={0.75} />
-      ) : (
-        <PropModel
-          src={PROP.arch}
-          position={[0.05, 0, ROOM_SIZE * 0.08]}
-          rotation={[0, Math.PI / 2, 0]}
-          scale={0.28}
-          color={theme.year === 2026 ? "#6a5540" : "#8a8078"}
-        />
+      {/* Corner doorway — 2025 only (arch GLBs read oddly against flush paintings). */}
+      {theme.year === 2025 && (
+        <PropModel src={PROP.doorway} position={[0.08, 0, ROOM_SIZE * 0.14]} rotation={[0, Math.PI / 2, 0]} scale={0.7} />
       )}
 
       {/* 2024 — trophy only on marble pedestal */}
@@ -182,14 +174,24 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
         </group>
       )}
 
-      {/* 2026 — armillary in glass case */}
+      {/* 2026 — brighter armillary as centrepiece (glass optional, kept open for visibility). */}
       {theme.year === 2026 && (
         <group position={[cx, 0, cz]}>
-          <Pedestal height={0.85} width={0.52} marble="#c8c8c8" />
-          <group position={[0, 1.15, 0]}>
-            <SoftArmillary color={theme.metal} />
+          <Pedestal height={0.9} width={0.55} marble="#d8d4cc" />
+          <group position={[0, 1.28, 0]} scale={1.15}>
+            <SoftArmillary color="#e0b56a" />
+            <mesh>
+              <sphereGeometry args={[0.12, 16, 16]} />
+              <meshStandardMaterial
+                color="#ffe2a8"
+                emissive="#ffc878"
+                emissiveIntensity={0.85}
+                metalness={0.9}
+                roughness={0.2}
+                toneMapped={false}
+              />
+            </mesh>
           </group>
-          <PropModel src={PROP.glassTall} position={[0, 0, 0]} scale={0.78} glass />
         </group>
       )}
 
@@ -227,9 +229,17 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
       {theme.year === 2025 && !lite && (
         <>
-          <group position={[ROOM_SIZE * 0.86, 0, 1.2]}>
-            <Pedestal height={0.7} width={0.4} marble="#efe8dc" />
-            <PropModel src={PROP.sculpture} position={[0, 0.72, 0]} scale={0.65} color="#f4f1ea" metalness={0.1} roughness={0.5} />
+          <group position={[ROOM_SIZE * 0.86, 0, 1.35]}>
+            <Pedestal height={0.7} width={0.38} marble="#efe8dc" />
+            {/* Bronze finish — white sculpture.glb was reading as a tall blank slab. */}
+            <PropModel
+              src={PROP.sculpture}
+              position={[0, 0.72, 0]}
+              scale={0.55}
+              color="#b8953a"
+              metalness={0.72}
+              roughness={0.32}
+            />
           </group>
           <PropModel
             src={PROP.banner}
@@ -242,16 +252,22 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
         </>
       )}
 
-      {theme.year === 2026 && (
+      {theme.year === 2026 && !lite && (
         <>
-          {!lite && (
-            <>
-              <PropModel src={PROP.glassCase} position={[ROOM_SIZE * 0.68, 0, 1.15]} scale={1.0} glass />
-              <PropModel src={PROP.glassCase} position={[1.25, 0, ROOM_SIZE * 0.62]} scale={0.95} glass />
-              <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.18, 0, ROOM_SIZE * 0.85]} scale={0.85} />
-            </>
-          )}
-          {lite && <PropModel src={PROP.glassCase} position={[ROOM_SIZE * 0.7, 0, 1.2]} scale={0.9} glass />}
+          <group position={[ROOM_SIZE * 0.7, 0, 1.2]}>
+            <PropModel src={PROP.glassCase} position={[0, 0, 0]} scale={0.95} glass />
+            <group position={[0, 0.55, 0]} scale={0.45}>
+              <SoftArmillary color={theme.metal} />
+            </group>
+          </group>
+          <group position={[1.3, 0, ROOM_SIZE * 0.64]}>
+            <PropModel src={PROP.glassCase} position={[0, 0, 0]} scale={0.9} glass />
+            <mesh position={[0, 0.52, 0]}>
+              <torusGeometry args={[0.16, 0.03, 10, 24]} />
+              <meshStandardMaterial color={theme.metal} metalness={0.9} roughness={0.25} />
+            </mesh>
+          </group>
+          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.18, 0, ROOM_SIZE * 0.85]} scale={0.85} />
         </>
       )}
     </group>

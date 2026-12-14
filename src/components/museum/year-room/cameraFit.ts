@@ -16,10 +16,11 @@ export type CameraFit = {
  * Narrow/tall phones need more distance so left/right edges stay on-screen.
  */
 export function computeCameraFit(aspect: number, opts?: { margin?: number }): CameraFit {
-  const margin = opts?.margin ?? (aspect < 0.85 ? 1.58 : aspect < 1.1 ? 1.42 : 1.32);
+  // Keep a comfortable margin without shrinking the cube into a postage stamp on phones.
+  const margin = opts?.margin ?? (aspect < 0.85 ? 1.34 : aspect < 1.1 ? 1.28 : 1.24);
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   // Wider FOV on portrait so distance stays reasonable while clearing side edges.
-  const fov = safeAspect < 0.85 ? 50 : safeAspect < 1.1 ? 42 : 34;
+  const fov = safeAspect < 0.85 ? 48 : safeAspect < 1.1 ? 40 : 34;
   const vFov = (fov * Math.PI) / 180;
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
 
@@ -37,8 +38,8 @@ export function computeCameraFit(aspect: number, opts?: { margin?: number }): Ca
   const height = distance * heightFactor;
 
   // Zoom must never go closer than a fit that still clears the cube edges on phones.
-  const minDistance = worldDist * (safeAspect < 0.85 ? 1.08 : safeAspect < 1.1 ? 1.0 : 0.92);
-  const maxDistance = worldDist * (safeAspect < 0.85 ? 1.55 : 1.75);
+  const minDistance = worldDist * (safeAspect < 0.85 ? 0.98 : safeAspect < 1.1 ? 0.94 : 0.9);
+  const maxDistance = worldDist * (safeAspect < 0.85 ? 1.65 : 1.8);
 
   return { distance, height, fov, minDistance, maxDistance };
 }

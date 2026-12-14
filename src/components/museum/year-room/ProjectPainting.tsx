@@ -39,21 +39,37 @@ function titleCard(project: HackHiveProject, theme: YearTheme, landscape: boolea
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const gradient = ctx.createLinearGradient(0, 0, canvas.width * 0.2, canvas.height);
+  const gradient = ctx.createLinearGradient(0, 0, canvas.width * 0.15, canvas.height);
   gradient.addColorStop(0, theme.wall);
-  gradient.addColorStop(0.55, theme.wallAccent);
-  gradient.addColorStop(1, "#090909");
+  gradient.addColorStop(0.45, theme.wallAccent);
+  gradient.addColorStop(1, "#0a0808");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = theme.frame;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
-  ctx.fillStyle = theme.frame;
-  ctx.font = `600 ${landscape ? 34 : 38}px Georgia, "Times New Roman", serif`;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(22, 22, canvas.width - 44, canvas.height - 44);
+  ctx.strokeStyle = `${theme.frame}99`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+  ctx.fillStyle = "#fff6e0";
+  ctx.font = `700 ${landscape ? 40 : 44}px Georgia, "Times New Roman", serif`;
   ctx.textAlign = "center";
-  const lines = wrapText(ctx, project.title, canvas.width - 100);
-  const startY = canvas.height * 0.42 - ((lines.length - 1) * 44) / 2;
-  lines.slice(0, 4).forEach((line, index) => ctx.fillText(line, canvas.width / 2, startY + index * 44));
+  ctx.textBaseline = "middle";
+  const lines = wrapText(ctx, project.title, canvas.width - 110);
+  const lineH = landscape ? 48 : 52;
+  const startY = canvas.height * 0.48 - ((Math.min(lines.length, 4) - 1) * lineH) / 2;
+  lines.slice(0, 4).forEach((line, index) => {
+    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.shadowBlur = 8;
+    ctx.fillText(line, canvas.width / 2, startY + index * lineH);
+  });
+  ctx.shadowBlur = 0;
+  if (project.year) {
+    ctx.fillStyle = theme.frame;
+    ctx.font = `600 20px ui-monospace, monospace`;
+    ctx.fillText(String(project.year), canvas.width / 2, canvas.height - 56);
+  }
 
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -232,6 +248,65 @@ type ProjectPaintingProps = {
   onSelect: (id: string) => void;
 };
 
+function PictureLight({ width, color }: { width: number; color: string }) {
+  return (
+    <group position={[0, 0, 0.05]}>
+      <mesh position={[0, 0, 0]}>
+        <boxGeometry args={[Math.min(width * 0.55, 0.55), 0.045, 0.08]} />
+        <meshStandardMaterial color={color} metalness={0.85} roughness={0.28} />
+      </mesh>
+      <mesh position={[0, -0.02, 0.02]} rotation={[0.55, 0, 0]}>
+        <planeGeometry args={[Math.min(width * 0.5, 0.48), 0.18]} />
+        <meshBasicMaterial color="#ffe7b8" transparent opacity={0.22} toneMapped={false} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function NamePlaque({
+  width,
+  title,
+  color,
+}: {
+  width: number;
+  title: string;
+  color: string;
+}) {
+  const texture = useMemo(() => {
+    if (typeof document === "undefined") return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#1a1510";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
+    ctx.fillStyle = "#f4ecd8";
+    ctx.font = '600 36px Georgia, "Times New Roman", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const label = title.length > 28 ? `${title.slice(0, 27)}…` : title;
+    ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 2);
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  }, [title, color]);
+
+  useEffect(() => () => texture?.dispose(), [texture]);
+
+  return (
+    <mesh position={[0, 0, 0.04]}>
+      <planeGeometry args={[Math.min(width * 0.85, 1.05), 0.16]} />
+      <meshBasicMaterial map={texture ?? undefined} color={texture ? "#ffffff" : "#1a1510"} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export default function ProjectPainting({ slot, theme, hovered, onHover, onSelect }: ProjectPaintingProps) {
   const landscape = theme.frameStyle === "ornate-landscape";
   const planeAspect = slot.width / slot.height;
@@ -240,8 +315,9 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
   return (
     <group position={slot.position} rotation={slot.rotation}>
       <OrnateFrame width={slot.width} height={slot.height} color={theme.frame} style={theme.frameStyle} />
+      {/* Flush canvas sitting just in front of the wall plane. */}
       <mesh
-        position={[0, 0, 0.07]}
+        position={[0, 0, 0.045]}
         onClick={(event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
           onSelect(slot.id);
@@ -256,17 +332,23 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
           document.body.style.cursor = "auto";
         }}
       >
-        <planeGeometry args={[slot.width * 0.98, slot.height * 0.98]} />
+        <planeGeometry args={[slot.width * 0.97, slot.height * 0.97]} />
         <meshBasicMaterial
           map={texture ?? undefined}
           color={texture ? "#ffffff" : theme.wallAccent}
           toneMapped={false}
         />
       </mesh>
+      <group position={[0, slot.height / 2 + 0.12, 0.02]}>
+        <PictureLight width={slot.width} color={theme.metal} />
+      </group>
+      <group position={[0, -(slot.height / 2 + 0.18), 0.02]}>
+        <NamePlaque width={slot.width} title={slot.project.title} color={theme.frame} />
+      </group>
       {hovered ? (
-        <mesh position={[0, 0, 0.08]}>
-          <planeGeometry args={[slot.width + 0.06, slot.height + 0.06]} />
-          <meshBasicMaterial color={theme.emissive} transparent opacity={0.18} toneMapped={false} />
+        <mesh position={[0, 0, 0.06]}>
+          <planeGeometry args={[slot.width + 0.05, slot.height + 0.05]} />
+          <meshBasicMaterial color={theme.emissive} transparent opacity={0.16} toneMapped={false} />
         </mesh>
       ) : null}
     </group>
