@@ -70,7 +70,10 @@ export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
   },
 };
 
-/** Hit areas for reduced-motion stills (percent of the honeycomb still frame). */
+/**
+ * Legacy AABB slots (Figma). Prefer hex silhouettes from `roomHex` /
+ * `computeRoomHexPercents` for still + canvas hit testing.
+ */
 export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string; width: string; height: string }> = {
   topLeft: { left: "4.0%", top: "4.0%", width: "48.0%", height: "52.0%" },
   topRight: { left: "46.0%", top: "4.0%", width: "48.0%", height: "52.0%" },
@@ -78,3 +81,18 @@ export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string;
 };
 
 export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
+
+/**
+ * Honeycomb hex tiling (Figma 23:4) for equal-size isometric cutaway cubes.
+ * Keep `ROOM_CUBE` in sync with `MuseumRoom` / `ROOM_SIZE`.
+ * Camera along (+x,+y,+z): screen height ∝ y − (x+z)/2, screen X ∝ x − z.
+ * - 2024 / 2026 share a vertical hex edge at the origin (same x+z).
+ * - 2025 nests into the V (south step, x−z = 0) with flush slanted seams.
+ */
+export const ROOM_CUBE = 3.2;
+const S = ROOM_CUBE;
+export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
+  2024: { position: [-S / 2, 0, S / 2], scale: 1 },
+  2026: { position: [S / 2, 0, -S / 2], scale: 1 },
+  2025: { position: [S / 2, 0, S / 2], scale: 1 },
+};

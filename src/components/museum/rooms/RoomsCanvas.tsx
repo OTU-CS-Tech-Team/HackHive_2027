@@ -9,7 +9,9 @@ import { preloadGLTF } from "./gltf";
 import { museumYearHref } from "./museumNav";
 import { MuseumRoom, ROOM_SIZE } from "./MuseumRoom";
 import { selectionPaintingsForYear } from "./paintings";
-import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
+import { ROOM_ORDER, ROOM_THEMES, ROOM_WORLD, type MuseumYear } from "./roomThemes";
+
+export { ROOM_WORLD };
 
 const PRELOAD_URLS = [
   "/museum/rooms/brass-rope-barrier.glb",
@@ -35,30 +37,18 @@ export type RoomsCanvasProps = {
   className?: string;
 };
 
-/**
- * Honeycomb hex tiling (Figma 23:4) for equal-size isometric cutaway cubes.
- * Camera along (+x,+y,+z): screen height ∝ y − (x+z)/2, screen X ∝ x − z.
- * - 2024 / 2026 share a vertical hex edge at the origin (same x+z).
- * - 2025 nests into the V (south step, x−z = 0) with flush slanted seams.
- */
-const S = ROOM_SIZE;
-export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  2024: { position: [-S / 2, 0, S / 2], scale: 1 },
-  2026: { position: [S / 2, 0, -S / 2], scale: 1 },
-  2025: { position: [S / 2, 0, S / 2], scale: 1 },
-};
-
 const HALF = ROOM_SIZE / 2;
 /** Slack for hover lift / outline — rooms themselves tile flush (no floor discs). */
 const ROOM_PAD = 0.12;
 /**
  * Fraction of the usable canvas filled by the cluster AABB on the limiting
- * axis. Ortho AABB overestimates the painted hex hull slightly, so values a
- * bit above 1 keep the visible honeycomb near 80–85% with ~6–8% margin.
+ * axis. Ortho AABB overestimates the painted hex hull slightly; keep this at
+ * or under ~1 so phones (390×844 / 360×640) retain a few px of margin and the
+ * honeycomb is not edge-cropped.
  */
-const CLUSTER_FILL = 1.12;
-/** Nudge frustum midY so the painted hull centres in portrait. */
-const MID_Y_NUDGE = 0.04;
+const CLUSTER_FILL = 0.95;
+/** Nudge frustum midY so the painted hull centres in portrait (negative = lift cluster). */
+const MID_Y_NUDGE = -0.03;
 
 /** Axis-aligned world bounds of the three-room cluster. */
 export function clusterWorldBox(): Box3 {

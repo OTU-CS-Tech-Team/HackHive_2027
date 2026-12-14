@@ -6,13 +6,17 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
 import { museumYearHref } from "./museumNav";
-import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
+import { computeRoomHexPercents, hexClipPath } from "./roomHexMath";
+import { ROOM_ORDER, ROOM_THEMES, ROOM_WORLD, type MuseumYear } from "./roomThemes";
 import styles from "./ThreeRoomsScreen.module.css";
 
 const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
   ssr: false,
   loading: () => null,
 });
+
+/** Hex silhouettes aligned to the honeycomb still (shared with 3D hit meshes). */
+const ROOM_HEX_PERCENTS = computeRoomHexPercents(ROOM_WORLD);
 
 const MARQUEE = Array.from({ length: 16 }, () => "Hackhive Museum");
 
@@ -37,6 +41,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
       className={styles.screen}
       aria-label="HackHive Museum room selection"
       data-reduced-motion={reducedMotion ? "true" : "false"}
+      data-hovered-year={hovered ?? ""}
       suppressHydrationWarning
     >
       <div className={styles.stage}>
@@ -63,28 +68,21 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
                   decoding="async"
                 />
                 <nav className={styles.stillNav} aria-label="Choose a HackHive year room">
-                  {ROOM_ORDER.map((year) => {
-                    const layout = ROOM_LAYOUT[ROOM_THEMES[year].slot];
-                    return (
-                      <Link
-                        key={year}
-                        href={museumYearHref(year)}
-                        className={styles.stillHit}
-                        style={{
-                          left: layout.left,
-                          top: layout.top,
-                          width: layout.width,
-                          height: layout.height,
-                        }}
-                        onFocus={() => setHovered(year)}
-                        onBlur={() => setHovered((current) => (current === year ? null : current))}
-                        onMouseEnter={() => setHovered(year)}
-                        onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
-                      >
-                        <span className={styles.stillHitLabel}>{ROOM_THEMES[year].label}</span>
-                      </Link>
-                    );
-                  })}
+                  {ROOM_ORDER.map((year) => (
+                    <Link
+                      key={year}
+                      href={museumYearHref(year)}
+                      className={styles.stillHit}
+                      style={{ clipPath: hexClipPath(ROOM_HEX_PERCENTS[year]) }}
+                      data-year={year}
+                      onFocus={() => setHovered(year)}
+                      onBlur={() => setHovered((current) => (current === year ? null : current))}
+                      onMouseEnter={() => setHovered(year)}
+                      onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
+                    >
+                      <span className={styles.stillHitLabel}>{ROOM_THEMES[year].label}</span>
+                    </Link>
+                  ))}
                 </nav>
               </div>
             </div>

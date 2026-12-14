@@ -7,7 +7,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { BoxGeometry, EdgesGeometry, FrontSide, type Group } from "three";
+import { BoxGeometry, DoubleSide, EdgesGeometry, FrontSide, type Group } from "three";
 import {
   FakeReflection,
   FramedPainting,
@@ -28,6 +28,7 @@ import {
   Trophy,
 } from "./ModelProps";
 import { paintingLayouts, type RoomPainting } from "./paintings";
+import { createIsoCubeHexGeometry, yearAtWorldPoint } from "./roomHex";
 import { RopeBarrier } from "./RopeBarrier";
 import type { MuseumYear, RoomTheme } from "./roomThemes";
 
@@ -92,12 +93,11 @@ export function MuseumRoom({
   return (
     <group position={position} scale={scale}>
       <group ref={liftRef}>
-        <RoomShell
-          theme={theme}
-          year={year}
-          onHover={onHover}
-          onSelect={onSelect}
-        />
+        <RoomShell theme={theme} />
+        {/* Hex silhouette hit target — not floor/wall AABBs (shared seams stay unambiguous). */}
+        {year != null ? (
+          <HexHitMesh year={year} onHover={onHover} onSelect={onSelect} />
+        ) : null}
         {/* Thin cube outline — hex silhouette for honeycomb tiling (no floor discs). */}
         <RoomCubeOutline accent={lifted ? theme.glow : "#070708"} glow={lifted ? glowIntensity : 0} />
         {theme.style !== "grand" ? (
@@ -151,47 +151,74 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
   );
 }
 
-function RoomShell({
-  theme,
+/** Invisible iso-hex mesh — sole selection raycast target for this room. */
+function HexHitMesh({
   year,
   onHover,
   onSelect,
 }: {
-  theme: RoomTheme;
-  year?: MuseumYear;
+  year: MuseumYear;
   onHover?: (year: MuseumYear | null) => void;
   onSelect?: (year: MuseumYear) => void;
 }) {
+  const geometry = useMemo(() => createIsoCubeHexGeometry(SIZE), []);
+  /** Nudge toward the iso camera so the silhouette wins over furniture depth. */
+  const nudge = 0.14;
+  return (
+    <mesh
+      geometry={geometry}
+      position={[nudge, nudge, nudge]}
+      userData={{ museumYear: year, museumHit: "hex" }}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        document.body.style.cursor = "pointer";
+        // Silhouettes overlap at shared walls — Voronoi-resolve like still hits.
+        onHover?.(yearAtWorldPoint(event.point));
+      }}
+      onPointerMove={(event) => {
+        event.stopPropagation();
+        onHover?.(yearAtWorldPoint(event.point));
+      }}
+      onPointerOut={(event) => {
+        event.stopPropagation();
+        // Only clear when leaving the silhouette stack entirely.
+        const stillOnHex = event.intersections.some(
+          (hit) => (hit.object as { userData?: { museumHit?: string } }).userData?.museumHit === "hex",
+        );
+        if (!stillOnHex) {
+          document.body.style.cursor = "auto";
+          onHover?.(null);
+        }
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect?.(yearAtWorldPoint(event.point));
+      }}
+    >
+      <meshBasicMaterial
+        transparent
+        opacity={0}
+        depthWrite={false}
+        side={DoubleSide}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+function RoomShell({ theme }: { theme: RoomTheme }) {
   const wall = theme.walls;
   const floor = theme.floor;
   const half = SIZE / 2;
   /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
   const wallHeight = SIZE - 0.05;
   const wallY = wallHeight / 2 + 0.025;
-  const hitHandlers =
-    year != null
-      ? {
-          userData: { museumYear: year },
-          onPointerOver: (event: { stopPropagation: () => void }) => {
-            event.stopPropagation();
-            document.body.style.cursor = "pointer";
-            onHover?.(year);
-          },
-          onPointerOut: (event: { stopPropagation: () => void }) => {
-            event.stopPropagation();
-            document.body.style.cursor = "auto";
-            onHover?.(null);
-          },
-          onClick: (event: { stopPropagation: () => void }) => {
-            event.stopPropagation();
-            onSelect?.(year);
-          },
-        }
-      : {};
+  /** Decorative only — selection hits use HexHitMesh. */
+  const noRaycast = { raycast: () => null } as const;
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false} {...hitHandlers}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false} {...noRaycast}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial
           color={floor}
@@ -207,7 +234,7 @@ function RoomShell({
         />
       </mesh>
       {/* Back wall — faces into the room (+Z). Raised so the bottom clears the floor. */}
-      <mesh position={[0, wallY, -half + 0.01]} {...hitHandlers}>
+      <mesh position={[0, wallY, -half + 0.01]} {...noRaycast}>
         <planeGeometry args={[SIZE, wallHeight]} />
         <meshStandardMaterial
           color={wall}
@@ -220,7 +247,7 @@ function RoomShell({
         />
       </mesh>
       {/* Left wall — faces into the room (+X). */}
-      <mesh position={[-half + 0.01, wallY, 0]} rotation={[0, Math.PI / 2, 0]} {...hitHandlers}>
+      <mesh position={[-half + 0.01, wallY, 0]} rotation={[0, Math.PI / 2, 0]} {...noRaycast}>
         <planeGeometry args={[SIZE, wallHeight]} />
         <meshStandardMaterial
           color={wall}
