@@ -43,9 +43,9 @@ export function plaqueBands(slots: PaintingFootprint[]): WallBand[] {
     return {
       wall: slot.wall,
       along,
-      alongHalf: Math.min(slot.width * 0.48, 0.75),
-      yMin: y - 0.16,
-      yMax: y + 0.16,
+      alongHalf: Math.min(slot.width * 0.48, 0.9),
+      yMin: y - 0.2,
+      yMax: y + 0.2,
     };
   });
 }
