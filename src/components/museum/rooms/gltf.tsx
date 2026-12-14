@@ -1,23 +1,19 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box3,
-  BufferGeometry,
   Color,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Object3D,
   Texture,
   Vector3,
   type Group,
-  type InstancedMesh,
   type Material,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { composeMatrix, mergeStaticGeometries, type Vec3Tuple } from "./geometryUtils";
 
 const cache = new Map<string, Group>();
 const pending = new Map<string, Promise<Group>>();
@@ -312,185 +308,6 @@ export function fitObject(
   return clone;
 }
 
-export type GlbBucket = {
-  geometry: BufferGeometry;
-  material: Material;
-};
-
-function materialBucketKey(mat: Material): string {
-  if (mat instanceof MeshStandardMaterial) {
-    return [
-      mat.color.getHexString(),
-      mat.emissive.getHexString(),
-      mat.emissiveIntensity.toFixed(2),
-      mat.metalness.toFixed(1),
-      mat.roughness.toFixed(1),
-      mat.transparent ? "t" : "o",
-      mat.opacity.toFixed(2),
-      mat.side,
-      mat.map?.uuid ?? "",
-    ].join("|");
-  }
-  return mat.uuid;
-}
-
-/**
- * Bake a fitted, recolored GLB tree into minimal merged (geometry, material)
- * buckets — meshes that share an effective material collapse into 1 draw call.
- */
-export function buildGlbBuckets(
-  scene: Group,
-  opts: {
-    localRotation?: Vec3Tuple;
-    recolor?: Recolor;
-    targetHeight?: number;
-    targetWidth?: number;
-    sitOnFloor?: boolean;
-  },
-): GlbBucket[] {
-  let root: Object3D = scene.clone(true);
-  if (opts.localRotation) {
-    root.rotation.set(...opts.localRotation);
-    root.updateMatrixWorld(true);
-  }
-  if (opts.recolor) {
-    const prev = root;
-    root = recolorObject(root, opts.recolor);
-    void prev;
-  }
-  if (opts.targetHeight != null || opts.targetWidth != null) {
-    root = fitObject(root, {
-      targetHeight: opts.targetHeight,
-      targetWidth: opts.targetWidth,
-      sitOnFloor: opts.sitOnFloor ?? true,
-    });
-  }
-  root.updateMatrixWorld(true);
-
-  const groups = new Map<string, { material: Material; parts: Array<{ geometry: BufferGeometry; matrix: Matrix4 }> }>();
-  const extraMaterials: Material[] = [];
-
-  root.traverse((node) => {
-    if (!(node instanceof Mesh) || !node.geometry) return;
-    const mat = Array.isArray(node.material) ? node.material[0] : node.material;
-    if (!mat) return;
-    const key = materialBucketKey(mat);
-    const existing = groups.get(key);
-    const worldMat = node.matrixWorld.clone();
-    if (existing) {
-      existing.parts.push({ geometry: node.geometry, matrix: worldMat });
-      if (opts.recolor && mat !== existing.material) extraMaterials.push(mat);
-    } else {
-      // Clone material once if it wasn't already cloned by recolorObject so disposal is safe.
-      const ownedMat = opts.recolor ? mat : mat.clone();
-      groups.set(key, { material: ownedMat, parts: [{ geometry: node.geometry, matrix: worldMat }] });
-    }
-  });
-
-  for (const m of extraMaterials) m.dispose();
-
-  const buckets: GlbBucket[] = [];
-  for (const { material, parts } of groups.values()) {
-    const geometry = mergeStaticGeometries(parts);
-    buckets.push({ geometry, material });
-  }
-  return buckets;
-}
-
-export function disposeGlbBuckets(buckets: GlbBucket[]) {
-  for (const b of buckets) {
-    b.geometry.dispose();
-    b.material.dispose();
-  }
-}
-
-export type GlbInstanceTransform = {
-  position?: Vec3Tuple;
-  rotation?: Vec3Tuple;
-  scale?: number | Vec3Tuple;
-};
-
-type InstancedGlbProps = {
-  url: string;
-  instances: GlbInstanceTransform[];
-  targetHeight?: number;
-  targetWidth?: number;
-  sitOnFloor?: boolean;
-  recolor?: Recolor;
-  localRotation?: Vec3Tuple;
-  fallback?: ReactNode;
-};
-
-/** Render N placements of one GLB via GPU InstancedMesh (1 draw call per material bucket). */
-export function InstancedGlb({
-  url,
-  instances,
-  targetHeight,
-  targetWidth,
-  sitOnFloor = true,
-  recolor,
-  localRotation,
-  fallback = null,
-}: InstancedGlbProps) {
-  const scene = useGLTF(url);
-  const recolorKey = recolor ? JSON.stringify(recolor) : "";
-  const rotationKey = localRotation ? localRotation.join(",") : "";
-  const hasInstances = instances.length > 0;
-
-  const buckets = useMemo(() => {
-    if (!scene || !hasInstances) return null;
-    return buildGlbBuckets(scene, { localRotation, recolor, targetHeight, targetWidth, sitOnFloor });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, recolorKey, targetHeight, targetWidth, sitOnFloor, rotationKey, hasInstances]);
-
-  useEffect(() => {
-    return () => {
-      if (buckets) disposeGlbBuckets(buckets);
-    };
-  }, [buckets]);
-
-  if (!buckets) return <>{fallback}</>;
-  if (instances.length === 0) return null;
-
-  return (
-    <group>
-      {buckets.map((bucket, idx) => (
-        <InstancedBucketMesh key={idx} bucket={bucket} instances={instances} />
-      ))}
-    </group>
-  );
-}
-
-function InstancedBucketMesh({
-  bucket,
-  instances,
-}: {
-  bucket: GlbBucket;
-  instances: GlbInstanceTransform[];
-}) {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    for (let i = 0; i < instances.length; i += 1) {
-      const inst = instances[i];
-      mesh.setMatrixAt(i, composeMatrix(inst.position, inst.rotation, inst.scale));
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [instances]);
-
-  return (
-    <instancedMesh
-      ref={ref}
-      args={[bucket.geometry, bucket.material, instances.length]}
-      castShadow={false}
-      receiveShadow={false}
-      frustumCulled={false}
-      raycast={() => null}
-    />
-  );
-}
-
 type GlbPropProps = {
   url: string;
   position?: [number, number, number];
@@ -519,31 +336,27 @@ export function GlbProp({
   const scene = useGLTF(url);
   const recolorKey = recolor ? JSON.stringify(recolor) : "";
   const rotationKey = localRotation ? localRotation.join(",") : "";
-  const buckets = useMemo(() => {
+  const prepared = useMemo(() => {
     if (!scene) return null;
-    return buildGlbBuckets(scene, { localRotation, recolor, targetHeight, targetWidth, sitOnFloor });
+    let root: Object3D = scene.clone(true);
+    if (localRotation) {
+      root.rotation.set(...localRotation);
+      root.updateMatrixWorld(true);
+    }
+    if (recolor) root = recolorObject(root, recolor);
+    if (targetHeight != null || targetWidth != null) {
+      root = fitObject(root, { targetHeight, targetWidth, sitOnFloor });
+    }
+    return root;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, recolorKey, targetHeight, targetWidth, sitOnFloor, rotationKey]);
 
   useEffect(() => {
     return () => {
-      if (buckets) disposeGlbBuckets(buckets);
+      if (prepared) disposeObjectMaterials(prepared);
     };
-  }, [buckets]);
+  }, [prepared]);
 
-  if (!buckets) return <>{fallback}</>;
-  return (
-    <group position={position} rotation={rotation} scale={scale}>
-      {buckets.map((bucket, idx) => (
-        <mesh
-          key={idx}
-          geometry={bucket.geometry}
-          material={bucket.material}
-          castShadow={false}
-          receiveShadow={false}
-          raycast={() => null}
-        />
-      ))}
-    </group>
-  );
+  if (!prepared) return <>{fallback}</>;
+  return <Clone object={prepared} position={position} rotation={rotation} scale={scale} />;
 }

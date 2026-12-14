@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { InstancedGlb, type GlbInstanceTransform } from "./gltf";
+import { useEffect, useMemo } from "react";
+import { Clone, disposeObjectMaterials, fitObject, recolorObject, useGLTF } from "./gltf";
 import type { RoomTheme } from "./roomThemes";
 
 const ROPE_URL = "/museum/rooms/brass-rope-barrier.glb";
@@ -13,54 +13,26 @@ type Props = {
   scale?: number;
 };
 
-/** GPU-instanced brass rope barriers (1 draw call per room regardless of count). */
-export function RopeBarrierGroup({
-  theme,
-  instances,
-}: {
-  theme: RoomTheme;
-  instances: GlbInstanceTransform[];
-}) {
-  const recolor = useMemo(
-    () => ({ kind: "rope" as const, mode: (theme.rope === "black" ? "black" : "brass-red") as "black" | "brass-red" }),
-    [theme.rope],
-  );
-  const fallback = useMemo(
-    () => (
-      <group>
-        {instances.map((inst, idx) => (
-          <CodedRopeFallback
-            key={idx}
-            theme={theme}
-            position={inst.position ?? [0, 0, 0]}
-            rotation={inst.rotation ?? [0, 0, 0]}
-            scale={typeof inst.scale === "number" ? inst.scale : 1}
-          />
-        ))}
-      </group>
-    ),
-    [instances, theme],
-  );
-
-  return (
-    <InstancedGlb
-      url={ROPE_URL}
-      instances={instances}
-      targetHeight={1.05}
-      targetWidth={1.6}
-      recolor={recolor}
-      fallback={fallback}
-    />
-  );
-}
-
 /** Tevy brass rope barrier — fitted + recoloured for classic (black) rooms. */
 export function RopeBarrier({ theme, position = [0, 0, 0.35], rotation = [0, 0, 0], scale = 0.85 }: Props) {
-  const instances = useMemo<GlbInstanceTransform[]>(
-    () => [{ position, rotation, scale }],
-    [position, rotation, scale],
-  );
-  return <RopeBarrierGroup theme={theme} instances={instances} />;
+  const scene = useGLTF(ROPE_URL);
+  const prepared = useMemo(() => {
+    if (!scene) return null;
+    const tinted = recolorObject(scene, { kind: "rope", mode: theme.rope === "black" ? "black" : "brass-red" });
+    // ~1.05 unit tall barrier, then outer `scale` prop trims per placement.
+    return fitObject(tinted, { targetHeight: 1.05, targetWidth: 1.6 });
+  }, [scene, theme.rope]);
+
+  useEffect(() => {
+    return () => {
+      if (prepared) disposeObjectMaterials(prepared);
+    };
+  }, [prepared]);
+
+  if (!prepared) {
+    return <CodedRopeFallback theme={theme} position={position} rotation={rotation} scale={scale} />;
+  }
+  return <Clone object={prepared} position={position} rotation={rotation} scale={scale} />;
 }
 
 function CodedRopeFallback({

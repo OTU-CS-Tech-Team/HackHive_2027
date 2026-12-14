@@ -23,11 +23,11 @@ import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
   BannerGroup,
   FakeReflection,
+  FramedPainting,
   GlassCaseGroup,
   GlowBeam,
   LightStripGroup,
   Pedestal,
-  RoomPaintings,
 } from "./CodedProps";
 import {
   Arch,
@@ -35,14 +35,13 @@ import {
   Bust,
   Chandelier,
   Plant,
-  SconceGroup,
+  Sconce,
   TrackLights,
   Trophy,
 } from "./ModelProps";
 import { paintingLayouts, type RoomPainting } from "./paintings";
 import { createIsoCubeHexGeometry, yearAtWorldPoint } from "./roomHex";
-import { RopeBarrier, RopeBarrierGroup } from "./RopeBarrier";
-import type { GlbInstanceTransform } from "./gltf";
+import { RopeBarrier } from "./RopeBarrier";
 import type { MuseumYear, RoomTheme } from "./roomThemes";
 
 export type MuseumRoomProps = {
@@ -125,7 +124,20 @@ export function MuseumRoom({
         {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} variant={0} />}
         <Plant theme={theme} position={[1.3, 0, -0.85]} variant={1} />
 
-        <RoomPaintings theme={theme} paintings={paintings} slots={slots} />
+        {paintings.map((painting, index) => {
+          const slot = slots[index];
+          if (!slot) return null;
+          return (
+            <FramedPainting
+              key={painting.id}
+              theme={theme}
+              painting={painting}
+              position={slot.position}
+              rotation={slot.rotation}
+              scale={slot.scale}
+            />
+          );
+        })}
 
         {theme.style === "grand" && <GrandProps theme={theme} compact={compact} />}
         {theme.style === "classic" && <ClassicProps theme={theme} compact={compact} />}
@@ -309,32 +321,18 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 }
 
 function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
-  const ropeInstances = useMemo<GlbInstanceTransform[]>(
-    () =>
-      compact
-        ? [{ position: [0.1, 0, 0.55], scale: 0.7 }]
-        : [
-            { position: [0.1, 0, 0.55], scale: 0.7 },
-            { position: [0.1, 0, -0.8], rotation: [0, Math.PI / 2, 0], scale: 0.5 },
-          ],
-    [compact],
-  );
   return (
     <group>
       {/* Against the back wall (−Z); inset so both columns clear the corners */}
       <Arch theme={theme} position={[0, 0, -1.35]} />
       <Trophy theme={theme} position={[0.1, 0, -0.1]} />
-      <RopeBarrierGroup theme={theme} instances={ropeInstances} />
+      <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
+      {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}
       <Chandelier theme={theme} position={[0.15, 2.5, 0.05]} />
       <GlowBeam color={theme.glow} position={[0.15, 1.55, 0.05]} />
     </group>
   );
 }
-
-const CLASSIC_SCONCES: Vec3Tuple[] = [
-  [-1.48, 1.55, 0.9],
-  [-0.85, 1.55, -1.48],
-];
 
 function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   const bannerPositions = useMemo<Vec3Tuple[]>(
@@ -353,7 +351,8 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
       <Bust theme={theme} position={[0.05, 0, -0.15]} />
       <RopeBarrier theme={theme} position={[0.05, 0, 0.5]} scale={0.75} />
       <BannerGroup positions={bannerPositions} />
-      <SconceGroup theme={theme} positions={CLASSIC_SCONCES} />
+      <Sconce theme={theme} position={[-1.48, 1.55, 0.9]} />
+      <Sconce theme={theme} position={[-0.85, 1.55, -1.48]} />
       <GlowBeam color={theme.glow} position={[0.05, 1.45, -0.15]} />
     </group>
   );
