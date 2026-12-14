@@ -107,13 +107,18 @@ describe("computeCameraFit", () => {
 });
 
 describe("paintingSlotsFor", () => {
-  it("keeps left-wall paintings clear of the arch zone", () => {
+  it("keeps both walls clear of the arch corner in 2024", () => {
     const projects = Array.from({ length: 6 }, (_, i) => sample({ id: `p${i}`, title: `P${i}` }));
     const slots = paintingSlotsFor(2024, projects);
     const left = slots.filter((s) => s.wall === "left");
+    const right = slots.filter((s) => s.wall === "right");
     expect(left.length).toBeGreaterThan(0);
+    expect(right.length).toBeGreaterThan(0);
     for (const slot of left) {
       expect(slot.position[2]).toBeGreaterThan(3.2);
+    }
+    for (const slot of right) {
+      expect(slot.position[0]).toBeGreaterThan(3.0);
     }
   });
 });

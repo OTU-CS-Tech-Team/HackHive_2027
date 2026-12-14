@@ -100,7 +100,7 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
   const supported = useMemo(() => (typeof window === "undefined" ? true : webglOk()), []);
   const lite = narrow || failed;
   const aspect = useViewportAspect();
-  const fit = useMemo(() => computeCameraFit(aspect, { margin: aspect < 0.9 ? 1.4 : 1.3 }), [aspect]);
+  const fit = useMemo(() => computeCameraFit(aspect), [aspect]);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(wrapRef);
 

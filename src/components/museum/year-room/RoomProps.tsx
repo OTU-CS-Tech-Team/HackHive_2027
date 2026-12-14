@@ -59,43 +59,49 @@ function SoftArmillary({ color }: { color: string }) {
   );
 }
 
-/** Multi-arm chandelier hung under the ceiling — no stray bulbs above the walls. */
+/** Multi-arm chandelier hung under the ceiling — arms + cups, no stray wall bulbs. */
 function Chandelier({ color }: { color: string }) {
   return (
     <group>
-      <mesh position={[0, 0.55, 0]}>
-        <cylinderGeometry args={[0.03, 0.03, 0.55, 8]} />
+      <mesh position={[0, 0.72, 0]}>
+        <cylinderGeometry args={[0.025, 0.025, 0.7, 8]} />
         <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
       </mesh>
-      <mesh position={[0, 0.22, 0]}>
-        <torusGeometry args={[0.48, 0.035, 10, 28]} />
+      <mesh position={[0, 0.32, 0]}>
+        <torusGeometry args={[0.55, 0.03, 10, 32]} />
         <meshStandardMaterial color={color} metalness={0.92} roughness={0.22} />
       </mesh>
-      {Array.from({ length: 6 }, (_, i) => {
-        const a = (i / 6) * Math.PI * 2;
+      <mesh position={[0, 0.38, 0]}>
+        <sphereGeometry args={[0.08, 12, 12]} />
+        <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
+      </mesh>
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        const x = Math.cos(a) * 0.55;
+        const z = Math.sin(a) * 0.55;
         return (
-          <group key={i} position={[Math.cos(a) * 0.48, 0.05, Math.sin(a) * 0.48]}>
-            <mesh>
-              <octahedronGeometry args={[0.07, 0]} />
+          <group key={i} position={[x, 0.32, z]}>
+            <mesh position={[0, -0.12, 0]}>
+              <cylinderGeometry args={[0.01, 0.01, 0.24, 6]} />
+              <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, -0.26, 0]}>
+              <cylinderGeometry args={[0.05, 0.035, 0.06, 10]} />
+              <meshStandardMaterial color={color} metalness={0.88} roughness={0.28} />
+            </mesh>
+            <mesh position={[0, -0.3, 0]}>
+              <sphereGeometry args={[0.045, 10, 10]} />
               <meshStandardMaterial
                 color="#ffe8c0"
                 emissive="#ffd7a0"
-                emissiveIntensity={1.8}
+                emissiveIntensity={1.4}
                 toneMapped={false}
-                roughness={0.25}
+                roughness={0.35}
               />
-            </mesh>
-            <mesh position={[0, 0.16, 0]}>
-              <cylinderGeometry args={[0.012, 0.012, 0.2, 6]} />
-              <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
             </mesh>
           </group>
         );
       })}
-      <mesh position={[0, -0.05, 0]}>
-        <octahedronGeometry args={[0.1, 0]} />
-        <meshStandardMaterial color="#ffe8c0" emissive="#ffd7a0" emissiveIntensity={2} toneMapped={false} />
-      </mesh>
     </group>
   );
 }
@@ -134,9 +140,9 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       ) : (
         <PropModel
           src={PROP.arch}
-          position={[0.08, 0, ROOM_SIZE * 0.12]}
+          position={[0.05, 0, ROOM_SIZE * 0.08]}
           rotation={[0, Math.PI / 2, 0]}
-          scale={0.34}
+          scale={0.28}
           color={theme.year === 2026 ? "#6a5540" : "#8a8078"}
         />
       )}
@@ -213,7 +219,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
           )}
           <WallSconce position={[0.12, WALL_HEIGHT * 0.48, ROOM_SIZE * 0.62]} rotation={[0, Math.PI / 2, 0]} />
           <WallSconce position={[ROOM_SIZE * 0.62, WALL_HEIGHT * 0.48, 0.12]} />
-          <group position={[cx, WALL_HEIGHT - 0.85, cz]}>
+          <group position={[cx, WALL_HEIGHT - 1.05, cz]}>
             <Chandelier color={theme.frame} />
           </group>
         </>
