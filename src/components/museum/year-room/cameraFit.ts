@@ -1,7 +1,8 @@
-import { ROOM_SIZE, WALL_HEIGHT } from "./themes";
+import { Matrix4, PerspectiveCamera, Vector3, Vector4 } from "three";
+import { ROOM_CENTER, ROOM_SIZE, WALL_HEIGHT } from "./themes";
 
 export type CameraFit = {
-  /** Horizontal offset along +X/+Z from room center. */
+  /** Horizontal offset along +X/+Z from the look target. */
   distance: number;
   /** Camera Y above the floor. */
   height: number;
@@ -9,48 +10,176 @@ export type CameraFit = {
   /** Orbit zoom clamp (world-space distance from target). */
   minDistance: number;
   maxDistance: number;
+  /** World-space look-at used for this framing. */
+  target: [number, number, number];
+  /** Absolute camera position for the default view. */
+  position: [number, number, number];
 };
 
-/**
- * Fit the isometric cube with margin for any viewport aspect.
- * Narrow/tall phones need more distance so left/right edges stay on-screen.
- */
-export function computeCameraFit(aspect: number, opts?: { margin?: number }): CameraFit {
-  // Tighter margin so hero paintings read large; phones still clear the cube edges.
-  const margin = opts?.margin ?? (aspect < 0.85 ? 1.24 : aspect < 1.1 ? 1.14 : 1.04);
-  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
-  // Wider FOV on portrait so distance stays reasonable while clearing side edges.
-  const fov = safeAspect < 0.85 ? 48 : safeAspect < 1.1 ? 40 : 38;
-  const vFov = (fov * Math.PI) / 180;
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
+export type ViewportSize = { width: number; height: number };
 
-  // Bounding extents of the diorama silhouette from the 45° view.
-  // Weight wall height over floor diagonal so a longer gallery doesn't push the camera so far that paintings shrink on screen.
-  const halfFloorDiag = ROOM_SIZE * Math.SQRT1_2 * 0.84;
-  const verticalExtent = Math.max(WALL_HEIGHT * 0.82, ROOM_SIZE * 0.3);
-
-  const distForHeight = (verticalExtent * margin) / Math.tan(vFov / 2);
-  const distForWidth = (halfFloorDiag * margin) / Math.tan(hFov / 2);
-  const worldDist = Math.max(distForHeight, distForWidth);
-
-  // Camera sits on the isometric diagonal: offset d on X and Z, height ≈ 0.7d.
-  const heightFactor = safeAspect < 0.85 ? 0.78 : 0.7;
-  const distance = worldDist / Math.sqrt(2 + heightFactor * heightFactor);
-  const height = distance * heightFactor;
-
-  // Zoom must never go closer than a fit that still clears the cube edges on phones.
-  const minDistance = worldDist * (safeAspect < 0.85 ? 0.98 : safeAspect < 1.1 ? 0.94 : 0.9);
-  const maxDistance = worldDist * (safeAspect < 0.85 ? 1.65 : 1.8);
-
-  return { distance, height, fov, minDistance, maxDistance };
+/** Eight corners of the museum cube (floor + ceiling). */
+export function roomBoundingCorners(
+  size = ROOM_SIZE,
+  wallHeight = WALL_HEIGHT,
+): Array<[number, number, number]> {
+  const corners: Array<[number, number, number]> = [];
+  for (const x of [0, size]) {
+    for (const y of [0, wallHeight]) {
+      for (const z of [0, size]) {
+        corners.push([x, y, z]);
+      }
+    }
+  }
+  return corners;
 }
 
-/** World-space distance from camera position to look target. */
-export function cameraWorldDistance(
-  distance: number,
-  height: number,
-  targetY = 1.85,
-): number {
-  const dy = height - targetY;
-  return Math.sqrt(distance * distance * 2 + dy * dy);
+function buildViewProjection(
+  position: [number, number, number],
+  target: [number, number, number],
+  fov: number,
+  aspect: number,
+): Matrix4 {
+  const camera = new PerspectiveCamera(fov, aspect, 0.1, 200);
+  camera.position.set(...position);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld(true);
+  camera.updateProjectionMatrix();
+  return new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+}
+
+/** Project a world point to NDC (x,y in [-1,1] when inside the frustum). */
+export function projectWorldToNdc(
+  point: [number, number, number],
+  viewProjection: Matrix4,
+): { x: number; y: number; w: number } {
+  const v = new Vector4(point[0], point[1], point[2], 1).applyMatrix4(viewProjection);
+  if (Math.abs(v.w) < 1e-8) return { x: 0, y: 0, w: v.w };
+  return { x: v.x / v.w, y: v.y / v.w, w: v.w };
+}
+
+/**
+ * True when every room corner projects inside the viewport with NDC padding.
+ * `marginNdc` is the inset from each edge (0.08 ≈ 8% padding).
+ */
+export function roomCornersFitViewport(
+  fit: Pick<CameraFit, "position" | "target" | "fov">,
+  aspect: number,
+  marginNdc = 0.08,
+): boolean {
+  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
+  const viewProjection = buildViewProjection(fit.position, fit.target, fit.fov, safeAspect);
+  const limit = 1 - marginNdc;
+  for (const corner of roomBoundingCorners()) {
+    const ndc = projectWorldToNdc(corner, viewProjection);
+    if (ndc.w <= 0) return false;
+    if (Math.abs(ndc.x) > limit || Math.abs(ndc.y) > limit) return false;
+  }
+  return true;
+}
+
+function fovForAspect(aspect: number) {
+  if (aspect < 0.85) return 46;
+  if (aspect < 1.1) return 40;
+  return 36;
+}
+
+function heightFactorForAspect(aspect: number) {
+  return aspect < 0.85 ? 0.78 : 0.7;
+}
+
+function isometricPose(
+  worldDist: number,
+  heightFactor: number,
+  target: [number, number, number],
+): { distance: number; height: number; position: [number, number, number] } {
+  const distance = worldDist / Math.sqrt(2 + heightFactor * heightFactor);
+  const height = distance * heightFactor;
+  return {
+    distance,
+    height,
+    position: [target[0] + distance, height, target[2] + distance],
+  };
+}
+
+/**
+ * Fit the whole museum cube using its projected bounding-box corners.
+ * Binary-searches distance along the isometric diagonal until all 8 corners
+ * sit inside the viewport with comfortable padding.
+ */
+export function computeCameraFit(
+  aspect: number,
+  opts?: { marginNdc?: number; target?: [number, number, number] },
+): CameraFit {
+  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
+  const fov = fovForAspect(safeAspect);
+  const heightFactor = heightFactorForAspect(safeAspect);
+  const marginNdc = opts?.marginNdc ?? 0.08;
+  const target = opts?.target ?? ([...ROOM_CENTER] as [number, number, number]);
+
+  let lo = 4;
+  let hi = 120;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    const pose = isometricPose(mid, heightFactor, target);
+    const candidate = { position: pose.position, target, fov };
+    if (roomCornersFitViewport(candidate, safeAspect, marginNdc)) hi = mid;
+    else lo = mid;
+  }
+
+  // Small extra pad so orbit damping / subpixel rounding never clips an edge.
+  const worldDist = hi * 1.03;
+  const pose = isometricPose(worldDist, heightFactor, target);
+
+  return {
+    distance: pose.distance,
+    height: pose.height,
+    fov,
+    target,
+    position: pose.position,
+    // Allow a little zoom-in without immediately clipping; zoom-out for context.
+    minDistance: worldDist * (safeAspect < 0.85 ? 0.92 : 0.88),
+    maxDistance: worldDist * (safeAspect < 0.85 ? 1.55 : 1.7),
+  };
+}
+
+/**
+ * Phone default: stand closer to the left gallery wall so paintings fill the
+ * width. Orbit maxDistance still reaches the full-cube framing.
+ */
+export function computePhoneWallFocus(aspect: number): CameraFit {
+  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
+  const full = computeCameraFit(safeAspect, { marginNdc: 0.08 });
+
+  // Mid left-wall gallery — paintings face +X into the room.
+  const target: [number, number, number] = [0.35, 2.15, ROOM_SIZE * 0.5];
+  const standOff = Math.min(ROOM_SIZE * 0.42, 4.4);
+  const camY = 2.55;
+  const position: [number, number, number] = [standOff, camY, ROOM_SIZE * 0.5];
+  const dx = position[0] - target[0];
+  const dy = position[1] - target[1];
+  const dz = position[2] - target[2];
+  const wallDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+  return {
+    distance: Math.abs(dx),
+    height: camY,
+    fov: fovForAspect(safeAspect),
+    target,
+    position,
+    minDistance: Math.max(2.2, wallDist * 0.75),
+    // Zoom out far enough to reveal the whole cube from the phone.
+    maxDistance: full.maxDistance,
+  };
+}
+
+/** Pick full-cube framing on wide viewports; wall focus on phones. */
+export function computeViewportCameraFit(aspect: number): CameraFit {
+  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
+  if (safeAspect < 0.85) return computePhoneWallFocus(safeAspect);
+  return computeCameraFit(safeAspect);
+}
+
+export function fitForViewportSize(size: ViewportSize): CameraFit {
+  return computeViewportCameraFit(size.width / Math.max(1, size.height));
 }

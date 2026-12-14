@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { ROOM_CENTER } from "./themes";
 
 export type DollyRequest = {
   /** World-space point on the painting face. */
@@ -19,13 +18,23 @@ type OrbitRigProps = {
   enabled: boolean;
   minDistance: number;
   maxDistance: number;
+  lookTarget: [number, number, number];
+  /** Wider yaw on phones so a wall-focus start can rotate back to the cube. */
+  wideYaw?: boolean;
   dolly: DollyRequest | null;
 };
 
 const DOLLY_MS = 400;
 
-/** Clamped orbit: ±45° yaw (~90° total), limited pitch, no pan. Optional focus dolly. */
-export default function OrbitRig({ enabled, minDistance, maxDistance, dolly }: OrbitRigProps) {
+/** Clamped orbit: limited pitch, no pan. Optional focus dolly. */
+export default function OrbitRig({
+  enabled,
+  minDistance,
+  maxDistance,
+  lookTarget,
+  wideYaw = false,
+  dolly,
+}: OrbitRigProps) {
   const { camera, gl, invalidate } = useThree();
   const controls = useRef<OrbitControls | null>(null);
   const dollyRef = useRef<{
@@ -47,10 +56,10 @@ export default function OrbitRig({ enabled, minDistance, maxDistance, dolly }: O
     orbit.maxDistance = maxDistance;
     orbit.minPolarAngle = Math.PI / 2 - 0.55;
     orbit.maxPolarAngle = Math.PI / 2 - 0.22;
-    // ±45° around the isometric diagonal (π/4).
-    orbit.minAzimuthAngle = Math.PI / 4 - Math.PI / 4;
-    orbit.maxAzimuthAngle = Math.PI / 4 + Math.PI / 4;
-    orbit.target.set(...ROOM_CENTER);
+    // Desktop: ±45° around the isometric diagonal. Phone: full corner quadrant.
+    orbit.minAzimuthAngle = wideYaw ? -0.05 : Math.PI / 4 - Math.PI / 4;
+    orbit.maxAzimuthAngle = wideYaw ? Math.PI / 2 + 0.05 : Math.PI / 4 + Math.PI / 4;
+    orbit.target.set(...lookTarget);
     orbit.enabled = enabled;
     const onChange = () => invalidate();
     orbit.addEventListener("change", onChange);
@@ -62,7 +71,7 @@ export default function OrbitRig({ enabled, minDistance, maxDistance, dolly }: O
       orbit.dispose();
       controls.current = null;
     };
-  }, [camera, gl, enabled, minDistance, maxDistance, invalidate]);
+  }, [camera, gl, enabled, minDistance, maxDistance, lookTarget, wideYaw, invalidate]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = enabled && !dolly;
@@ -90,14 +99,14 @@ export default function OrbitRig({ enabled, minDistance, maxDistance, dolly }: O
     dollyRef.current = {
       startCam: camera.position.clone(),
       endCam,
-      startTarget: orbit ? orbit.target.clone() : new Vector3(...ROOM_CENTER),
+      startTarget: orbit ? orbit.target.clone() : new Vector3(...lookTarget),
       endTarget,
       t0: performance.now(),
       onComplete: dolly.onComplete,
     };
     if (orbit) orbit.enabled = false;
     invalidate();
-  }, [dolly, camera, minDistance, maxDistance, invalidate]);
+  }, [dolly, camera, minDistance, maxDistance, lookTarget, invalidate]);
 
   useFrame(() => {
     const anim = dollyRef.current;

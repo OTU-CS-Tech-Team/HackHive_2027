@@ -21,6 +21,8 @@ type RoomSceneProps = {
   onSelect: (id: string) => void;
   minDistance: number;
   maxDistance: number;
+  lookTarget: [number, number, number];
+  wideYaw?: boolean;
   animate: boolean;
 };
 
@@ -41,6 +43,8 @@ export default function RoomScene({
   onSelect,
   minDistance,
   maxDistance,
+  lookTarget,
+  wideYaw = false,
   animate,
 }: RoomSceneProps) {
   const room = useRef<Group>(null);
@@ -119,6 +123,8 @@ export default function RoomScene({
         enabled={!dolly}
         minDistance={minDistance}
         maxDistance={maxDistance}
+        lookTarget={lookTarget}
+        wideYaw={wideYaw}
         dolly={dolly}
       />
     </>

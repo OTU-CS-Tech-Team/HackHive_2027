@@ -12,9 +12,9 @@ import {
 } from "react";
 import { Canvas } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
-import { computeCameraFit } from "./cameraFit";
+import { computeViewportCameraFit } from "./cameraFit";
 import RoomScene from "./RoomScene";
-import { ROOM_CENTER, type YearTheme } from "./themes";
+import type { YearTheme } from "./themes";
 import styles from "./year-room.module.css";
 
 type YearRoomCanvasProps = {
@@ -100,7 +100,7 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
   const supported = useMemo(() => (typeof window === "undefined" ? true : webglOk()), []);
   const lite = narrow || failed;
   const aspect = useViewportAspect();
-  const fit = useMemo(() => computeCameraFit(aspect), [aspect]);
+  const fit = useMemo(() => computeViewportCameraFit(aspect), [aspect]);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(wrapRef);
 
@@ -136,12 +136,13 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
           camera={{
             fov: fit.fov,
             near: 0.1,
-            far: 120,
-            position: [ROOM_CENTER[0] + fit.distance, fit.height, ROOM_CENTER[2] + fit.distance],
+            far: 200,
+            position: fit.position,
           }}
           onCreated={({ camera, gl, invalidate }) => {
             gl.setClearColor(0x000000, 0);
-            camera.lookAt(...ROOM_CENTER);
+            camera.position.set(...fit.position);
+            camera.lookAt(...fit.target);
             invalidate();
           }}
         >
@@ -155,6 +156,8 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             onSelect={onSelect}
             minDistance={fit.minDistance}
             maxDistance={fit.maxDistance}
+            lookTarget={fit.target}
+            wideYaw={aspect < 0.85}
             animate={inView && !reducedMotion}
           />
         </Canvas>

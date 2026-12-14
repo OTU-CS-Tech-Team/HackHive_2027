@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cameraWorldDistance, computeCameraFit } from "../src/components/museum/year-room/cameraFit";
+import {
+  computeCameraFit,
+  computePhoneWallFocus,
+  computeViewportCameraFit,
+  fitForViewportSize,
+  roomCornersFitViewport,
+} from "../src/components/museum/year-room/cameraFit";
 import {
   coverUv,
   isStubPoster,
@@ -78,40 +84,59 @@ describe("isStubPoster", () => {
 });
 
 describe("coverUv", () => {
-  it("crops sides for wide images on tall planes", () => {
+  it("crops sides for wide images on tall planes with a slight top bias", () => {
     const uv = coverUv(480, 360, 3 / 4);
     expect(uv.repeatY).toBe(1);
     expect(uv.repeatX).toBeCloseTo((3 / 4) / (480 / 360), 5);
     expect(uv.offsetX).toBeGreaterThan(0);
   });
 
-  it("crops top/bottom for tall images on wide planes", () => {
+  it("crops top/bottom for tall images on wide planes, biased toward the top", () => {
     const uv = coverUv(400, 600, 16 / 11);
     expect(uv.repeatX).toBe(1);
     expect(uv.repeatY).toBeLessThan(1);
+    // Top-biased crop: offsetY smaller than a pure centre crop.
+    const centreOffset = (1 - uv.repeatY) / 2;
+    expect(uv.offsetY).toBeLessThan(centreOffset);
   });
 });
 
 describe("computeCameraFit", () => {
-  it("pulls farther on portrait phones than desktop", () => {
-    const phone = computeCameraFit(390 / 844);
-    const desktop = computeCameraFit(1440 / 900);
-    expect(phone.distance).toBeGreaterThan(desktop.distance);
-    expect(phone.minDistance).toBeGreaterThan(0);
-    expect(phone.maxDistance).toBeGreaterThan(phone.minDistance);
+  const viewports = [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+    { width: 820, height: 1180 },
+    { width: 390, height: 844 },
+  ] as const;
+
+  it("keeps all 8 room corners inside the viewport with margin on every listed size", () => {
+    // Years share one cube size today; still assert per year as required.
+    const years: ArchiveYear[] = [2024, 2025, 2026];
+    for (const year of years) {
+      for (const size of viewports) {
+        const aspect = size.width / size.height;
+        // Full-cube framing must always clear the room (phone wall-focus is a closer default).
+        const fit = computeCameraFit(aspect, { marginNdc: 0.08 });
+        expect(roomCornersFitViewport(fit, aspect, 0.08), `${year} ${size.width}x${size.height}`).toBe(
+          true,
+        );
+        expect(fit.maxDistance).toBeGreaterThan(fit.minDistance);
+      }
+    }
   });
 
-  it("keeps tablet wider than phone min zoom clamp", () => {
-    const tablet = computeCameraFit(820 / 1180);
-    const phone = computeCameraFit(390 / 844);
-    expect(phone.minDistance).toBeGreaterThanOrEqual(tablet.minDistance * 0.9);
+  it("uses wall focus on phones and full-cube framing on desktop", () => {
+    const phone = computeViewportCameraFit(390 / 844);
+    const desktop = computeViewportCameraFit(1440 / 900);
+    const phoneWall = computePhoneWallFocus(390 / 844);
+    expect(phone.target[0]).toBeCloseTo(phoneWall.target[0], 5);
+    expect(desktop.position[0]).toBeGreaterThan(phone.position[0]);
+    expect(roomCornersFitViewport(desktop, 1440 / 900, 0.08)).toBe(true);
   });
 
-  it("world distance matches isometric placement", () => {
-    const fit = computeCameraFit(1.6);
-    const world = cameraWorldDistance(fit.distance, fit.height);
-    expect(world).toBeGreaterThan(fit.minDistance * 0.9);
-    expect(world).toBeLessThan(fit.maxDistance);
+  it("exposes fitForViewportSize helper", () => {
+    const fit = fitForViewportSize({ width: 1280, height: 720 });
+    expect(roomCornersFitViewport(fit, 1280 / 720, 0.08)).toBe(true);
   });
 });
 
