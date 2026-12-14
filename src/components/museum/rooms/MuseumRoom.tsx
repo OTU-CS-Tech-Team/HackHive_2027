@@ -3,9 +3,8 @@
 /**
  * Reusable cutaway museum room for HackHive.
  *
- * Phase-2 teammates: import `MuseumRoom` with a `RoomTheme` + `paintings` list.
- * Orbit / zoom can wrap this group — the room itself stays still on the
- * selection screen. See `index.ts` for the public API surface.
+ * Camera-agnostic — parents own orbit / framing. Selection screen keeps the
+ * room still; year view enables orbit around this group.
  */
 
 import { useMemo, type ReactNode } from "react";
@@ -27,7 +26,7 @@ import {
   TrackLights,
   Trophy,
 } from "./CodedProps";
-import type { RoomPainting } from "./paintings";
+import { paintingLayouts, type RoomPainting } from "./paintings";
 import { RopeBarrier } from "./RopeBarrier";
 import type { RoomTheme } from "./roomThemes";
 
@@ -38,6 +37,9 @@ export type MuseumRoomProps = {
   lifted?: boolean;
   /** Drop non-essential props on phones. */
   compact?: boolean;
+  /** Enable painting pointer hits (year view). */
+  interactivePaintings?: boolean;
+  onPaintingSelect?: (painting: RoomPainting) => void;
   /** Optional overlay (e.g. phase-2 hit targets). */
   children?: ReactNode;
   position?: [number, number, number];
@@ -48,26 +50,25 @@ const SIZE = 3.2;
 
 /**
  * Cube-shaped dollhouse cutaway: floor + two back walls + themed props.
- * Camera-agnostic — parent scenes own orthographic / orbit cameras.
  */
 export function MuseumRoom({
   theme,
   paintings,
   lifted = false,
   compact = false,
+  interactivePaintings = false,
+  onPaintingSelect,
   children,
   position = [0, 0, 0],
   scale = 1,
 }: MuseumRoomProps) {
   const y = lifted ? 0.18 : 0;
   const glowIntensity = lifted ? 0.55 : 0.22;
-
-  const paintingSlots = useMemo(() => paintingLayouts(theme, paintings.length), [theme, paintings.length]);
+  const slots = useMemo(() => paintingLayouts(theme, paintings.length), [theme, paintings.length]);
 
   return (
     <group position={position} scale={scale}>
       <group position={[0, y, 0]}>
-        {/* Soft year glow under the room */}
         <mesh position={[0, 0.01, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[2.4, 24]} />
           <meshBasicMaterial color={theme.glow} transparent opacity={glowIntensity} depthWrite={false} />
@@ -88,7 +89,7 @@ export function MuseumRoom({
         <Plant theme={theme} position={[1.3, 0, -0.85]} />
 
         {paintings.map((painting, index) => {
-          const slot = paintingSlots[index];
+          const slot = slots[index];
           if (!slot) return null;
           return (
             <FramedPainting
@@ -98,6 +99,8 @@ export function MuseumRoom({
               position={slot.position}
               rotation={slot.rotation}
               scale={slot.scale}
+              interactive={interactivePaintings}
+              onSelect={onPaintingSelect}
             />
           );
         })}
@@ -119,22 +122,18 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 
   return (
     <group>
-      {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial color={floor} roughness={theme.style === "modern" ? 0.25 : 0.55} metalness={theme.style === "modern" ? 0.35 : 0.05} flatShading />
       </mesh>
-      {/* Back wall (-Z) */}
       <mesh position={[0, half, -half]}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial color={wall} roughness={0.7} flatShading />
       </mesh>
-      {/* Left wall (-X) */}
       <mesh position={[-half, half, 0]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial color={wall} roughness={0.7} flatShading />
       </mesh>
-      {/* Ceiling lip (thin, open feel) */}
       <mesh position={[0, SIZE - 0.05, -half + 0.05]}>
         <boxGeometry args={[SIZE, 0.08, 0.1]} />
         <meshStandardMaterial color={theme.trim} metalness={0.3} roughness={0.4} flatShading />
@@ -143,7 +142,6 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
         <boxGeometry args={[0.1, 0.08, SIZE]} />
         <meshStandardMaterial color={theme.trim} metalness={0.3} roughness={0.4} flatShading />
       </mesh>
-      {/* Outer wall thickness edges */}
       <mesh position={[0, half, -half - 0.06]}>
         <boxGeometry args={[SIZE + 0.12, SIZE, 0.12]} />
         <meshStandardMaterial color="#0a0a0c" roughness={0.9} flatShading />
@@ -204,7 +202,6 @@ function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean })
         <sphereGeometry args={[0.2, 10, 8]} />
         <meshStandardMaterial color="#d8dee8" metalness={0.85} roughness={0.2} emissive={theme.glow} emissiveIntensity={0.2} flatShading />
       </mesh>
-      {/* Thin modern arch silhouette */}
       <mesh position={[-1.55, 1.1, -0.2]}>
         <boxGeometry args={[0.06, 2.0, 1.2]} />
         <meshStandardMaterial color="#0a0a0c" emissive={theme.glow} emissiveIntensity={0.15} flatShading />
@@ -212,29 +209,4 @@ function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean })
       <GlowBeam color={theme.glow} position={[0.05, 1.5, -0.25]} />
     </group>
   );
-}
-
-function paintingLayouts(theme: RoomTheme, count: number) {
-  // Banner + projects on the two visible walls.
-  const back: Array<{ position: [number, number, number]; rotation: [number, number, number]; scale: number }> = [
-    { position: [-0.85, 1.55, -1.55], rotation: [0, 0, 0], scale: 1 },
-    { position: [0.35, 1.45, -1.55], rotation: [0, 0, 0], scale: 0.9 },
-    { position: [1.25, 1.4, -1.55], rotation: [0, 0, 0], scale: 0.75 },
-  ];
-  const left: Array<{ position: [number, number, number]; rotation: [number, number, number]; scale: number }> = [
-    { position: [-1.55, 1.5, 0.85], rotation: [0, Math.PI / 2, 0], scale: 0.95 },
-    { position: [-1.55, 1.4, -0.15], rotation: [0, Math.PI / 2, 0], scale: 0.8 },
-  ];
-  if (theme.style === "modern") {
-    return [
-      { position: [-0.7, 1.55, -1.55] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], scale: 0.95 },
-      { position: [0.55, 1.5, -1.55] as [number, number, number], rotation: [0, 0, 0] as [number, number, number], scale: 0.85 },
-      { position: [-1.55, 1.45, 0.55] as [number, number, number], rotation: [0, Math.PI / 2, 0] as [number, number, number], scale: 0.8 },
-      { position: [-1.55, 1.4, -0.55] as [number, number, number], rotation: [0, Math.PI / 2, 0] as [number, number, number], scale: 0.75 },
-    ].slice(0, count);
-  }
-  if (theme.style === "classic") {
-    return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);
-  }
-  return [...left.slice(0, 1), ...back.slice(0, Math.max(0, count - 1))].slice(0, count);
 }

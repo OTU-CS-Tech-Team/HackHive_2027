@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { CanvasTexture, DoubleSide, SRGBColorSpace } from "three";
+import { useEffect, useRef, useState } from "react";
+import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import type { RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
 
@@ -348,36 +348,87 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   if (line) ctx.fillText(line, x, yy);
 }
 
+function usePaintingTexture(painting: RoomPainting, theme: RoomTheme): Texture | null {
+  const [texture, setTexture] = useState<Texture | null>(null);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    let cancelled = false;
+    const fallback = () => {
+      if (!cancelled) setTexture(paintingTexture(painting, theme));
+    };
+    if (!painting.thumbnail) {
+      fallback();
+      return;
+    }
+    const loader = new TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    loader.load(
+      painting.thumbnail,
+      (map) => {
+        if (cancelled) return;
+        map.colorSpace = SRGBColorSpace;
+        map.needsUpdate = true;
+        setTexture(map);
+      },
+      undefined,
+      () => fallback(),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [painting, theme]);
+  return texture;
+}
+
 export function FramedPainting({
   theme,
   painting,
   position,
   rotation,
   scale = 1,
+  interactive = false,
+  onSelect,
 }: {
   theme: RoomTheme;
   painting: RoomPainting;
   position: Vec3;
   rotation?: Vec3;
   scale?: number;
+  interactive?: boolean;
+  onSelect?: (painting: RoomPainting) => void;
 }) {
-  const texture = useMemo(() => {
-    if (typeof document === "undefined") return null;
-    return paintingTexture(painting, theme);
-  }, [painting, theme]);
-
+  const texture = usePaintingTexture(painting, theme);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const frameColor = theme.style === "modern" ? theme.trim : theme.accent;
   const thickness = theme.style === "modern" ? 0.03 : 0.07;
   const w = 0.55 * scale;
   const h = 0.7 * scale;
+  const selectable = interactive && painting.kind === "project" && Boolean(onSelect);
 
   return (
-    <group position={position} rotation={rotation}>
+    <group
+      position={position}
+      rotation={rotation}
+      onPointerOver={selectable ? (event) => { event.stopPropagation(); document.body.style.cursor = "pointer"; } : undefined}
+      onPointerOut={selectable ? () => { document.body.style.cursor = "auto"; } : undefined}
+      onPointerDown={selectable ? (event) => {
+        event.stopPropagation();
+        pointer.current = { x: event.clientX, y: event.clientY };
+      } : undefined}
+      onPointerUp={selectable ? (event) => {
+        event.stopPropagation();
+        const start = pointer.current;
+        pointer.current = null;
+        if (!start) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (dx * dx + dy * dy < 36) onSelect?.(painting);
+      } : undefined}
+    >
       <mesh position={[0, 0, -0.01]}>
         <planeGeometry args={[w, h]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
-      {/* frame edges */}
       <mesh position={[0, h / 2 + thickness / 2, 0]}>
         <boxGeometry args={[w + thickness * 2, thickness, 0.05]} />
         <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />

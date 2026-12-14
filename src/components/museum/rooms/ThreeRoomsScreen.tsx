@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
+import { museumYearHref } from "./museumNav";
 import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
 import styles from "./ThreeRoomsScreen.module.css";
 
@@ -27,7 +28,7 @@ export type ThreeRoomsScreenProps = {
 
 /**
  * Year-selection screen: three dollhouse rooms on a blank stage.
- * Room links target `/hackhive/archive/{year}` (routes land in a separate PR).
+ * Room links deep-link into the year view via `?year=`.
  */
 export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps) {
   const reducedMotion = useReducedMotion();
@@ -70,8 +71,9 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
             return (
               <Link
                 key={year}
-                href={`/hackhive/archive/${year}`}
+                href={museumYearHref(year)}
                 className={`${styles.hit} ${HIT_CLASS[theme.slot]}`}
+                scroll={false}
                 onMouseEnter={() => setHovered(year)}
                 onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
                 onFocus={() => setHovered(year)}

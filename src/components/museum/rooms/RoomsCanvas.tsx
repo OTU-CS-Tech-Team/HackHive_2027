@@ -4,7 +4,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MuseumRoom } from "./MuseumRoom";
-import { paintingsForYear } from "./paintings";
+import { selectionPaintingsForYear } from "./paintings";
 import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
 
 export type RoomsCanvasProps = {
@@ -56,7 +56,7 @@ export default function RoomsCanvas({ collections, hoveredYear, compact, reduced
           <MuseumRoom
             key={year}
             theme={theme}
-            paintings={paintingsForYear(collections, year)}
+            paintings={selectionPaintingsForYear(collections, year)}
             lifted={hoveredYear === year && !reducedMotion}
             compact={compact}
             position={place.position}
