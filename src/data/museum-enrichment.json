@@ -198,12 +198,17 @@
   },
   "nexus-ai": {
     "description": "Nexus AI is a personal assistant and centralized productivity hub that keeps calendars, tasks, and notes in one place. It uses AI to summarize your day, surface what matters next, and cut the tab-hopping that slows students down.",
+    "team": "Vincent Wong, Shams Haroon, Tommy D. Michallidis, Jay Caithesan",
     "techStack": [
-      "React",
+      "Electron",
       "Node.js",
-      "OpenAI"
+      "Cohere",
+      "Firebase",
+      "Pinecone",
+      "CSS"
     ],
-    "devpostUrl": "https://devpost.com/software/nexus-ai"
+    "devpostUrl": "https://devpost.com/software/nexus-ai-g2eq10",
+    "githubUrl": "https://github.com/Dunit05/nexus.ai-frontend"
   },
   "cairs-group-39": {
     "description": "Cairs Group 39 built assistive robotics that move items from point A to point B for people who need a hand with everyday tasks. A Raspberry Pi brain and careful mechanical design keep the hardware approachable for a hackathon weekend.",
@@ -243,18 +248,32 @@
   },
   "elva": {
     "description": "ELVA supports Alzheimer's care with facial recognition and object detection so caregivers get timely prompts when something looks off. The system is designed to keep dignity and independence front of mind while reducing the constant watch caregivers have to keep.",
+    "team": "Hamza Ajmal, Safwan Sabbir, Wadee' Al Wahedy, Abdullah Sameer",
     "techStack": [
       "Python",
+      "Flask",
       "OpenCV",
-      "TensorFlow"
-    ]
+      "DETR",
+      "AuraFace",
+      "T5",
+      "JavaScript",
+      "HTML",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/mindguide-6bms3h",
+    "githubUrl": "https://github.com/MoeHamzaA/Elva"
   },
   "biodiversity-monitoring": {
     "description": "An Azure-powered biodiversity monitoring system that pairs field robots with computer vision and dashboards. It captures wildlife observations, classifies species with AI, and turns raw sensor streams into insights conservation teams can act on.",
+    "team": "Clayton Cotter-wasmund, Moksh Bhavsar, Marco Ho Kong Ma, Noshen Atashe Habib, Maxwell McLaughlin",
     "techStack": [
       "Azure",
-      "Python",
-      "Computer Vision"
-    ]
+      "Azure AI",
+      "Azure Cosmos DB",
+      "Azure IoT",
+      "Power BI",
+      "Python"
+    ],
+    "devpostUrl": "https://devpost.com/software/automated-ecosystem-monitoring"
   }
 }

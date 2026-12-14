@@ -39,9 +39,9 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const inset = 0.075;
   const y = WALL_HEIGHT * 0.52;
 
-  // Keep clear of the corner arch / doorway (~0–1.4 along the wall).
-  const marginNearCorner = year === 2025 ? ROOM_SIZE * 0.22 : ROOM_SIZE * 0.38;
-  const marginFar = ROOM_SIZE * 0.1;
+  // Even margins on both ends so each wall centres its row.
+  const marginNearCorner = ROOM_SIZE * 0.14;
+  const marginFar = ROOM_SIZE * 0.14;
   const start = marginNearCorner;
   const end = ROOM_SIZE - marginFar;
   const span = Math.max(0.5, end - start);

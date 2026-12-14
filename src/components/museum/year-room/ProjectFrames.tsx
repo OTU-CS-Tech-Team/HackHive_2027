@@ -39,7 +39,7 @@ export function ProjectFrameShell({
             <rect key={i} x={x - 6} y={y - 6} width="12" height="12" fill="url(#g2026)" />
           ))}
         </svg>
-        <div className={`${styles.frameInner} ${styles.frameInnerLandscape}`}>{children}</div>
+        <div className={`${styles.frameInner} ${styles.frameInnerThin}`}>{children}</div>
       </div>
     );
   }

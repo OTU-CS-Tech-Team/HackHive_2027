@@ -199,8 +199,8 @@ function OrnateFrame({
   color: string;
   style: YearTheme["frameStyle"];
 }) {
-  const thick = style === "thin-bronze" ? 0.055 : 0.12;
-  const depth = style === "thin-bronze" ? 0.06 : 0.1;
+  const thick = style === "thin-bronze" ? 0.05 : 0.1;
+  const depth = style === "thin-bronze" ? 0.04 : 0.06;
   const outerW = width + thick * 2;
   const outerH = height + thick * 2;
   const ornaments = style !== "thin-bronze";
@@ -317,7 +317,7 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
       <OrnateFrame width={slot.width} height={slot.height} color={theme.frame} style={theme.frameStyle} />
       {/* Flush canvas sitting just in front of the wall plane. */}
       <mesh
-        position={[0, 0, 0.045]}
+        position={[0, 0, 0.028]}
         onClick={(event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
           onSelect(slot.id);

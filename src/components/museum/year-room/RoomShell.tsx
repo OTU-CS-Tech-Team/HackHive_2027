@@ -179,20 +179,20 @@ function WallPanel({
     );
   }
 
-  // 2026 recessed panels — glow strips handled separately.
+  // 2026 — thin vertical mouldings only (tall dark panels read as "ghost" rectangles).
   return (
     <group>
-      {[0.28, 0.5, 0.72].map((t) => (
+      {[0.34, 0.66].map((t) => (
         <mesh
           key={t}
           position={
             isLeft
-              ? [0.09, WALL_HEIGHT * 0.48, ROOM_SIZE * t]
-              : [ROOM_SIZE * t, WALL_HEIGHT * 0.48, 0.09]
+              ? [0.085, WALL_HEIGHT * 0.5, ROOM_SIZE * t]
+              : [ROOM_SIZE * t, WALL_HEIGHT * 0.5, 0.085]
           }
         >
-          <boxGeometry args={isLeft ? [0.03, WALL_HEIGHT * 0.55, ROOM_SIZE * 0.16] : [ROOM_SIZE * 0.16, WALL_HEIGHT * 0.55, 0.03]} />
-          <meshStandardMaterial color={theme.wallAccent} roughness={0.7} />
+          <boxGeometry args={isLeft ? [0.025, WALL_HEIGHT * 0.72, 0.04] : [0.04, WALL_HEIGHT * 0.72, 0.025]} />
+          <meshStandardMaterial color={theme.trim} metalness={0.45} roughness={0.4} />
         </mesh>
       ))}
     </group>

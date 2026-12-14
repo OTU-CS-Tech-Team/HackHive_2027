@@ -37,23 +37,31 @@ function Pedestal({
 }
 
 function SoftArmillary({ color }: { color: string }) {
+  const ring = { color, metalness: 0.92, roughness: 0.18, emissive: "#ffc878", emissiveIntensity: 0.35 };
   return (
-    <group scale={0.85}>
+    <group scale={1}>
       <mesh>
-        <torusGeometry args={[0.38, 0.025, 12, 36]} />
-        <meshStandardMaterial color={color} metalness={0.92} roughness={0.22} />
+        <torusGeometry args={[0.42, 0.032, 12, 36]} />
+        <meshStandardMaterial {...ring} />
       </mesh>
       <mesh rotation={[1.1, 0.35, 0]}>
-        <torusGeometry args={[0.38, 0.02, 12, 36]} />
-        <meshStandardMaterial color={color} metalness={0.9} roughness={0.24} />
+        <torusGeometry args={[0.42, 0.028, 12, 36]} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.28} />
       </mesh>
       <mesh rotation={[0.25, 1.2, 0.4]}>
-        <torusGeometry args={[0.3, 0.018, 10, 28]} />
-        <meshStandardMaterial color={color} metalness={0.88} roughness={0.26} />
+        <torusGeometry args={[0.34, 0.024, 10, 28]} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.22} />
       </mesh>
       <mesh>
-        <sphereGeometry args={[0.1, 16, 16]} />
-        <meshStandardMaterial color={color} metalness={0.95} roughness={0.18} />
+        <sphereGeometry args={[0.14, 16, 16]} />
+        <meshStandardMaterial
+          color="#ffe2a8"
+          metalness={0.95}
+          roughness={0.16}
+          emissive="#ffc878"
+          emissiveIntensity={0.9}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -134,11 +142,6 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
   return (
     <group>
-      {/* Corner doorway — 2025 only (arch GLBs read oddly against flush paintings). */}
-      {theme.year === 2025 && (
-        <PropModel src={PROP.doorway} position={[0.08, 0, ROOM_SIZE * 0.14]} rotation={[0, Math.PI / 2, 0]} scale={0.7} />
-      )}
-
       {/* 2024 — trophy only on marble pedestal */}
       {theme.year === 2024 && (
         <group position={[cx, 0, cz]}>
@@ -254,17 +257,22 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
       {theme.year === 2026 && !lite && (
         <>
-          <group position={[ROOM_SIZE * 0.7, 0, 1.2]}>
-            <PropModel src={PROP.glassCase} position={[0, 0, 0]} scale={0.95} glass />
-            <group position={[0, 0.55, 0]} scale={0.45}>
-              <SoftArmillary color={theme.metal} />
+          {/* Side pedestals with visible metal pieces — empty glass cases looked unfinished. */}
+          <group position={[ROOM_SIZE * 0.72, 0, 1.25]}>
+            <Pedestal height={0.55} width={0.36} marble="#cfcfcf" />
+            <group position={[0, 0.72, 0]} scale={0.55}>
+              <SoftArmillary color="#e0b56a" />
             </group>
           </group>
-          <group position={[1.3, 0, ROOM_SIZE * 0.64]}>
-            <PropModel src={PROP.glassCase} position={[0, 0, 0]} scale={0.9} glass />
-            <mesh position={[0, 0.52, 0]}>
-              <torusGeometry args={[0.16, 0.03, 10, 24]} />
-              <meshStandardMaterial color={theme.metal} metalness={0.9} roughness={0.25} />
+          <group position={[1.35, 0, ROOM_SIZE * 0.66]}>
+            <Pedestal height={0.5} width={0.34} marble="#cfcfcf" />
+            <mesh position={[0, 0.68, 0]}>
+              <torusGeometry args={[0.18, 0.035, 10, 24]} />
+              <meshStandardMaterial color="#e0b56a" metalness={0.92} roughness={0.22} />
+            </mesh>
+            <mesh position={[0, 0.68, 0]} rotation={[1.2, 0.4, 0]}>
+              <torusGeometry args={[0.14, 0.025, 10, 20]} />
+              <meshStandardMaterial color="#c9a078" metalness={0.9} roughness={0.24} />
             </mesh>
           </group>
           <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.18, 0, ROOM_SIZE * 0.85]} scale={0.85} />

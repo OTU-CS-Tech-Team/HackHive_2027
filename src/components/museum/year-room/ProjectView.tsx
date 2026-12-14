@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
@@ -53,6 +53,16 @@ function ProjectPosterMedia({
   const [done, setDone] = useState(false);
   const [broken, setBroken] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const stopPlayback = () => {
+    const iframe = iframeRef.current;
+    if (iframe) {
+      // Blank the src before unmount so YouTube audio cannot keep playing.
+      iframe.src = "about:blank";
+    }
+    setPlaying(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -93,15 +103,14 @@ function ProjectPosterMedia({
     void tryUrl(0);
     return () => {
       active = false;
-      // Ensure any in-flight YouTube iframe is torn down on route change / unmount.
-      setPlaying(false);
+      stopPlayback();
     };
   }, [candidates]);
 
-  // Stop audio if the user navigates away while the iframe is mounted.
+  // Stop audio on Back / route change / unmount while the iframe is mounted.
   useEffect(() => {
     return () => {
-      setPlaying(false);
+      stopPlayback();
     };
   }, []);
 
@@ -110,6 +119,7 @@ function ProjectPosterMedia({
     return (
       <iframe
         key={playbackKey}
+        ref={iframeRef}
         className={styles.embed}
         src={`https://www.youtube-nocookie.com/embed/${project.youtubeId}?autoplay=1&rel=0`}
         title={`${project.title} demo`}
@@ -133,6 +143,7 @@ function ProjectPosterMedia({
           unoptimized
           sizes="(max-width: 860px) 92vw, 720px"
           priority
+          style={{ objectFit: "cover", objectPosition: "center" }}
           onError={() => setBroken(true)}
         />
       ) : showFallback ? (

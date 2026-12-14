@@ -107,7 +107,7 @@ describe("computeCameraFit", () => {
 });
 
 describe("paintingSlotsFor", () => {
-  it("keeps both walls clear of the corner and evenly spaced in 2024", () => {
+  it("keeps both walls flush, even, and evenly spaced in 2024", () => {
     const projects = Array.from({ length: 6 }, (_, i) => sample({ id: `p${i}`, title: `P${i}` }));
     const slots = paintingSlotsFor(2024, projects);
     const left = slots.filter((s) => s.wall === "left");
@@ -115,11 +115,13 @@ describe("paintingSlotsFor", () => {
     expect(left.length).toBe(3);
     expect(right.length).toBe(3);
     for (const slot of left) {
-      expect(slot.position[2]).toBeGreaterThan(2.5);
+      expect(slot.position[0]).toBeLessThan(0.12);
+      expect(slot.position[2]).toBeGreaterThan(0.8);
       expect(slot.position[1]).toBeCloseTo(left[0].position[1], 5);
     }
     for (const slot of right) {
-      expect(slot.position[0]).toBeGreaterThan(2.5);
+      expect(slot.position[2]).toBeLessThan(0.12);
+      expect(slot.position[0]).toBeGreaterThan(0.8);
       expect(slot.position[1]).toBeCloseTo(right[0].position[1], 5);
     }
     // No overlaps: consecutive centres are at least one width apart.

@@ -9,6 +9,8 @@
   color: #f5f5f0;
   font-family: var(--font-grotesk), sans-serif;
   background: #050505;
+  /* Keep chrome (Back / year label) clear of the viewport edge. */
+  --chrome-inset: max(1.75rem, calc(env(safe-area-inset-left, 0px) + 0.85rem));
 }
 
 .chrome {
@@ -54,17 +56,18 @@
 .back {
   position: absolute;
   top: var(--header-offset);
-  left: max(1.1rem, env(safe-area-inset-left, 0px));
+  left: var(--chrome-inset, 1.75rem);
   z-index: 5;
 }
 
 .yearLabel {
   position: absolute;
-  left: max(1.25rem, env(safe-area-inset-left, 0px));
+  left: var(--chrome-inset, 1.75rem);
   bottom: 1.35rem;
   z-index: 4;
   margin: 0;
-  max-width: min(42vw, 18rem);
+  max-width: min(48vw, 20rem);
+  padding-right: 0.5rem;
   overflow: visible;
   color: var(--year-ink);
   font-family: var(--font-nav), ui-monospace, monospace;
@@ -175,20 +178,23 @@
 
 .projectPage {
   --header-offset: 4.75rem;
+  --chrome-inset: max(1.75rem, calc(env(safe-area-inset-left, 0px) + 0.85rem));
   position: relative;
   isolation: isolate;
+  overflow: visible;
   min-height: calc(100svh - 64px);
-  padding: calc(var(--header-offset) + 1.75rem) clamp(1.25rem, 5vw, 4rem) 2.75rem;
+  padding: calc(var(--header-offset) + 1.75rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
+  padding-left: max(var(--chrome-inset), clamp(1.75rem, 5vw, 4rem));
   color: #f4f1ea;
   font-family: var(--font-grotesk), sans-serif;
 }
 
 .projectGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr);
   gap: clamp(1.25rem, 3.5vw, 2.75rem);
   align-items: center;
-  max-width: 1280px;
+  max-width: 1400px;
   margin: 0 auto;
   width: 100%;
 }
@@ -201,7 +207,7 @@
 
 .frame {
   position: relative;
-  width: min(100%, 720px);
+  width: min(100%, 960px);
   aspect-ratio: 16 / 9;
 }
 
@@ -209,7 +215,7 @@
 .frameOrnate,
 .frameLandscape,
 .frameThin {
-  width: min(100%, 720px);
+  width: min(100%, 960px);
   aspect-ratio: 16 / 9;
 }
 
@@ -230,17 +236,17 @@
 }
 
 .frameInnerOrnate {
-  inset: 13.5% 7.5%;
+  inset: 13.3% 7.5%;
   background: #050403;
 }
 
 .frameInnerLandscape {
-  inset: 8% 5.5%;
+  inset: 7.8% 4.4%;
   background: #0a0a0c;
 }
 
 .frameInnerThin {
-  inset: 5.5% 3.5%;
+  inset: 5% 2.8%;
   background: #050505;
 }
 
@@ -417,7 +423,7 @@
   .framePortrait,
   .frameOrnate,
   .frameThin {
-    width: min(100%, 640px);
+    width: min(100%, 720px);
   }
 
   .placard {
@@ -433,7 +439,8 @@
 
   .yearLabel {
     bottom: 3.5rem;
-    max-width: calc(100% - 2.5rem);
+    left: var(--chrome-inset, 1.5rem);
+    max-width: calc(100% - 3rem);
     white-space: normal;
   }
 
@@ -446,7 +453,7 @@
   }
 
   .back {
-    left: max(0.85rem, env(safe-area-inset-left, 0px));
+    left: var(--chrome-inset, 1.5rem);
     top: var(--header-offset);
   }
 
