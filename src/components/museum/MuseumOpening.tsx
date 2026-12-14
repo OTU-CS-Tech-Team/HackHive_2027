@@ -16,7 +16,7 @@ const MENU = [
   { label: "Enter Museum", href: "#hackhive-museum", targetId: "hackhive-museum" },
   { label: "HackHive 2026", href: "/hackhive/archive#year-2026", targetId: "year-2026" },
   { label: "HackHive 2025", href: "/hackhive/archive#year-2025", targetId: "year-2025" },
-  { label: "Hackhive 2024", href: "/hackhive/archive#year-2024", targetId: "year-2024" },
+  { label: "HackHive 2024", href: "/hackhive/archive#year-2024", targetId: "year-2024" },
 ] as const;
 
 export default function MuseumOpening() {
