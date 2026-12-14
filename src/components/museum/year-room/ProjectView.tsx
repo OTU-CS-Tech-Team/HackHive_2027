@@ -7,18 +7,36 @@ import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
 import { ProjectFrameShell } from "./ProjectFrames";
-import { isStubPoster, posterCandidates } from "./poster";
+import { isStubPoster, isStubPosterBytes, posterCandidates } from "./poster";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
 
 function sampleImage(img: HTMLImageElement) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 36;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return undefined;
-  ctx.drawImage(img, 0, 0, 48, 36);
-  return { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 36;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, 48, 36);
+    return { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
+  } catch {
+    // Cross-origin images without CORS taint the canvas.
+    return undefined;
+  }
+}
+
+async function looksLikeStub(img: HTMLImageElement, src: string) {
+  const sample = sampleImage(img);
+  if (isStubPoster({ width: img.naturalWidth, height: img.naturalHeight }, sample)) return true;
+  try {
+    const response = await fetch(src, { mode: "cors" });
+    if (!response.ok) return true;
+    const bytes = (await response.arrayBuffer()).byteLength;
+    return isStubPosterBytes(bytes);
+  } catch {
+    return false;
+  }
 }
 
 function ProjectPoster({
@@ -59,10 +77,9 @@ function ProjectPoster({
           priority
           onError={() => setSrcIndex((i) => i + 1)}
           onLoadingComplete={(img) => {
-            const sample = sampleImage(img);
-            if (isStubPoster({ width: img.naturalWidth, height: img.naturalHeight }, sample)) {
-              setSrcIndex((i) => i + 1);
-            }
+            void looksLikeStub(img, image).then((stub) => {
+              if (stub) setSrcIndex((i) => i + 1);
+            });
           }}
         />
       ) : (

@@ -12,7 +12,7 @@ import {
 import type { ThreeEvent } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import type { PaintingSlot } from "./paintingLayout";
-import { coverUv, isStubPoster, posterCandidates } from "./poster";
+import { coverUv, isStubPoster, isStubPosterBytes, posterCandidates } from "./poster";
 import type { YearTheme } from "./themes";
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
@@ -97,39 +97,63 @@ function useProjectTexture(
     loader.setCrossOrigin("anonymous");
     const tryLoad = (index: number) => {
       if (index >= candidates.length || !active) return;
-      loader.load(
-        candidates[index],
-        (map) => {
-          if (!active) {
-            map.dispose();
-            return;
-          }
-          const image = map.image as HTMLImageElement | ImageBitmap | undefined;
-          const w = image && "width" in image ? image.width : 0;
-          const h = image && "height" in image ? image.height : 0;
-          let sample: { data: Uint8ClampedArray; width: number; height: number } | undefined;
-          if (typeof document !== "undefined" && image && w > 0 && h > 0) {
-            const canvas = document.createElement("canvas");
-            canvas.width = 48;
-            canvas.height = 36;
-            const ctx = canvas.getContext("2d", { willReadFrequently: true });
-            if (ctx) {
-              ctx.drawImage(image as CanvasImageSource, 0, 0, 48, 36);
-              sample = { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
-            }
-          }
-          if (isStubPoster({ width: w, height: h }, sample)) {
-            map.dispose();
+      const url = candidates[index];
+      void fetch(url, { mode: "cors" })
+        .then(async (response) => {
+          if (!active) return;
+          if (!response.ok) {
             tryLoad(index + 1);
             return;
           }
-          applyCover(map, planeAspect);
-          loaded = map;
-          setRemote(map);
-        },
-        undefined,
-        () => tryLoad(index + 1),
-      );
+          const buffer = await response.arrayBuffer();
+          if (isStubPosterBytes(buffer.byteLength)) {
+            tryLoad(index + 1);
+            return;
+          }
+          const blobUrl = URL.createObjectURL(new Blob([buffer]));
+          loader.load(
+            blobUrl,
+            (map) => {
+              URL.revokeObjectURL(blobUrl);
+              if (!active) {
+                map.dispose();
+                return;
+              }
+              const image = map.image as HTMLImageElement | ImageBitmap | undefined;
+              const w = image && "width" in image ? image.width : 0;
+              const h = image && "height" in image ? image.height : 0;
+              let sample: { data: Uint8ClampedArray; width: number; height: number } | undefined;
+              if (typeof document !== "undefined" && image && w > 0 && h > 0) {
+                try {
+                  const canvas = document.createElement("canvas");
+                  canvas.width = 48;
+                  canvas.height = 36;
+                  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+                  if (ctx) {
+                    ctx.drawImage(image as CanvasImageSource, 0, 0, 48, 36);
+                    sample = { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
+                  }
+                } catch {
+                  sample = undefined;
+                }
+              }
+              if (isStubPoster({ width: w, height: h }, sample)) {
+                map.dispose();
+                tryLoad(index + 1);
+                return;
+              }
+              applyCover(map, planeAspect);
+              loaded = map;
+              setRemote(map);
+            },
+            undefined,
+            () => {
+              URL.revokeObjectURL(blobUrl);
+              tryLoad(index + 1);
+            },
+          );
+        })
+        .catch(() => tryLoad(index + 1));
     };
     tryLoad(0);
     return () => {

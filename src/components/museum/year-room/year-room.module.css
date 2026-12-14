@@ -229,8 +229,8 @@
 }
 
 .frameInnerPortrait {
-  /* Fill the carved opening (Figma p20) — thin rim only. */
-  inset: 15.5% 18% 15.5% 18%;
+  /* Match SVG opening rect (86,98,248,364) in 420×560 viewBox. */
+  inset: 17.5% 20.5% 17.5% 20.5%;
   background: #050403;
 }
 

@@ -122,29 +122,6 @@ function WallSconce({
   );
 }
 
-function TrackSpots({ along }: { along: "x" | "z" }) {
-  const count = 4;
-  return (
-    <group>
-      <mesh position={along === "x" ? [ROOM_SIZE / 2, WALL_HEIGHT - 0.12, 0.2] : [0.2, WALL_HEIGHT - 0.12, ROOM_SIZE / 2]}>
-        <boxGeometry args={along === "x" ? [ROOM_SIZE * 0.82, 0.04, 0.06] : [0.06, 0.04, ROOM_SIZE * 0.82]} />
-        <meshStandardMaterial color="#151515" metalness={0.5} roughness={0.4} />
-      </mesh>
-      {Array.from({ length: count }, (_, i) => {
-        const t = 0.22 + (i / (count - 1)) * 0.56;
-        const x = along === "x" ? ROOM_SIZE * t : 0.28;
-        const z = along === "z" ? ROOM_SIZE * t : 0.28;
-        return (
-          <mesh key={i} position={[x, WALL_HEIGHT - 0.22, z]} rotation={[0.9, 0, 0]}>
-            <cylinderGeometry args={[0.04, 0.07, 0.14, 8]} />
-            <meshStandardMaterial color="#1a1a1a" metalness={0.4} roughness={0.45} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
-}
-
 function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) {
   const cx = ROOM_SIZE * 0.5;
   const cz = ROOM_SIZE * 0.5;
@@ -157,9 +134,9 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       ) : (
         <PropModel
           src={PROP.arch}
-          position={[0.1, 0, ROOM_SIZE * 0.16]}
+          position={[0.08, 0, ROOM_SIZE * 0.12]}
           rotation={[0, Math.PI / 2, 0]}
-          scale={0.4}
+          scale={0.34}
           color={theme.year === 2026 ? "#6a5540" : "#8a8078"}
         />
       )}
@@ -256,8 +233,6 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
             color={theme.fabric}
           />
           <PropModel src={PROP.banner} position={[ROOM_SIZE * 0.78, WALL_HEIGHT - 0.15, 0.28]} scale={1.0} color={theme.fabric} />
-          <TrackSpots along="x" />
-          <TrackSpots along="z" />
         </>
       )}
 
@@ -268,8 +243,6 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
               <PropModel src={PROP.glassCase} position={[ROOM_SIZE * 0.68, 0, 1.15]} scale={1.0} glass />
               <PropModel src={PROP.glassCase} position={[1.25, 0, ROOM_SIZE * 0.62]} scale={0.95} glass />
               <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.18, 0, ROOM_SIZE * 0.85]} scale={0.85} />
-              <TrackSpots along="x" />
-              <TrackSpots along="z" />
             </>
           )}
           {lite && <PropModel src={PROP.glassCase} position={[ROOM_SIZE * 0.7, 0, 1.2]} scale={0.9} glass />}

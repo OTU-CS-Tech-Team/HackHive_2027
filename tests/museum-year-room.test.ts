@@ -3,6 +3,7 @@ import { cameraWorldDistance, computeCameraFit } from "../src/components/museum/
 import {
   coverUv,
   isStubPoster,
+  isStubPosterBytes,
   posterCandidates,
   resolvePosterUrl,
   youtubePosterUrl,
@@ -59,6 +60,11 @@ describe("isStubPoster", () => {
       data[i + 3] = 255;
     }
     expect(isStubPoster({ width: 480, height: 360 }, { data, width: 48, height: 36 })).toBe(false);
+  });
+
+  it("rejects tiny YouTube stub payloads", () => {
+    expect(isStubPosterBytes(2142)).toBe(true);
+    expect(isStubPosterBytes(12000)).toBe(false);
   });
 });
 

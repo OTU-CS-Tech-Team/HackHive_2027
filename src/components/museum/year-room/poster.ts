@@ -68,7 +68,14 @@ export function isStubPoster(
   }
   const mean = sum / n;
   const variance = sum2 / n - mean * mean;
-  if (variance < 900) return true;
-  if (mean < 8 || mean > 247) return true;
+  if (variance < 1200) return true;
+  if (mean < 12 || mean > 240) return true;
+  // Near-white YouTube placeholders (EcoSort etc.) often have mild variance.
+  if (mean > 210 && variance < 7000) return true;
   return false;
+}
+
+/** Tiny YouTube stub JPEGs are often ~1–3KB despite being 480×360. */
+export function isStubPosterBytes(byteLength: number) {
+  return byteLength > 0 && byteLength < 4000;
 }
