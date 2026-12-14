@@ -13,75 +13,86 @@ import type { HackHiveProject } from "@/types/hackhive";
 import type { PaintingSlot } from "./paintingLayout";
 import type { YearTheme } from "./themes";
 
-function posterUrl(project: HackHiveProject) {
-  if (project.thumbnail) return project.thumbnail;
-  if (project.youtubeId) return `https://img.youtube.com/vi/${project.youtubeId}/hqdefault.jpg`;
-  return null;
-}
-
-function titleCard(project: HackHiveProject, theme: YearTheme) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 640;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  gradient.addColorStop(0, theme.wallAccent);
-  gradient.addColorStop(1, "#0a0a0a");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = theme.frame;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
-  ctx.fillStyle = theme.frame;
-  ctx.font = "600 36px Georgia, serif";
-  ctx.textAlign = "center";
-  const words = project.title.split(" ");
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  const words = text.split(" ");
+  const lines: string[] = [];
   let line = "";
-  let y = canvas.height / 2 - 40;
   for (const word of words) {
     const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > canvas.width - 100) {
-      ctx.fillText(line, canvas.width / 2, y);
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
       line = word;
-      y += 48;
     } else {
       line = next;
     }
   }
-  if (line) ctx.fillText(line, canvas.width / 2, y);
+  if (line) lines.push(line);
+  return lines;
+}
+
+function titleCard(project: HackHiveProject, theme: YearTheme, landscape: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = landscape ? 768 : 512;
+  canvas.height = landscape ? 512 : 640;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const gradient = ctx.createLinearGradient(0, 0, canvas.width * 0.2, canvas.height);
+  gradient.addColorStop(0, theme.wall);
+  gradient.addColorStop(0.55, theme.wallAccent);
+  gradient.addColorStop(1, "#090909");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = theme.frame;
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = theme.frame;
+  ctx.font = `600 ${landscape ? 34 : 38}px Georgia, "Times New Roman", serif`;
+  ctx.textAlign = "center";
+  const lines = wrapText(ctx, project.title, canvas.width - 100);
+  const startY = canvas.height * 0.42 - ((lines.length - 1) * 44) / 2;
+  lines.slice(0, 4).forEach((line, index) => {
+    ctx.fillText(line, canvas.width / 2, startY + index * 44);
+  });
+
   if (project.award) {
     ctx.fillStyle = "#e8d9b5";
+    ctx.font = "22px sans-serif";
+    ctx.fillText(project.award, canvas.width / 2, canvas.height * 0.78);
+  } else if (project.youtubeId) {
+    ctx.fillStyle = "#e8d9b5";
     ctx.font = "20px sans-serif";
-    ctx.fillText(project.award, canvas.width / 2, y + 64);
+    ctx.fillText("Demo available", canvas.width / 2, canvas.height * 0.78);
   }
+
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
   return texture;
 }
 
-function useProjectTexture(project: HackHiveProject, theme: YearTheme) {
-  const [texture, setTexture] = useState<Texture | null>(null);
+function useProjectTexture(project: HackHiveProject, theme: YearTheme, landscape: boolean) {
+  const fallback = useMemo(() => {
+    if (typeof document === "undefined") return null;
+    return titleCard(project, theme, landscape);
+  }, [project, theme, landscape]);
+
+  const thumbnail = project.thumbnail;
+  const [remote, setRemote] = useState<Texture | null>(null);
+  const shownRemote = thumbnail ? remote : null;
 
   useEffect(() => {
+    if (!thumbnail) return;
     let active = true;
     let loaded: Texture | null = null;
-    const fallback = () => {
-      const card = titleCard(project, theme);
-      if (active && card) setTexture(card);
-    };
-    const url = posterUrl(project);
-    if (!url) {
-      fallback();
-      return () => {
-        active = false;
-      };
-    }
     const loader = new TextureLoader();
-    loader.setCrossOrigin("anonymous");
     loader.load(
-      url,
+      thumbnail,
       (map) => {
         if (!active) {
           map.dispose();
@@ -90,18 +101,20 @@ function useProjectTexture(project: HackHiveProject, theme: YearTheme) {
         map.colorSpace = SRGBColorSpace;
         map.minFilter = LinearFilter;
         loaded = map;
-        setTexture(map);
+        setRemote(map);
       },
       undefined,
-      () => fallback(),
+      () => {
+        /* keep title-card fallback */
+      },
     );
     return () => {
       active = false;
       loaded?.dispose();
     };
-  }, [project, theme]);
+  }, [thumbnail]);
 
-  return texture;
+  return shownRemote ?? fallback;
 }
 
 function OrnateFrame({
@@ -127,7 +140,6 @@ function OrnateFrame({
         <boxGeometry args={[outerW, outerH, depth]} />
         <meshStandardMaterial color={color} metalness={0.85} roughness={0.28} />
       </mesh>
-      {/* Inner reveal */}
       <mesh position={[0, 0, depth * 0.35]}>
         <boxGeometry args={[width + 0.02, height + 0.02, depth * 0.4]} />
         <meshStandardMaterial color="#2a2110" metalness={0.4} roughness={0.5} />
@@ -176,8 +188,8 @@ type ProjectPaintingProps = {
 };
 
 export default function ProjectPainting({ slot, theme, hovered, onHover, onSelect }: ProjectPaintingProps) {
-  const texture = useProjectTexture(slot.project, theme);
-  const matColor = useMemo(() => (hovered ? "#ffffff" : "#f2f2f2"), [hovered]);
+  const landscape = theme.frameStyle === "ornate-landscape";
+  const texture = useProjectTexture(slot.project, theme, landscape);
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
@@ -203,18 +215,12 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
         <planeGeometry args={[slot.width, slot.height]} />
         <meshStandardMaterial
           map={texture ?? undefined}
-          color={texture ? matColor : theme.wallAccent}
+          color={texture ? "#ffffff" : theme.wallAccent}
           emissive={hovered ? theme.emissive : "#000000"}
-          emissiveIntensity={hovered ? 0.25 : 0}
+          emissiveIntensity={hovered ? 0.22 : 0}
           roughness={0.55}
         />
       </mesh>
-      {hovered && (
-        <mesh position={[0, -slot.height / 2 - 0.18, 0.05]}>
-          <planeGeometry args={[Math.min(slot.width * 1.15, 1.8), 0.22]} />
-          <meshBasicMaterial color="#0a0a0a" transparent opacity={0.82} />
-        </mesh>
-      )}
     </group>
   );
 }

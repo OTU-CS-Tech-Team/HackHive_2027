@@ -215,38 +215,44 @@ function WingedStatue({ position }: { position: [number, number, number] }) {
 }
 
 function Archway({ theme, lit }: { theme: YearTheme; lit?: boolean }) {
-  const depth = 0.35;
-  const width = 1.8;
-  const height = 2.8;
+  const width = theme.year === 2025 ? 1.7 : 1.55;
+  const height = theme.year === 2025 ? 2.55 : 2.7;
+  const z = ROOM_SIZE * 0.22;
   return (
-    <group position={[0.2, 0, ROOM_SIZE * 0.28]}>
-      <mesh position={[0, height / 2, 0]}>
-        <boxGeometry args={[depth, height, 0.25]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.6} roughness={0.35} />
+    <group position={[0.02, 0, z]}>
+      {/* Fake doorway cutout on the inner face of the left wall */}
+      <mesh position={[0.07, height / 2, width / 2]}>
+        <boxGeometry args={[0.04, height, width]} />
+        <meshStandardMaterial color="#050505" />
       </mesh>
-      <mesh position={[0, height / 2, width]}>
-        <boxGeometry args={[depth, height, 0.25]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.6} roughness={0.35} />
+      <mesh position={[-0.12, height / 2, width / 2]}>
+        <boxGeometry args={[0.2, height * 0.95, width * 0.9]} />
+        <meshStandardMaterial color="#0c0c0c" />
       </mesh>
-      <mesh position={[0, height + 0.12, width / 2]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[width / 2, 0.12, 10, 24, Math.PI]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.65} roughness={0.3} />
+      {/* Side pillars */}
+      <mesh position={[0.08, height / 2, 0]} castShadow>
+        <boxGeometry args={[0.22, height, 0.22]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.65} roughness={0.32} />
       </mesh>
-      {/* Dark passage beyond */}
-      <mesh position={[-0.15, height / 2, width / 2]}>
-        <boxGeometry args={[0.05, height * 0.92, width * 0.85]} />
-        <meshStandardMaterial color="#080808" />
+      <mesh position={[0.08, height / 2, width]} castShadow>
+        <boxGeometry args={[0.22, height, 0.22]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.65} roughness={0.32} />
+      </mesh>
+      {/* Rounded header */}
+      <mesh position={[0.08, height + 0.02, width / 2]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[width / 2, 0.11, 10, 24, Math.PI]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.7} roughness={0.28} />
       </mesh>
       {lit && (
-        <mesh position={[0.05, height * 0.55, width / 2]}>
-          <torusGeometry args={[width / 2 - 0.1, 0.03, 8, 24, Math.PI]} />
+        <mesh position={[0.14, height * 0.52, width / 2]}>
+          <torusGeometry args={[width / 2 - 0.12, 0.025, 8, 24, Math.PI]} />
           <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.4} toneMapped={false} />
         </mesh>
       )}
       {theme.year === 2025 && (
-        <mesh position={[0.05, height + 0.35, width / 2]}>
-          <boxGeometry args={[0.08, 0.25, 1.1]} />
-          <meshStandardMaterial color={theme.metal} metalness={0.7} roughness={0.3} />
+        <mesh position={[0.14, height + 0.28, width / 2]}>
+          <boxGeometry args={[0.06, 0.2, 1.05]} />
+          <meshStandardMaterial color={theme.metal} metalness={0.75} roughness={0.28} />
         </mesh>
       )}
     </group>

@@ -94,10 +94,12 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
           gl={{ antialias: !lite, powerPreference: lite ? "low-power" : "high-performance", alpha: true }}
           shadows={!lite}
           camera={{
-            fov: 36,
+            fov: lite ? 42 : 36,
             near: 0.1,
             far: 60,
-            position: [ROOM_SIZE * 1.35, ROOM_SIZE * 0.95, ROOM_SIZE * 1.35],
+            position: lite
+              ? [ROOM_SIZE * 1.55, ROOM_SIZE * 1.05, ROOM_SIZE * 1.55]
+              : [ROOM_SIZE * 1.35, ROOM_SIZE * 0.95, ROOM_SIZE * 1.35],
           }}
           onCreated={({ camera }) => {
             camera.lookAt(ROOM_SIZE * 0.42, 1.4, ROOM_SIZE * 0.42);
