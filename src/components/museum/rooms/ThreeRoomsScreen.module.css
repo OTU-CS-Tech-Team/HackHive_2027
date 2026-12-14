@@ -1,8 +1,8 @@
 .screen {
   --museum-lime: #d1e933;
   --museum-ink: #0a0a0c;
-  --museum-chrome-top: clamp(50px, 6.5%, 66px);
-  --museum-chrome-bottom: clamp(78px, 10%, 98px);
+  --museum-chrome-top: clamp(36px, 4.8%, 48px);
+  --museum-chrome-bottom: clamp(66px, 8.5%, 82px);
   position: relative;
   z-index: 2;
   isolation: isolate;

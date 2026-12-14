@@ -38,12 +38,13 @@ export type RoomsCanvasProps = {
   className?: string;
 };
 
-/** Slack above apex so hover lift (0.2) + bevel halo never clips the frustum. */
-const ROOM_PAD = 0.28;
+/** Top-only hover headroom: LIFT (0.20) + outline halo radius (0.06) in world +Y. */
+const HOVER_TOP_PAD = 0.26;
 /**
- * Landscape / square: painted hex hull fills ~84% of the limiting axis.
+ * Landscape / square: resting painted hex hull fills ~86% of .canvasArea
+ * (~83% of the usable area between top marquee and bottom hint).
  */
-const CLUSTER_FILL = 0.84;
+const CLUSTER_FILL = 0.86;
 /**
  * Portrait: fit by width at ~87% for crisp phone readability with clean side margins.
  */
@@ -52,9 +53,8 @@ const PORTRAIT_WIDTH_FILL = 0.87;
 const MID_Y_NUDGE = 0;
 
 /**
- * World-space corners of the painted honeycomb hull (each room’s iso-cube
- * silhouette), not the axis-aligned box. Using AABB after sinking 2025 would
- * inflate empty space and over-zoom the frustum.
+ * World-space corners of the resting painted honeycomb hull (each room’s
+ * iso-cube silhouette), without padding every side.
  */
 export function clusterHullCorners(): Vector3[] {
   const corners: Vector3[] = [];
@@ -64,9 +64,6 @@ export function clusterHullCorners(): Vector3[] {
     for (const [lx, ly, lz] of isoCubeHexCornerTuples(size)) {
       corners.push(new Vector3(p[0] + lx, p[1] + ly, p[2] + lz));
     }
-    // Symmetric pad so hover lift stays inside the frustum without shifting rest midY upward.
-    corners.push(new Vector3(p[0], p[1] + size + ROOM_PAD, p[2]));
-    corners.push(new Vector3(p[0], p[1] - ROOM_PAD, p[2]));
   }
   return corners;
 }
@@ -216,15 +213,20 @@ function FitCamera() {
 
     const rawW = Math.max(maxX - minX, 0.01);
     const rawH = Math.max(maxY - minY, 0.01);
+    // World +Y projects onto (+1,+1,+1) iso camera +Y by sqrt(2/3).
+    const hoverTopCamPad = HOVER_TOP_PAD * Math.sqrt(2 / 3);
     let halfW: number;
     let halfH: number;
     if (aspect < 1) {
-      // Portrait — width-limited with ~6% side margins.
+      // Portrait — width-limited with ~6.5% side margins (unchanged).
       halfW = rawW / (2 * PORTRAIT_WIDTH_FILL);
       halfH = halfW / aspect;
     } else {
       halfW = rawW / (2 * CLUSTER_FILL);
-      halfH = rawH / (2 * CLUSTER_FILL);
+      // Size from resting hull at CLUSTER_FILL while guaranteeing top-only hover headroom.
+      const restHalfH = rawH / (2 * CLUSTER_FILL);
+      const minHalfHForHover = rawH / 2 + hoverTopCamPad;
+      halfH = Math.max(restHalfH, minHalfHForHover);
       if (halfW / halfH < aspect) {
         halfW = halfH * aspect;
       } else {
