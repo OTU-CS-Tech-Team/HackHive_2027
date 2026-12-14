@@ -209,50 +209,44 @@ function LightStripPortal({ along }: { along: number; emissive?: string }) {
     return { x, y, ang, chord: Math.max(chord, strip) };
   });
   return (
-    <group position={[0.18, 0, along]} rotation={[0, Math.PI / 2, 0]}>
-      {/* Soft cool bloom plane behind the doorway */}
-      <mesh position={[0, voidH * 0.52, -0.22]}>
-        <planeGeometry args={[halfW * 3.1, voidH * 1.35]} />
-        <meshBasicMaterial color="#cfe6ff" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
-      </mesh>
-      {/* Recessed black void — sits just behind the light frame */}
-      <mesh position={[0, voidH * 0.5, -0.1]}>
-        <planeGeometry args={[halfW * 1.92, voidH]} />
+    <group position={[0.2, 0, along]} rotation={[0, Math.PI / 2, 0]}>
+      {/* Deep black recess — solid void, no warm fill planes */}
+      <mesh position={[0, voidH * 0.48, -0.28]}>
+        <boxGeometry args={[halfW * 1.85, voidH * 0.98, 0.55]} />
         <meshBasicMaterial color="#000000" />
       </mesh>
-      {/* Inner dark box for depth */}
-      <mesh position={[0, voidH * 0.48, -0.32]}>
-        <boxGeometry args={[halfW * 1.7, voidH * 0.92, 0.35]} />
-        <meshBasicMaterial color="#050508" />
+      <mesh position={[0, voidH * 0.5, -0.06]}>
+        <planeGeometry args={[halfW * 1.95, voidH]} />
+        <meshBasicMaterial color="#000000" />
       </mesh>
       {/* Vertical light posts */}
-      <mesh position={[-halfW, postH / 2, 0.03]}>
+      <mesh position={[-halfW, postH / 2, 0.04]}>
         <boxGeometry args={[strip, postH, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      <mesh position={[halfW, postH / 2, 0.03]}>
+      <mesh position={[halfW, postH / 2, 0.04]}>
         <boxGeometry args={[strip, postH, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      {/* Soft bloom posts */}
-      <mesh position={[-halfW - 0.08, postH / 2, -0.01]}>
-        <boxGeometry args={[strip * 0.9, postH, strip * 0.35]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.42} toneMapped={false} depthWrite={false} />
+      {/* Soft bloom only on the strip edges (halo), never a fill door */}
+      <mesh position={[-halfW - 0.1, postH / 2, 0]}>
+        <boxGeometry args={[strip * 1.4, postH * 1.02, strip * 0.25]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.5} toneMapped={false} depthWrite={false} />
       </mesh>
-      <mesh position={[halfW + 0.08, postH / 2, -0.01]}>
-        <boxGeometry args={[strip * 0.9, postH, strip * 0.35]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.42} toneMapped={false} depthWrite={false} />
+      <mesh position={[halfW + 0.1, postH / 2, 0]}>
+        <boxGeometry args={[strip * 1.4, postH * 1.02, strip * 0.25]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.5} toneMapped={false} depthWrite={false} />
       </mesh>
       {/* Segmented arch crown + outer halo */}
       {archPieces.map((piece) => (
         <group key={`arch-${piece.x.toFixed(3)}-${piece.y.toFixed(3)}`}>
-          <mesh position={[piece.x, piece.y, 0.03]} rotation={[0, 0, piece.ang]}>
+          <mesh position={[piece.x, piece.y, 0.04]} rotation={[0, 0, piece.ang]}>
             <boxGeometry args={[piece.chord * 1.15, strip, strip]} />
             <meshStandardMaterial {...stripMat} />
           </mesh>
-          <mesh position={[piece.x * 1.12, postH + (piece.y - postH) * 1.12, -0.01]} rotation={[0, 0, piece.ang]}>
-            <boxGeometry args={[piece.chord * 1.2, strip * 0.7, strip * 0.35]} />
-            <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
+          <mesh position={[piece.x * 1.14, postH + (piece.y - postH) * 1.14, 0]} rotation={[0, 0, piece.ang]}>
+            <boxGeometry args={[piece.chord * 1.25, strip * 0.85, strip * 0.25]} />
+            <meshBasicMaterial color="#ffffff" transparent opacity={0.48} toneMapped={false} depthWrite={false} />
           </mesh>
         </group>
       ))}
