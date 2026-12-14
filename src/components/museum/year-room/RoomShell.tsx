@@ -221,8 +221,8 @@ export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }
           map={floorMap ?? undefined}
           roughness={theme.year === 2025 ? 0.2 : theme.year === 2026 ? 0.12 : 0.35}
           metalness={theme.year === 2026 ? 0.5 : theme.year === 2024 ? 0.22 : 0.1}
-          emissive={theme.year === 2024 ? "#1a1408" : "#000000"}
-          emissiveIntensity={theme.year === 2024 ? 0.2 : 0}
+          emissive={theme.year === 2024 ? "#2a1c0c" : "#000000"}
+          emissiveIntensity={theme.year === 2024 ? 0.38 : 0}
         />
       </mesh>
 

@@ -118,30 +118,11 @@ export async function syncMuseum({
   await mkdir(path.join(root, 'public/museum/projects'), { recursive: true });
   await mkdir(path.join(root, 'src/data/generated'), { recursive: true });
   await Promise.all(assets.map((asset) => writeFile(path.join(root, 'public/museum/projects', asset.name), asset.bytes)));
-  // Re-apply local Devpost enrichment so `prebuild` sync does not wipe museum copy.
-  let enrichedProjects = mappedProjects;
-  try {
-    const enrichmentPath = path.join(root, 'src/data/museum-enrichment.json');
-    const enrichment = JSON.parse(await readFile(enrichmentPath, 'utf8'));
-    enrichedProjects = mappedProjects.map((project) => {
-      const extra = enrichment[project.id];
-      if (!extra) return project;
-      return {
-        ...project,
-        description: extra.description || project.description,
-        ...(extra.team ? { team: extra.team } : {}),
-        ...(extra.techStack ? { techStack: extra.techStack } : {}),
-        ...(extra.githubUrl ? { githubUrl: extra.githubUrl } : {}),
-        ...(extra.devpostUrl ? { devpostUrl: extra.devpostUrl } : {}),
-      };
-    });
-  } catch {
-    // Enrichment file is optional during first sync.
-  }
+  // Devpost enrichment is applied once at runtime in `src/data/hackhive.ts`.
   const content = {
     source: { repository: SOURCE_REPOSITORY, commit, path: SOURCE_PATH },
     years,
-    projects: enrichedProjects,
+    projects: mappedProjects,
   };
   await writeFile(path.join(root, 'src/data/generated/hackhive.json'), `${JSON.stringify(content, null, 2)}\n`);
   return content;

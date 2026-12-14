@@ -1,7 +1,8 @@
 import type { HackHiveProject } from "@/types/hackhive";
+import { paintingMarginNearCorner, type WallSide } from "./wallOccupancy";
 import { ROOM_SIZE, WALL_HEIGHT, type ArchiveYear } from "./themes";
 
-export type WallSide = "left" | "right";
+export type { WallSide };
 
 export type PaintingSlot = {
   id: string;
@@ -16,6 +17,7 @@ export type PaintingSlot = {
 /**
  * Spread projects evenly across both gallery walls.
  * Paintings sit flush on the wall at a shared eye height with even spacing and no overlaps.
+ * Near-corner margin clears year-specific wall props (banners, etc.).
  */
 export function paintingSlotsFor(year: ArchiveYear, projects: HackHiveProject[]): PaintingSlot[] {
   if (!projects.length) return [];
@@ -40,8 +42,7 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const inset = 0.09;
   const y = WALL_HEIGHT * 0.54;
 
-  // Even margins on both ends so each wall centres its row.
-  const marginNearCorner = ROOM_SIZE * 0.14;
+  const marginNearCorner = paintingMarginNearCorner(year);
   const marginFar = ROOM_SIZE * 0.14;
   const start = marginNearCorner;
   const end = ROOM_SIZE - marginFar;

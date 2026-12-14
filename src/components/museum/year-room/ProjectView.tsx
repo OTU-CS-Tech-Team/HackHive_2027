@@ -194,13 +194,6 @@ export default function ProjectView({
   project: HackHiveProject;
 }) {
   const theme = YEAR_THEMES[year];
-  // Project pages always use landscape frames (Figma p20/p33/p48).
-  const frameStyle =
-    theme.frameStyle === "thin-bronze"
-      ? "thin-bronze"
-      : theme.frameStyle === "ornate-portrait"
-        ? "ornate-portrait"
-        : "ornate-landscape";
 
   return (
     <main
@@ -225,7 +218,7 @@ export default function ProjectView({
 
       <div className={styles.projectGrid}>
         <div className={styles.frameStage}>
-          <ProjectFrameShell style={frameStyle}>
+          <ProjectFrameShell style={theme.frameStyle}>
             <ProjectPoster key={project.id} project={project} theme={theme} />
           </ProjectFrameShell>
         </div>

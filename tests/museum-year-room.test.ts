@@ -9,7 +9,9 @@ import {
   youtubePosterUrl,
 } from "../src/components/museum/year-room/poster";
 import { paintingSlotsFor } from "../src/components/museum/year-room/paintingLayout";
+import { propsOverlapPaintings } from "../src/components/museum/year-room/wallOccupancy";
 import type { HackHiveProject } from "../src/types/hackhive";
+import type { ArchiveYear } from "../src/components/museum/year-room/themes";
 
 const sample = (overrides: Partial<HackHiveProject> = {}): HackHiveProject => ({
   id: "demo",
@@ -127,6 +129,19 @@ describe("paintingSlotsFor", () => {
     // No overlaps: consecutive centres are at least one width apart.
     for (let i = 1; i < left.length; i++) {
       expect(left[i].position[2] - left[i - 1].position[2]).toBeGreaterThan(left[i].width * 0.95);
+    }
+  });
+
+  it("never lets wall props intersect paintings at any year or project count", () => {
+    const years: ArchiveYear[] = [2024, 2025, 2026];
+    for (const year of years) {
+      for (let count = 1; count <= 10; count++) {
+        const projects = Array.from({ length: count }, (_, i) =>
+          sample({ id: `${year}-p${i}`, title: `P${i}`, year }),
+        );
+        const slots = paintingSlotsFor(year, projects);
+        expect(propsOverlapPaintings(year, slots)).toBe(false);
+      }
     }
   });
 });

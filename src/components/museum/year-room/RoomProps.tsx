@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import PropModel, { PROP } from "./PropModel";
+import { WALL_PROP_PLACEMENTS } from "./wallOccupancy";
 import { ROOM_SIZE, WALL_HEIGHT, type YearTheme } from "./themes";
 
 /** Slim marble pedestal with a gold collar — not an oversized black block. */
@@ -230,8 +231,20 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
               />
             </group>
           )}
-          <WallSconce position={[0.12, WALL_HEIGHT * 0.48, ROOM_SIZE * 0.62]} rotation={[0, Math.PI / 2, 0]} />
-          <WallSconce position={[ROOM_SIZE * 0.62, WALL_HEIGHT * 0.48, 0.12]} />
+          {WALL_PROP_PLACEMENTS[2024].sconces.map((sconce) =>
+            sconce.wall === "left" ? (
+              <WallSconce
+                key={`sconce-${sconce.wall}-${sconce.along}`}
+                position={[0.12, sconce.y, sconce.along]}
+                rotation={[0, Math.PI / 2, 0]}
+              />
+            ) : (
+              <WallSconce
+                key={`sconce-${sconce.wall}-${sconce.along}`}
+                position={[sconce.along, sconce.y, 0.12]}
+              />
+            ),
+          )}
           <group position={[cx, WALL_HEIGHT - 1.05, cz]}>
             <Chandelier color={theme.frame} />
           </group>
@@ -252,14 +265,26 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
               roughness={0.32}
             />
           </group>
-          <PropModel
-            src={PROP.banner}
-            position={[0.28, WALL_HEIGHT - 0.15, ROOM_SIZE * 0.72]}
-            rotation={[0, Math.PI / 2, 0]}
-            scale={1.0}
-            color={theme.fabric}
-          />
-          <PropModel src={PROP.banner} position={[ROOM_SIZE * 0.78, WALL_HEIGHT - 0.15, 0.28]} scale={1.0} color={theme.fabric} />
+          {WALL_PROP_PLACEMENTS[2025].banners.map((banner) =>
+            banner.wall === "left" ? (
+              <PropModel
+                key={`banner-${banner.wall}-${banner.along}`}
+                src={PROP.banner}
+                position={[0.28, banner.y, banner.along]}
+                rotation={[0, Math.PI / 2, 0]}
+                scale={0.85}
+                color={theme.fabric}
+              />
+            ) : (
+              <PropModel
+                key={`banner-${banner.wall}-${banner.along}`}
+                src={PROP.banner}
+                position={[banner.along, banner.y, 0.28]}
+                scale={0.85}
+                color={theme.fabric}
+              />
+            ),
+          )}
         </>
       )}
 

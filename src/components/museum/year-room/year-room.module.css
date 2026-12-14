@@ -183,7 +183,8 @@
   isolation: isolate;
   overflow: visible;
   min-height: calc(100svh - 64px);
-  padding: calc(var(--header-offset) + 1.75rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
+  /* Extra top padding so Back clears the frame corner on desktop. */
+  padding: calc(var(--header-offset) + 2.6rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
   padding-left: max(var(--chrome-inset), clamp(1.75rem, 5vw, 4rem));
   color: #f4f1ea;
   font-family: var(--font-grotesk), sans-serif;

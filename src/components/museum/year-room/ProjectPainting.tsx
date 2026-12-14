@@ -275,20 +275,20 @@ function NamePlaque({
   const texture = useMemo(() => {
     if (typeof document === "undefined") return null;
     const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 96;
+    canvas.width = 640;
+    canvas.height = 128;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.fillStyle = "#1a1510";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
     ctx.fillStyle = "#f4ecd8";
-    ctx.font = '600 36px Georgia, "Times New Roman", serif';
+    ctx.font = '700 48px Georgia, "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const label = title.length > 28 ? `${title.slice(0, 27)}…` : title;
+    const label = title.length > 24 ? `${title.slice(0, 23)}…` : title;
     ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 2);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
@@ -301,7 +301,7 @@ function NamePlaque({
 
   return (
     <mesh position={[0, 0, 0.04]}>
-      <planeGeometry args={[Math.min(width * 0.85, 1.05), 0.16]} />
+      <planeGeometry args={[Math.min(width * 0.92, 1.2), 0.22]} />
       <meshBasicMaterial map={texture ?? undefined} color={texture ? "#ffffff" : "#1a1510"} toneMapped={false} />
     </mesh>
   );

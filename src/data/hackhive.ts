@@ -21,8 +21,8 @@ function applyEnrichment(project: HackHiveProject): HackHiveProject {
   };
 }
 
-// Generated from the CS Club repository by `npm run museum:sync`, then enriched
-// with Devpost descriptions / team / tech via `museum-enrichment.json`.
+// Generated from the CS Club repository by `npm run museum:sync`.
+// Devpost enrichment is applied only here (not again in the sync script).
 export const ARCHIVE_YEARS: number[] = content.years;
 export const hackhiveProjects: HackHiveProject[] = content.projects.map(applyEnrichment);
 
