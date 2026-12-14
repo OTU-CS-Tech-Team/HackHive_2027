@@ -7,7 +7,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, type Group } from "three";
+import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
   FakeReflection,
@@ -137,36 +137,47 @@ export function MuseumRoom({
   );
 }
 
-/** Thin dark hex frame — only the 6 silhouette edges of the iso cutaway. */
+/**
+ * Bevelled hex frame — thin tubes along the 6 silhouette edges (~3–6 CSS px
+ * at selection framing). Near-black, slightly above the page background so
+ * shared seams read as clean borders.
+ */
 function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
-  const geometry = useMemo(() => {
+  const segments = useMemo(() => {
     const corners = isoCubeHexCornerTuples(SIZE);
-    const positions = new Float32Array(corners.length * 3 * 2);
-    for (let i = 0; i < corners.length; i += 1) {
-      const a = corners[i];
+    const yAxis = new Vector3(0, 1, 0);
+    return corners.map((a, i) => {
       const b = corners[(i + 1) % corners.length];
-      const o = i * 6;
-      positions[o] = a[0];
-      positions[o + 1] = a[1];
-      positions[o + 2] = a[2];
-      positions[o + 3] = b[0];
-      positions[o + 4] = b[1];
-      positions[o + 5] = b[2];
-    }
-    const geo = new BufferGeometry();
-    geo.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    return geo;
+      const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const len = dir.length() || 1;
+      dir.multiplyScalar(1 / len);
+      const quat = new Quaternion().setFromUnitVectors(yAxis, dir);
+      const mid: [number, number, number] = [
+        (a[0] + b[0]) / 2,
+        (a[1] + b[1]) / 2,
+        (a[2] + b[2]) / 2,
+      ];
+      return { key: i, mid, len, quat };
+    });
   }, []);
+  /** ~4px at ~80–85% cluster fill on 1440-wide canvases. */
+  const radius = 0.028;
+  const color = glow > 0 ? accent : "#2c2c30";
   return (
-    <lineSegments geometry={geometry}>
-      <lineBasicMaterial
-        color={accent}
-        transparent={glow > 0}
-        opacity={glow > 0 ? 0.55 + glow * 0.5 : 1}
-        depthWrite={false}
-        depthTest
-      />
-    </lineSegments>
+    <group>
+      {segments.map((seg) => (
+        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={2}>
+          <cylinderGeometry args={[radius, radius, seg.len, 6]} />
+          <meshBasicMaterial
+            color={color}
+            toneMapped={false}
+            transparent={glow > 0}
+            opacity={glow > 0 ? 0.7 + glow * 0.3 : 1}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
