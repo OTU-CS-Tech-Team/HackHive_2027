@@ -125,12 +125,23 @@ describe("computeCameraFit", () => {
     }
   });
 
-  it("uses wall focus on phones and full-cube framing on desktop", () => {
+  it("opens phones closer than the full-cube fit while desktop clears the room", () => {
     const phone = computeViewportCameraFit(390 / 844);
+    const phoneFull = computeCameraFit(390 / 844, { marginNdc: 0.12 });
     const desktop = computeViewportCameraFit(1440 / 900);
     const phoneWall = computePhoneWallFocus(390 / 844);
     expect(phone.target[0]).toBeCloseTo(phoneWall.target[0], 5);
-    expect(desktop.position[0]).toBeGreaterThan(phone.position[0]);
+    const phoneDist = Math.hypot(
+      phone.position[0] - phone.target[0],
+      phone.position[1] - phone.target[1],
+      phone.position[2] - phone.target[2],
+    );
+    const phoneFullDist = Math.hypot(
+      phoneFull.position[0] - phoneFull.target[0],
+      phoneFull.position[1] - phoneFull.target[1],
+      phoneFull.position[2] - phoneFull.target[2],
+    );
+    expect(phoneDist).toBeLessThan(phoneFullDist * 0.7);
     expect(roomCornersFitViewport(desktop, 1440 / 900, 0.12)).toBe(true);
   });
 

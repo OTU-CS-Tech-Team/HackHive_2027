@@ -145,32 +145,28 @@ export function computeCameraFit(
 }
 
 /**
- * Phone default: frame the left gallery wall so several paintings fill the
- * width (readable plaques), while orbit maxDistance still reaches the cube.
+ * Phone default: closer isometric framing so paintings stay readable.
+ * Portrait hFOV is too narrow for a head-on wall; instead start ~55% of the
+ * full-cube distance with a wider FOV. Users can zoom out to the whole room.
  */
 export function computePhoneWallFocus(aspect: number): CameraFit {
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   const full = computeCameraFit(safeAspect, { marginNdc: 0.12 });
-  const fov = fovForAspect(safeAspect);
-
-  // Look at mid left-wall gallery — paintings face +X into the room.
-  const target: [number, number, number] = [0.2, 2.15, ROOM_SIZE * 0.5];
-  // Stand far enough to see ~3 paintings across on a portrait phone.
-  const standOff = Math.min(ROOM_SIZE * 0.55, 5.6);
-  const camY = 2.55;
-  const position: [number, number, number] = [standOff, camY, ROOM_SIZE * 0.52];
-  const dx = position[0] - target[0];
-  const dy = position[1] - target[1];
-  const dz = position[2] - target[2];
-  const wallDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const heightFactor = heightFactorForAspect(safeAspect);
+  const fov = 54;
+  const fullWorld = Math.sqrt(
+    full.distance * full.distance * 2 + (full.height - full.target[1]) * (full.height - full.target[1]),
+  );
+  const worldDist = fullWorld * 0.55;
+  const pose = isometricPose(worldDist, heightFactor, full.target);
 
   return {
-    distance: Math.abs(dx),
-    height: camY,
+    distance: pose.distance,
+    height: pose.height,
     fov,
-    target,
-    position,
-    minDistance: Math.max(2.4, wallDist * 0.7),
+    target: full.target,
+    position: pose.position,
+    minDistance: worldDist * 0.82,
     maxDistance: full.maxDistance,
   };
 }
