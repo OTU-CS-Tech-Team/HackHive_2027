@@ -16,17 +16,14 @@ export type PaintingSlot = {
   scale: number;
 };
 
-/** Compact WebP wall-painting thumbs (<=160px) under /public/museum/paintings. */
+/** Local painting thumbs under /public/museum/paintings (no YouTube hotlinks). */
 const LOCAL_PAINTING_THUMBS: Record<string, string> = {
-  pantrypal: "/museum/paintings/pantrypal.webp",
-  ecosort: "/museum/paintings/ecosort.webp",
-  "trash-it": "/museum/paintings/trash-it.webp",
-  "nexus-ai": "/museum/paintings/nexus-ai.webp",
-  rotify: "/museum/paintings/rotify.webp",
-  rosetta: "/museum/paintings/rosetta.webp",
-  "neuro-detect": "/museum/paintings/neuro-detect.webp",
-  "doug-the-poker-bot": "/museum/paintings/doug-the-poker-bot.webp",
-  "flash-ai": "/museum/paintings/flash-ai.webp",
+  pantrypal: "/museum/paintings/pantrypal.jpg",
+  ecosort: "/museum/paintings/ecosort.jpg",
+  "trash-it": "/museum/paintings/trash-it.jpg",
+  "nexus-ai": "/museum/paintings/nexus-ai.jpg",
+  rotify: "/museum/paintings/rotify.jpg",
+  rosetta: "/museum/paintings/rosetta.jpg",
 };
 
 /** Year banner plus up to three projects — selection-screen preview only. */
@@ -50,9 +47,9 @@ export function selectionPaintingsForYear(collections: ArchiveCollection[], year
 export const paintingsForYear = selectionPaintingsForYear;
 
 export function projectPaintingImage(project: HackHiveProject): string | undefined {
+  if (project.thumbnail) return project.thumbnail;
   const local = LOCAL_PAINTING_THUMBS[project.id];
   if (local) return local;
-  if (project.thumbnail) return project.thumbnail;
   return undefined;
 }
 
