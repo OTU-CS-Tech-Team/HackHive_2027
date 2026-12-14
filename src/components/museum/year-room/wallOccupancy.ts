@@ -1,4 +1,4 @@
-import { ROOM_SIZE, WALL_HEIGHT, type ArchiveYear } from "./themes";
+import { ROOM_SIZE, type ArchiveYear } from "./themes";
 
 export type WallSide = "left" | "right";
 
@@ -28,40 +28,25 @@ export const WALL_PROP_PLACEMENTS = {
       { wall: "right" as const, along: ROOM_SIZE * 0.55, y: 0.72 },
     ],
   },
-  2025: {
-    /** Banners tucked into the near-corner so the painting row stays clear. */
-    banners: [
-      { wall: "left" as const, along: 0.52, y: WALL_HEIGHT - 0.15 },
-      { wall: "right" as const, along: 0.52, y: WALL_HEIGHT - 0.15 },
-    ],
-  },
 } as const;
 
-/** Near-corner margin so banners (2025) never sit under a painting. */
-export function paintingMarginNearCorner(year: ArchiveYear): number {
-  if (year === 2025) return 1.2;
+/** Near-corner clearance for wall layout (even when no reserved props). */
+export function paintingMarginNearCorner(_year: ArchiveYear): number {
   return ROOM_SIZE * 0.14;
 }
 
 export function wallPropBands(year: ArchiveYear): WallBand[] {
   if (year === 2024) {
+    // Sconce mesh is 0.32 tall centered on y — keep the band tight to the fixture.
     return WALL_PROP_PLACEMENTS[2024].sconces.map((sconce) => ({
       wall: sconce.wall,
       along: sconce.along,
-      alongHalf: 0.2,
-      yMin: sconce.y - 0.28,
-      yMax: sconce.y + 0.28,
+      alongHalf: 0.12,
+      yMin: sconce.y - 0.2,
+      yMax: sconce.y + 0.2,
     }));
   }
-  if (year === 2025) {
-    return WALL_PROP_PLACEMENTS[2025].banners.map((banner) => ({
-      wall: banner.wall,
-      along: banner.along,
-      alongHalf: 0.42,
-      yMin: 1.35,
-      yMax: WALL_HEIGHT,
-    }));
-  }
+  // 2025 wall banners removed; no reserved wall props.
   return [];
 }
 

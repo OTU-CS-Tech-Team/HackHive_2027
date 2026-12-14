@@ -183,8 +183,8 @@
   isolation: isolate;
   overflow: visible;
   min-height: calc(100svh - 64px);
-  /* Extra top padding so Back clears the frame corner on desktop. */
-  padding: calc(var(--header-offset) + 2.6rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
+  /* Back is ~2.6rem tall; keep clear air under it before the frame. */
+  padding: calc(var(--header-offset) + 3.75rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
   padding-left: max(var(--chrome-inset), clamp(1.75rem, 5vw, 4rem));
   color: #f4f1ea;
   font-family: var(--font-grotesk), sans-serif;
@@ -194,7 +194,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr);
   gap: clamp(1.25rem, 3.5vw, 2.75rem);
-  align-items: center;
+  align-items: start;
   max-width: 1400px;
   margin: 0 auto;
   width: 100%;

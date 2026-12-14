@@ -265,26 +265,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
               roughness={0.32}
             />
           </group>
-          {WALL_PROP_PLACEMENTS[2025].banners.map((banner) =>
-            banner.wall === "left" ? (
-              <PropModel
-                key={`banner-${banner.wall}-${banner.along}`}
-                src={PROP.banner}
-                position={[0.28, banner.y, banner.along]}
-                rotation={[0, Math.PI / 2, 0]}
-                scale={0.85}
-                color={theme.fabric}
-              />
-            ) : (
-              <PropModel
-                key={`banner-${banner.wall}-${banner.along}`}
-                src={PROP.banner}
-                position={[banner.along, banner.y, 0.28]}
-                scale={0.85}
-                color={theme.fabric}
-              />
-            ),
-          )}
+          {/* Wall banners removed — GLB width overlapped the painting row at every corner placement. */}
         </>
       )}
 
