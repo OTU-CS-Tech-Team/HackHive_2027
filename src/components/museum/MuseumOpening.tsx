@@ -2,21 +2,56 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { Cormorant_Garamond } from "next/font/google";
+import { Cinzel, Cormorant_Garamond } from "next/font/google";
 import styles from "./MuseumOpening.module.css";
 
 const display = Cormorant_Garamond({
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: "600",
   variable: "--font-museum-display",
   display: "swap",
 });
 
+const plaqueDisplay = Cinzel({
+  subsets: ["latin"],
+  weight: ["700", "900"],
+  variable: "--font-museum-plaque",
+  display: "swap",
+});
+
 const MENU = [
-  { label: "Enter Museum", href: "#hackhive-museum", targetId: "hackhive-museum" },
-  { label: "HackHive 2026", href: "/hackhive/archive#year-2026", targetId: "year-2026" },
-  { label: "HackHive 2025", href: "/hackhive/archive#year-2025", targetId: "year-2025" },
-  { label: "HackHive 2024", href: "/hackhive/archive#year-2024", targetId: "year-2024" },
+  {
+    label: "Enter Museum",
+    href: "#hackhive-museum",
+    targetId: "hackhive-museum",
+    theme: "enter",
+    eyebrow: null,
+    headline: "Enter Museum",
+  },
+  {
+    label: "HackHive 2026",
+    href: "/hackhive/archive#year-2026",
+    targetId: "year-2026",
+    theme: "2026",
+    eyebrow: "HACKHIVE",
+    headline: "2026",
+  },
+  {
+    label: "HackHive 2025",
+    href: "/hackhive/archive#year-2025",
+    targetId: "year-2025",
+    theme: "2025",
+    eyebrow: "HACKHIVE",
+    headline: "2025",
+  },
+  {
+    label: "HackHive 2024",
+    href: "/hackhive/archive#year-2024",
+    targetId: "year-2024",
+    theme: "2024",
+    eyebrow: "HACKHIVE",
+    headline: "2024",
+  },
 ] as const;
 
 export default function MuseumOpening() {
@@ -68,7 +103,7 @@ export default function MuseumOpening() {
 
   return (
     <section
-      className={`${styles.opening} ${display.variable}`}
+      className={`${styles.opening} ${display.variable} ${plaqueDisplay.variable}`}
       aria-label="The Hackhive Museum opening"
     >
       <div className={styles.media} aria-hidden="true">
@@ -113,6 +148,7 @@ export default function MuseumOpening() {
           <span className={styles.post} aria-hidden="true" />
           {MENU.map((item, index) => {
             const isActive = index === activeIndex;
+            const isEnter = item.theme === "enter";
             return (
               <Link
                 key={item.label}
@@ -120,7 +156,13 @@ export default function MuseumOpening() {
                 ref={(node) => {
                   itemRefs.current[index] = node;
                 }}
-                className={`${styles.plaque}${isActive ? ` ${styles.plaqueActive}` : ""}`}
+                className={[
+                  styles.plaque,
+                  styles[`theme_${item.theme}`],
+                  isEnter ? styles.plaqueLead : "",
+                  isActive ? styles.plaqueActive : "",
+                ].filter(Boolean).join(" ")}
+                aria-label={item.label}
                 tabIndex={isActive ? 0 : -1}
                 aria-current={isActive ? "true" : undefined}
                 onMouseEnter={() => setActiveIndex(index)}
@@ -156,7 +198,16 @@ export default function MuseumOpening() {
                 </span>
                 <span className={styles.plaqueFace}>
                   <span className={styles.plaquePanel}>
-                    <span className={styles.plaqueLabel}>{item.label}</span>
+                    <span className={styles.plaqueCopy}>
+                      {item.eyebrow ? (
+                        <span className={styles.plaqueEyebrow} aria-hidden="true">
+                          {item.eyebrow}
+                        </span>
+                      ) : null}
+                      <span className={styles.plaqueHeadline} aria-hidden="true">
+                        {item.headline}
+                      </span>
+                    </span>
                   </span>
                 </span>
               </Link>

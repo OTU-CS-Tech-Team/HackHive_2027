@@ -1,15 +1,10 @@
 .opening {
-  --plaque-ink: #f3ebda;
-  --plaque-ink-on-gold: #1a1208;
-  --plaque-panel: #121820;
-  --plaque-panel-deep: #0a0e14;
   --plaque-gold-hi: #f0dfa0;
   --plaque-gold: #c9a64b;
-  --plaque-gold-mid: #a67c2e;
-  --plaque-gold-lo: #6b4e18;
-  --plaque-bronze: #4a3420;
-  --plaque-bronze-hi: #8a6a3a;
+  --plaque-bronze: #5a3e22;
+  --plaque-bronze-hi: #a07a42;
   --title: #f7f1e4;
+  --metal-fill: linear-gradient(180deg, #fff8e6 0%, #f0dfa0 28%, #d4b45a 62%, #f7ebc4 100%);
   /* Above the museum's fixed starfield (z-index -1) and year nav (z-index 20). */
   position: relative;
   z-index: 40;
@@ -129,8 +124,8 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.45rem;
-  width: min(100%, 24rem);
+  gap: 0.42rem;
+  width: min(100%, 26rem);
   padding-left: 0.85rem;
   justify-self: start;
   pointer-events: auto;
@@ -139,25 +134,26 @@
 
 .post {
   position: absolute;
-  top: 0.55rem;
-  bottom: 0.55rem;
-  left: 0.15rem;
-  width: 0.7rem;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  left: 0.1rem;
+  width: 0.78rem;
   border-radius: 2px;
   background:
     linear-gradient(
       90deg,
-      #2a1c10 0%,
-      var(--plaque-bronze-hi) 22%,
-      var(--plaque-bronze) 48%,
-      #2e1e12 72%,
-      #1a1008 100%
+      #1c120a 0%,
+      var(--plaque-bronze-hi) 18%,
+      #c9a64b88 34%,
+      var(--plaque-bronze) 52%,
+      #3a2614 78%,
+      #140c06 100%
     );
   box-shadow:
-    inset 1px 0 0 #c9a64b44,
-    inset -1px 0 0 #000000aa,
+    inset 1px 0 0 #f0dfa066,
+    inset -1px 0 0 #000000bb,
     inset 0 0 0 1px #00000066,
-    2px 0 10px #00000088;
+    2px 0 12px #00000099;
 }
 
 .post::before {
@@ -168,31 +164,76 @@
   background:
     repeating-linear-gradient(
       180deg,
-      transparent 0 9px,
-      #00000022 9px 10px
+      transparent 0 8px,
+      #00000028 8px 9px
     );
-  opacity: 0.7;
+  opacity: 0.75;
   pointer-events: none;
 }
 
 .plaque {
+  --trim-hi: #f0dfa0;
+  --trim-mid: #c9a64b;
+  --trim-lo: #6b4e18;
+  --panel-hi: #2a2418;
+  --panel-mid: #16120c;
+  --panel-lo: #0a0806;
+  --glow: #e8c45a;
   position: relative;
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 52px;
+  min-height: 58px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--plaque-ink);
-  font-family: var(--font-museum-display), "Palatino Linotype", Palatino, Georgia, serif;
-  font-size: clamp(1.02rem, 2vw, 1.22rem);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
-  text-align: center;
   text-decoration: none;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.plaqueLead {
+  min-height: 68px;
+  width: calc(100% + 0.35rem);
+}
+
+.theme_enter {
+  --trim-hi: #ffe9a8;
+  --trim-mid: #e0b84a;
+  --trim-lo: #8a6418;
+  --panel-hi: #4a3514;
+  --panel-mid: #2a1e0c;
+  --panel-lo: #140e06;
+  --glow: #f0c14a;
+}
+
+.theme_2024 {
+  --trim-hi: #f0dfa0;
+  --trim-mid: #d4a84a;
+  --trim-lo: #8a5a18;
+  --panel-hi: #8a2230;
+  --panel-mid: #5a121c;
+  --panel-lo: #2a080e;
+  --glow: #f0c14a;
+}
+
+.theme_2025 {
+  --trim-hi: #d8e6f8;
+  --trim-mid: #8aa8d4;
+  --trim-lo: #3a5078;
+  --panel-hi: #2a4578;
+  --panel-mid: #152848;
+  --panel-lo: #0a1428;
+  --glow: #6a82b8;
+}
+
+.theme_2026 {
+  --trim-hi: #f4f7fb;
+  --trim-mid: #c8d0dc;
+  --trim-lo: #6a7280;
+  --panel-hi: #2a2e36;
+  --panel-mid: #14161a;
+  --panel-lo: #07080a;
+  --glow: #f2f6fb;
 }
 
 .bracket {
@@ -202,45 +243,45 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.28rem;
+  gap: 0.3rem;
   flex: 0 0 auto;
-  width: 0.95rem;
-  height: 1.55rem;
+  width: 1rem;
+  height: 1.7rem;
   margin-right: -1px;
   border-radius: 2px;
   background:
     linear-gradient(
       180deg,
-      #8a6a3a 0%,
-      #5a4024 40%,
+      #c9a64b 0%,
+      #8a6a3a 28%,
+      #5a4024 62%,
       #3a2814 100%
     );
   box-shadow:
-    inset 0 1px 0 #e8d48a66,
-    inset 0 -1px 0 #00000099,
-    1px 0 0 #00000055,
-    0 2px 6px #00000088;
+    inset 0 1px 0 #fff3c488,
+    inset 0 -1px 0 #000000aa,
+    1px 0 0 #00000066,
+    0 2px 8px #00000099;
 }
 
 .rivet {
-  width: 0.32rem;
-  height: 0.32rem;
+  width: 0.34rem;
+  height: 0.34rem;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 35% 30%, #f0dfa0 0%, #c9a64b 45%, #5a4020 100%);
+    radial-gradient(circle at 35% 28%, #fff6d8 0%, #e0c36a 42%, #6a4a18 100%);
   box-shadow:
-    0 0 0 1px #1a1008cc,
-    inset 0 1px 0 #ffffff66,
-    0 1px 2px #000000aa;
+    0 0 0 1px #1a1008dd,
+    inset 0 1px 0 #ffffff88,
+    0 1px 2px #000000bb;
 }
 
 .plaqueFace {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 52px;
-  padding: 0.28rem;
-  /* Chunky arrow plaque: clipped corners + pointed right tip. */
+  min-height: inherit;
+  padding: 0.3rem;
   clip-path: polygon(
     0 10%,
     2.5% 0,
@@ -250,25 +291,20 @@
     2.5% 100%,
     0 90%
   );
-  /* Antique-gold bevelled frame (outer face). */
   background:
     linear-gradient(
       155deg,
-      #f5e6b0 0%,
-      #e0c36a 14%,
-      #c9a64b 32%,
-      #8a6a28 55%,
-      #c9a64b 72%,
-      #6b4e18 88%,
-      #a67c2e 100%
+      var(--trim-hi) 0%,
+      var(--trim-mid) 22%,
+      var(--trim-lo) 48%,
+      var(--trim-mid) 72%,
+      var(--trim-lo) 100%
     );
   box-shadow:
-    0 8px 20px #00000073,
-    inset 0 1px 0 #fff6d888,
+    0 8px 20px #00000080,
+    inset 0 1px 0 #ffffff55,
     inset 0 -1px 0 #00000066;
-  transition:
-    filter 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: box-shadow 0.2s ease, filter 0.2s ease;
 }
 
 .plaqueFace::before {
@@ -282,8 +318,8 @@
       transparent 0 13px,
       #00000018 13px 14px
     ),
-    linear-gradient(90deg, #ffffff10 0%, transparent 18%, transparent 82%, #00000022 100%);
-  opacity: 0.85;
+    linear-gradient(90deg, #ffffff14 0%, transparent 20%, transparent 80%, #00000028 100%);
+  opacity: 0.8;
   mix-blend-mode: multiply;
 }
 
@@ -294,9 +330,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: calc(52px - 0.56rem);
-  padding: 0.55rem 2.4rem 0.55rem 0.85rem;
-  /* Inner panel follows the arrow, slightly inset from the gold frame. */
+  min-height: calc(58px - 0.6rem);
+  padding: 0.45rem 2.5rem 0.5rem 0.85rem;
   clip-path: polygon(
     0 12%,
     2.2% 0,
@@ -309,65 +344,110 @@
   background:
     linear-gradient(
       180deg,
-      #243044 0%,
-      var(--plaque-panel) 42%,
-      var(--plaque-panel-deep) 100%
+      var(--panel-hi) 0%,
+      var(--panel-mid) 48%,
+      var(--panel-lo) 100%
     );
   box-shadow:
-    inset 0 2px 4px #000000aa,
-    inset 0 -1px 0 #ffffff0d,
-    inset 1px 0 0 #ffffff0a;
-  transition:
-    background 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease;
+    inset 0 2px 5px #000000bb,
+    inset 0 -1px 0 #ffffff10,
+    inset 1px 0 0 #ffffff0c;
+  transition: box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-.plaqueLabel {
+.plaqueLead .plaquePanel {
+  min-height: calc(68px - 0.6rem);
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
+
+.plaqueCopy {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
   max-width: 100%;
-  color: var(--plaque-ink);
+  text-align: center;
+}
+
+.plaqueEyebrow {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(0.58rem, 1.2vw, 0.7rem);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  line-height: 1;
+  color: #fff6d8;
   text-shadow:
-    0 1px 0 #000000cc,
-    0 0 10px #00000055;
-  transition: color 0.2s ease, text-shadow 0.2s ease;
+    0 0 1px #000,
+    0 1px 2px #000d,
+    0 0 10px #000a;
+}
+
+.plaqueHeadline {
+  font-family: var(--font-museum-plaque), "Palatino Linotype", Palatino, Georgia, serif;
+  font-weight: 900;
+  font-size: clamp(1.55rem, 3.4vw, 2.15rem);
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+  background: var(--metal-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.15px #0a0806ee;
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(0 1px 0 #000e)
+    drop-shadow(0 2px 3px #000c)
+    drop-shadow(0 0 10px #0009);
+}
+
+.plaqueLead .plaqueHeadline {
+  font-size: clamp(1.35rem, 2.9vw, 1.85rem);
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 1.05px #0a0806ee;
 }
 
 .plaqueActive {
-  transform: translateX(0.45rem);
+  transform: translateX(0.5rem);
+  z-index: 2;
 }
 
 .plaqueActive .plaqueFace {
-  filter: saturate(1.08) brightness(1.04);
+  filter: brightness(1.06) saturate(1.05);
   box-shadow:
-    0 0 16px #e8b14066,
-    0 0 32px #c9a64b44,
-    0 10px 24px #00000080,
-    inset 0 1px 0 #fff6d8aa,
-    inset 0 -1px 0 #00000055;
+    0 0 0 1px color-mix(in srgb, var(--glow) 55%, transparent),
+    0 0 18px color-mix(in srgb, var(--glow) 45%, transparent),
+    0 0 34px color-mix(in srgb, var(--glow) 28%, transparent),
+    0 12px 26px #00000088,
+    inset 0 1px 0 #ffffff66;
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--trim-hi) 92%, #fff) 0%,
+      var(--trim-mid) 24%,
+      var(--trim-lo) 50%,
+      color-mix(in srgb, var(--trim-mid) 85%, #fff) 78%,
+      var(--trim-lo) 100%
+    );
 }
 
 .plaqueActive .plaquePanel {
-  background:
-    linear-gradient(
-      180deg,
-      #f6e7b0 0%,
-      #e8c45a 38%,
-      #d4a030 72%,
-      #b88828 100%
-    );
   box-shadow:
-    inset 0 1px 0 #ffffff88,
-    inset 0 -2px 4px #7a501855,
-    inset 0 0 0 1px #fff3c433;
+    inset 0 2px 5px #000000aa,
+    inset 0 -1px 0 #ffffff18,
+    inset 0 0 18px color-mix(in srgb, var(--glow) 18%, transparent);
+  filter: brightness(1.08);
 }
 
-.plaqueActive .plaqueLabel {
-  color: var(--plaque-ink-on-gold);
-  text-shadow:
-    0 1px 0 #fff6d866,
-    0 0 1px #5a3a1088;
+.plaqueActive .plaqueHeadline {
+  filter:
+    drop-shadow(0 1px 0 #000e)
+    drop-shadow(0 2px 3px #000c)
+    drop-shadow(0 0 12px color-mix(in srgb, var(--glow) 35%, transparent));
 }
 
 .plaque:focus-visible {
@@ -428,22 +508,45 @@
 
   .menu {
     width: 100%;
-    gap: 0.38rem;
+    gap: 0.35rem;
     padding-left: 0.75rem;
   }
 
-  .plaque,
-  .plaqueFace {
-    min-height: 48px;
+  .plaque {
+    min-height: 54px;
+  }
+
+  .plaqueLead {
+    min-height: 62px;
+    width: 100%;
   }
 
   .plaquePanel {
-    min-height: calc(48px - 0.56rem);
-    padding: 0.5rem 2rem 0.5rem 0.7rem;
+    min-height: calc(54px - 0.6rem);
+    padding: 0.4rem 2rem 0.42rem 0.7rem;
+  }
+
+  .plaqueLead .plaquePanel {
+    min-height: calc(62px - 0.6rem);
+  }
+
+  .plaqueEyebrow {
+    font-size: 0.52rem;
+    letter-spacing: 0.22em;
+    text-indent: 0.22em;
+  }
+
+  .plaqueHeadline {
+    font-size: clamp(1.35rem, 9vw, 1.7rem);
+    -webkit-text-stroke: 1px #0a0806ee;
+  }
+
+  .plaqueLead .plaqueHeadline {
+    font-size: clamp(1.15rem, 7.5vw, 1.45rem);
   }
 
   .plaqueActive {
-    transform: translateX(0.3rem);
+    transform: translateX(0.32rem);
   }
 }
 
@@ -460,8 +563,7 @@
 
   .plaque,
   .plaqueFace,
-  .plaquePanel,
-  .plaqueLabel {
+  .plaquePanel {
     transition: none;
   }
 
