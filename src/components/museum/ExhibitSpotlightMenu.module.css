@@ -53,21 +53,24 @@
 
 .spotlight {
   position: absolute;
-  top: -8%;
-  left: 8%;
-  width: 84%;
-  height: 78%;
+  top: 6%;
+  left: 6%;
+  width: 88%;
+  height: 48%;
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--spot) 55%, transparent) 0%,
-    color-mix(in srgb, var(--spot) 18%, transparent) 42%,
-    transparent 78%
+    color-mix(in srgb, var(--spot) 62%, transparent) 0%,
+    color-mix(in srgb, var(--spot) 22%, transparent) 48%,
+    transparent 100%
   );
-  clip-path: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
+  clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
   filter: blur(0.5px);
-  opacity: 0.85;
-  transition: background 0.35s ease, opacity 0.35s ease;
+  opacity: 0.9;
+  transition:
+    top 0.35s ease,
+    background 0.35s ease,
+    opacity 0.35s ease;
   --spot: var(--year-enter);
 }
 

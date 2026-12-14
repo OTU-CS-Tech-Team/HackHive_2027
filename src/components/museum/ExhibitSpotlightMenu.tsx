@@ -41,6 +41,8 @@ export default function ExhibitSpotlightMenu({ reducedMotion }: Props) {
   };
 
   const activeYear = MUSEUM_MENU[activeIndex]?.year ?? "enter";
+  // Aim the cone at the active placard (Enter Museum at top → 2024 at bottom).
+  const spotTop = `${6 + activeIndex * 22}%`;
 
   return (
     <nav
@@ -50,7 +52,10 @@ export default function ExhibitSpotlightMenu({ reducedMotion }: Props) {
       onKeyDown={onMenuKeyDown}
     >
       <div className={styles.wall} aria-hidden="true">
-        <span className={`${styles.spotlight} ${styles[`spot_${activeYear}`]}`} />
+        <span
+          className={`${styles.spotlight} ${styles[`spot_${activeYear}`]}`}
+          style={{ top: spotTop }}
+        />
         {!reducedMotion && (
           <span className={styles.motes}>
             <i /><i /><i /><i /><i /><i />
@@ -73,6 +78,7 @@ export default function ExhibitSpotlightMenu({ reducedMotion }: Props) {
                   styles[`year_${item.year}`],
                   isActive ? styles.active : styles.dimmed,
                 ].join(" ")}
+                aria-label={item.label}
                 tabIndex={isActive ? 0 : -1}
                 aria-current={isActive ? "true" : undefined}
                 onMouseEnter={() => setActiveIndex(index)}

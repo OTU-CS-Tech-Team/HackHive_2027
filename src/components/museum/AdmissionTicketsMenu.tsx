@@ -86,6 +86,7 @@ export default function AdmissionTicketsMenu({ reducedMotion }: Props) {
                   isStamping ? styles.stamping : "",
                   coarsePointer ? styles.touch : "",
                 ].filter(Boolean).join(" ")}
+                aria-label={item.label}
                 tabIndex={isActive ? 0 : -1}
                 aria-current={isActive ? "true" : undefined}
                 onMouseEnter={() => {
@@ -114,16 +115,16 @@ export default function AdmissionTicketsMenu({ reducedMotion }: Props) {
                 <span className={styles.perforation} aria-hidden="true" />
                 <span className={styles.paper} aria-hidden="true" />
                 <span className={styles.body}>
-                  <span className={styles.kicker}>
+                  <span className={styles.kicker} aria-hidden="true">
                     {isMain ? "Admission" : "Exhibit pass"}
                   </span>
                   <span className={styles.label}>{item.label}</span>
-                  <span className={styles.meta}>
+                  <span className={styles.meta} aria-hidden="true">
                     {isMain ? "General entry" : `Archive ${item.year}`}
                   </span>
                 </span>
-                <span className={styles.stub}>
-                  <span className={styles.stamp} aria-hidden="true">
+                <span className={styles.stub} aria-hidden="true">
+                  <span className={styles.stamp}>
                     {item.year === "enter" ? "HH" : item.year}
                   </span>
                 </span>
