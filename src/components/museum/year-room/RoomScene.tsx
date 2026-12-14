@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import type { HackHiveProject } from "@/types/hackhive";
 import { paintingSlotsFor } from "./paintingLayout";
@@ -19,6 +19,9 @@ type RoomSceneProps = {
   hoveredId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  minDistance: number;
+  maxDistance: number;
+  animate: boolean;
 };
 
 export default function RoomScene({
@@ -29,22 +32,35 @@ export default function RoomScene({
   hoveredId,
   onHover,
   onSelect,
+  minDistance,
+  maxDistance,
+  animate,
 }: RoomSceneProps) {
   const room = useRef<Group>(null);
   const slots = useMemo(() => paintingSlotsFor(theme.year, projects), [theme.year, projects]);
+  const { invalidate } = useThree();
+  const start = useRef<number>(0);
 
-  useFrame(({ clock }) => {
-    if (!room.current || reducedMotion) return;
-    room.current.position.y = Math.sin(clock.elapsedTime * 0.4) * 0.025;
+  useEffect(() => {
+    start.current = performance.now();
+  }, []);
+
+  useFrame(() => {
+    if (!room.current || reducedMotion || !animate) {
+      if (room.current) room.current.position.y = 0;
+      return;
+    }
+    const t = (performance.now() - start.current) / 1000;
+    room.current.position.y = Math.sin(t * 0.35) * 0.012;
+    invalidate();
   });
 
   return (
     <>
-      <fog attach="fog" args={["#070707", 28, 48]} />
-      <ambientLight intensity={theme.ambient} />
-      <directionalLight position={[10, 12, 8]} intensity={theme.sun} color="#fff4e0" castShadow={!lite} />
-      <directionalLight position={[-4, 6, 10]} intensity={0.55} color="#cfe3ff" />
+      <fog attach="fog" args={["#070707", 30, 52]} />
+      <ambientLight intensity={theme.ambient * 0.85} />
       <hemisphereLight args={["#ffe8c8", "#1a1210", 0.55]} />
+      <directionalLight position={[8, 10, 6]} intensity={theme.sun * 0.65} color="#fff4e0" />
 
       <group ref={room}>
         <RoomShell theme={theme} lite={lite} />
@@ -61,7 +77,7 @@ export default function RoomScene({
         ))}
       </group>
 
-      <OrbitRig enabled compact={lite} />
+      <OrbitRig enabled minDistance={minDistance} maxDistance={maxDistance} />
     </>
   );
 }

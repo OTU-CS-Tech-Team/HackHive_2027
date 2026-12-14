@@ -1,0 +1,54 @@
+import { ROOM_SIZE, WALL_HEIGHT } from "./themes";
+
+export type CameraFit = {
+  /** Horizontal offset along +X/+Z from room center. */
+  distance: number;
+  /** Camera Y above the floor. */
+  height: number;
+  fov: number;
+  /** Orbit zoom clamp (world-space distance from target). */
+  minDistance: number;
+  maxDistance: number;
+};
+
+/**
+ * Fit the isometric cube with margin for any viewport aspect.
+ * Narrow/tall phones need more distance so left/right edges stay on-screen.
+ */
+export function computeCameraFit(aspect: number, opts?: { margin?: number }): CameraFit {
+  const margin = opts?.margin ?? 1.32;
+  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
+  // Slightly wider FOV on portrait so distance stays reasonable.
+  const fov = safeAspect < 0.85 ? 44 : safeAspect < 1.1 ? 38 : 34;
+  const vFov = (fov * Math.PI) / 180;
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
+
+  // Bounding extents of the diorama silhouette from the 45° view.
+  const halfFloorDiag = ROOM_SIZE * Math.SQRT1_2;
+  const verticalExtent = Math.max(WALL_HEIGHT * 0.72, ROOM_SIZE * 0.42);
+
+  const distForHeight = (verticalExtent * margin) / Math.tan(vFov / 2);
+  const distForWidth = (halfFloorDiag * margin) / Math.tan(hFov / 2);
+  const worldDist = Math.max(distForHeight, distForWidth);
+
+  // Camera sits on the isometric diagonal: offset d on X and Z, height ≈ 0.7d.
+  const heightFactor = safeAspect < 0.85 ? 0.78 : 0.7;
+  const distance = worldDist / Math.sqrt(2 + heightFactor * heightFactor);
+  const height = distance * heightFactor;
+
+  // Zoom must never go closer than a fit that still clears the cube edges.
+  const minDistance = worldDist * (safeAspect < 0.85 ? 0.98 : 0.94);
+  const maxDistance = worldDist * 1.65;
+
+  return { distance, height, fov, minDistance, maxDistance };
+}
+
+/** World-space distance from camera position to look target. */
+export function cameraWorldDistance(
+  distance: number,
+  height: number,
+  targetY = 1.15,
+): number {
+  const dy = height - targetY;
+  return Math.sqrt(distance * distance * 2 + dy * dy);
+}

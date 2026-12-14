@@ -1,10 +1,20 @@
 "use client";
 
-import { Component, type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Component,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Canvas } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
+import { computeCameraFit } from "./cameraFit";
 import RoomScene from "./RoomScene";
-import { ROOM_CENTER, ROOM_SIZE, type YearTheme } from "./themes";
+import { ROOM_CENTER, type YearTheme } from "./themes";
 import styles from "./year-room.module.css";
 
 type YearRoomCanvasProps = {
@@ -58,12 +68,41 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
   }
 }
 
+function useViewportAspect() {
+  const [aspect, setAspect] = useState(16 / 9);
+  useEffect(() => {
+    const update = () => setAspect(Math.max(0.4, window.innerWidth / Math.max(1, window.innerHeight)));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return aspect;
+}
+
+function useInView(ref: RefObject<HTMLElement | null>) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      threshold: 0.05,
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return visible;
+}
+
 export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, onSelect }: YearRoomCanvasProps) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, reducedSnapshot, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, () => false);
   const [failed, setFailed] = useState(false);
   const supported = useMemo(() => (typeof window === "undefined" ? true : webglOk()), []);
   const lite = narrow || failed;
+  const aspect = useViewportAspect();
+  const fit = useMemo(() => computeCameraFit(aspect, { margin: aspect < 0.9 ? 1.4 : 1.3 }), [aspect]);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(wrapRef);
 
   if (!supported || failed) {
     return (
@@ -85,28 +124,25 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
     );
   }
 
-  // Pull the camera far enough that the whole isometric cube sits inside the frame
-  // with empty gradient around it (desktop and phone). Stay within OrbitRig maxDistance.
-  const distance = lite ? ROOM_SIZE * 2.15 : ROOM_SIZE * 2.05;
-  const height = lite ? ROOM_SIZE * 1.55 : ROOM_SIZE * 1.45;
-
   return (
-    <div className={styles.canvasWrap}>
+    <div className={styles.canvasWrap} ref={wrapRef}>
       <SceneBoundary onFail={() => setFailed(true)}>
         <Canvas
           className={styles.canvas}
-          dpr={lite ? [1, 1.25] : [1, 1.75]}
+          dpr={lite ? [1, 1.25] : [1, 1.6]}
+          frameloop="demand"
           gl={{ antialias: !lite, powerPreference: lite ? "low-power" : "high-performance", alpha: true }}
-          shadows={!lite}
+          shadows={false}
           camera={{
-            fov: lite ? 42 : 34,
+            fov: fit.fov,
             near: 0.1,
-            far: 100,
-            position: [ROOM_CENTER[0] + distance, height, ROOM_CENTER[2] + distance],
+            far: 120,
+            position: [ROOM_CENTER[0] + fit.distance, fit.height, ROOM_CENTER[2] + fit.distance],
           }}
-          onCreated={({ camera, gl }) => {
+          onCreated={({ camera, gl, invalidate }) => {
             gl.setClearColor(0x000000, 0);
             camera.lookAt(...ROOM_CENTER);
+            invalidate();
           }}
         >
           <RoomScene
@@ -117,6 +153,9 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             hoveredId={hoveredId}
             onHover={onHover}
             onSelect={onSelect}
+            minDistance={fit.minDistance}
+            maxDistance={fit.maxDistance}
+            animate={inView && !reducedMotion}
           />
         </Canvas>
       </SceneBoundary>

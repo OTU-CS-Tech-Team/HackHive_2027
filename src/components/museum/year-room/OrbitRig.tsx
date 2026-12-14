@@ -7,13 +7,13 @@ import { ROOM_CENTER } from "./themes";
 
 type OrbitRigProps = {
   enabled: boolean;
-  /** Pull camera farther on phones so the whole cube fits. */
-  compact: boolean;
+  minDistance: number;
+  maxDistance: number;
 };
 
-/** Clamped orbit: about 90° of yaw, limited pitch, no pan; zoom without flipping into walls. */
-export default function OrbitRig({ enabled, compact }: OrbitRigProps) {
-  const { camera, gl } = useThree();
+/** Clamped orbit: ±45° yaw (~90° total), limited pitch, no pan. */
+export default function OrbitRig({ enabled, minDistance, maxDistance }: OrbitRigProps) {
+  const { camera, gl, invalidate } = useThree();
   const controls = useRef<OrbitControls | null>(null);
 
   useEffect(() => {
@@ -21,30 +21,33 @@ export default function OrbitRig({ enabled, compact }: OrbitRigProps) {
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.08;
     orbit.enablePan = false;
-    // Keep maxDistance above the initial camera distance so OrbitControls
-    // does not yank the view back into a wall-bleeding close-up.
-    orbit.minDistance = compact ? 18 : 16;
-    orbit.maxDistance = compact ? 36 : 34;
-    orbit.minPolarAngle = Math.PI / 2 - 0.58;
-    orbit.maxPolarAngle = Math.PI / 2 - 0.2;
-    orbit.minAzimuthAngle = Math.PI / 4 - 0.5;
-    orbit.maxAzimuthAngle = Math.PI / 4 + 0.5;
+    orbit.minDistance = minDistance;
+    orbit.maxDistance = maxDistance;
+    orbit.minPolarAngle = Math.PI / 2 - 0.55;
+    orbit.maxPolarAngle = Math.PI / 2 - 0.22;
+    // ±45° around the isometric diagonal (π/4).
+    orbit.minAzimuthAngle = Math.PI / 4 - Math.PI / 4;
+    orbit.maxAzimuthAngle = Math.PI / 4 + Math.PI / 4;
     orbit.target.set(...ROOM_CENTER);
     orbit.enabled = enabled;
+    const onChange = () => invalidate();
+    orbit.addEventListener("change", onChange);
     orbit.update();
     controls.current = orbit;
+    invalidate();
     return () => {
+      orbit.removeEventListener("change", onChange);
       orbit.dispose();
       controls.current = null;
     };
-  }, [camera, gl, enabled, compact]);
+  }, [camera, gl, enabled, minDistance, maxDistance, invalidate]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = enabled;
   }, [enabled]);
 
   useFrame(() => {
-    controls.current?.update();
+    if (controls.current?.enabled) controls.current.update();
   });
 
   return null;

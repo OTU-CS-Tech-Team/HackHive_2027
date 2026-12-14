@@ -37,8 +37,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     background: "radial-gradient(ellipse at 50% 42%, #3a3034 0%, #161218 52%, #050505 100%)",
     wall: "#7a2c38",
     wallAccent: "#541e28",
-    floor: "#5a4e42",
-    floorVein: "#f0d78c",
+    floor: "#16120f",
+    floorVein: "#d4af37",
     frame: "#d4af37",
     metal: "#c9a45c",
     rope: "#8b1e2d",
@@ -50,8 +50,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#2a2a2e",
     frameStyle: "ornate-portrait",
     lightStyle: "warm-points",
-    ambient: 1.15,
-    sun: 2.2,
+    ambient: 0.9,
+    sun: 1.35,
   },
   2025: {
     year: 2025,
@@ -72,8 +72,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#152038",
     frameStyle: "ornate-landscape",
     lightStyle: "spot-tracks",
-    ambient: 0.75,
-    sun: 1.5,
+    ambient: 0.7,
+    sun: 1.15,
   },
   2026: {
     year: 2026,
@@ -94,8 +94,8 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#2e2e2e",
     frameStyle: "thin-bronze",
     lightStyle: "glow-strips",
-    ambient: 0.95,
-    sun: 1.85,
+    ambient: 0.75,
+    sun: 1.2,
   },
 };
 

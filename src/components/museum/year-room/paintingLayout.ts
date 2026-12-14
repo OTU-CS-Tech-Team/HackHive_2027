@@ -27,8 +27,8 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const baseW = portrait ? (year === 2026 ? 0.95 : 1.0) : 1.35;
   const baseH = portrait ? (year === 2026 ? 1.2 : 1.28) : 0.9;
   const inset = 0.09;
-  // Leave the arch zone on the left wall clear (arch around z ≈ 1.0–3.0).
-  const start = wall === "left" ? ROOM_SIZE * 0.42 : ROOM_SIZE * 0.18;
+  // Leave the arch zone on the left wall clear (arch sits near z ≈ 0.1–1.4).
+  const start = wall === "left" ? ROOM_SIZE * 0.48 : ROOM_SIZE * 0.18;
   const end = ROOM_SIZE * 0.9;
   const span = end - start;
   const yBase = WALL_HEIGHT * 0.55;

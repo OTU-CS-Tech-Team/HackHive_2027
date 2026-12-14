@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CanvasTexture,
+  ClampToEdgeWrapping,
   LinearFilter,
   SRGBColorSpace,
   Texture,
@@ -11,16 +12,8 @@ import {
 import type { ThreeEvent } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import type { PaintingSlot } from "./paintingLayout";
+import { coverUv, posterCandidates } from "./poster";
 import type { YearTheme } from "./themes";
-
-function posterUrl(project: HackHiveProject) {
-  if (project.thumbnail) return project.thumbnail;
-  if (project.youtubeId) {
-    // Prefer local copies; fall back to same-origin proxy (avoids YouTube CDN CORS).
-    return `/museum/thumbs/${project.youtubeId}.jpg`;
-  }
-  return null;
-}
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
   const words = text.split(" ");
@@ -69,25 +62,39 @@ function titleCard(project: HackHiveProject, theme: YearTheme, landscape: boolea
   return texture;
 }
 
-function useProjectTexture(project: HackHiveProject, theme: YearTheme, landscape: boolean) {
+function applyCover(map: Texture, planeAspect: number) {
+  const image = map.image as HTMLImageElement | ImageBitmap | undefined;
+  const w = image && "width" in image ? image.width : 0;
+  const h = image && "height" in image ? image.height : 0;
+  const uv = coverUv(w, h, planeAspect);
+  map.wrapS = map.wrapT = ClampToEdgeWrapping;
+  map.repeat.set(uv.repeatX, uv.repeatY);
+  map.offset.set(uv.offsetX, uv.offsetY);
+  map.colorSpace = SRGBColorSpace;
+  map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+}
+
+function useProjectTexture(
+  project: HackHiveProject,
+  theme: YearTheme,
+  landscape: boolean,
+  planeAspect: number,
+) {
   const fallback = useMemo(() => {
     if (typeof document === "undefined") return null;
     return titleCard(project, theme, landscape);
   }, [project, theme, landscape]);
 
-  const url = posterUrl(project);
   const [remote, setRemote] = useState<Texture | null>(null);
+  const candidates = useMemo(() => posterCandidates(project), [project]);
 
   useEffect(() => {
-    if (!url) return;
+    if (!candidates.length) return;
     let active = true;
     let loaded: Texture | null = null;
     const loader = new TextureLoader();
     loader.setCrossOrigin("anonymous");
-    const candidates = [url];
-    if (project.youtubeId && url.startsWith("/museum/thumbs/")) {
-      candidates.push(`/api/museum-thumb/${project.youtubeId}`);
-    }
     const tryLoad = (index: number) => {
       if (index >= candidates.length || !active) return;
       loader.load(
@@ -100,14 +107,12 @@ function useProjectTexture(project: HackHiveProject, theme: YearTheme, landscape
           const image = map.image as HTMLImageElement | ImageBitmap | undefined;
           const w = image && "width" in image ? image.width : 0;
           const h = image && "height" in image ? image.height : 0;
-          // Reject YouTube grey/error stubs so the painted title card shows instead.
           if (w < 120 || h < 90) {
             map.dispose();
             tryLoad(index + 1);
             return;
           }
-          map.colorSpace = SRGBColorSpace;
-          map.minFilter = LinearFilter;
+          applyCover(map, planeAspect);
           loaded = map;
           setRemote(map);
         },
@@ -119,13 +124,19 @@ function useProjectTexture(project: HackHiveProject, theme: YearTheme, landscape
     return () => {
       active = false;
       loaded?.dispose();
+      setRemote(null);
     };
-  }, [url, project.youtubeId]);
+  }, [candidates, planeAspect]);
+
+  useEffect(() => {
+    return () => {
+      fallback?.dispose();
+    };
+  }, [fallback]);
 
   return remote ?? fallback;
 }
 
-/** Hollow ornate border so the canvas plane is never occluded by a solid back plate. */
 function OrnateFrame({
   width,
   height,
@@ -137,16 +148,15 @@ function OrnateFrame({
   color: string;
   style: YearTheme["frameStyle"];
 }) {
-  const thick = style === "thin-bronze" ? 0.06 : 0.13;
-  const depth = style === "thin-bronze" ? 0.07 : 0.11;
+  const thick = style === "thin-bronze" ? 0.055 : 0.12;
+  const depth = style === "thin-bronze" ? 0.06 : 0.1;
   const outerW = width + thick * 2;
   const outerH = height + thick * 2;
   const ornaments = style !== "thin-bronze";
   const metal = { color, metalness: 0.9, roughness: 0.24 };
 
   return (
-    <group position={[0, 0, 0]}>
-      {/* Four rails — leave the center open for the painting. */}
+    <group>
       <mesh position={[0, outerH / 2 - thick / 2, 0]}>
         <boxGeometry args={[outerW, thick, depth]} />
         <meshStandardMaterial {...metal} />
@@ -163,43 +173,18 @@ function OrnateFrame({
         <boxGeometry args={[thick, height, depth]} />
         <meshStandardMaterial {...metal} />
       </mesh>
-      {/* Inner mat lip */}
-      <mesh position={[0, 0, -depth * 0.15]}>
-        <boxGeometry args={[width + 0.03, height + 0.03, depth * 0.35]} />
-        <meshStandardMaterial color="#1a140c" metalness={0.35} roughness={0.55} />
-      </mesh>
       {ornaments &&
         [
           [-outerW / 2, outerH / 2],
           [outerW / 2, outerH / 2],
           [-outerW / 2, -outerH / 2],
           [outerW / 2, -outerH / 2],
-          [0, outerH / 2],
-          [0, -outerH / 2],
         ].map(([x, y], i) => (
           <mesh key={i} position={[x, y, depth * 0.15]}>
-            <sphereGeometry args={[i < 4 ? thick * 0.7 : thick * 0.45, 10, 10]} />
+            <sphereGeometry args={[thick * 0.65, 10, 10]} />
             <meshStandardMaterial {...metal} metalness={0.94} roughness={0.2} />
           </mesh>
         ))}
-      {ornaments && (
-        <mesh position={[0, outerH / 2 + thick * 0.35, 0]}>
-          <boxGeometry args={[outerW * 0.32, thick * 0.7, depth]} />
-          <meshStandardMaterial {...metal} />
-        </mesh>
-      )}
-      {style === "thin-bronze" && (
-        <>
-          <mesh position={[-outerW / 2, 0, depth * 0.2]}>
-            <boxGeometry args={[0.035, outerH * 0.18, depth * 1.1]} />
-            <meshStandardMaterial {...metal} />
-          </mesh>
-          <mesh position={[outerW / 2, 0, depth * 0.2]}>
-            <boxGeometry args={[0.035, outerH * 0.18, depth * 1.1]} />
-            <meshStandardMaterial {...metal} />
-          </mesh>
-        </>
-      )}
     </group>
   );
 }
@@ -214,14 +199,14 @@ type ProjectPaintingProps = {
 
 export default function ProjectPainting({ slot, theme, hovered, onHover, onSelect }: ProjectPaintingProps) {
   const landscape = theme.frameStyle === "ornate-landscape";
-  const texture = useProjectTexture(slot.project, theme, landscape);
+  const planeAspect = slot.width / slot.height;
+  const texture = useProjectTexture(slot.project, theme, landscape, planeAspect);
 
   return (
     <group position={slot.position} rotation={slot.rotation}>
       <OrnateFrame width={slot.width} height={slot.height} color={theme.frame} style={theme.frameStyle} />
-      {/* Canvas sits clearly in front of the hollow frame. */}
       <mesh
-        position={[0, 0, 0.08]}
+        position={[0, 0, 0.07]}
         onClick={(event: ThreeEvent<MouseEvent>) => {
           event.stopPropagation();
           onSelect(slot.id);
@@ -236,7 +221,7 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
           document.body.style.cursor = "auto";
         }}
       >
-        <planeGeometry args={[slot.width * 0.96, slot.height * 0.96]} />
+        <planeGeometry args={[slot.width * 0.98, slot.height * 0.98]} />
         <meshBasicMaterial
           map={texture ?? undefined}
           color={texture ? "#ffffff" : theme.wallAccent}
@@ -244,9 +229,9 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
         />
       </mesh>
       {hovered ? (
-        <mesh position={[0, 0, 0.09]}>
-          <planeGeometry args={[slot.width + 0.08, slot.height + 0.08]} />
-          <meshBasicMaterial color={theme.emissive} transparent opacity={0.2} toneMapped={false} />
+        <mesh position={[0, 0, 0.08]}>
+          <planeGeometry args={[slot.width + 0.06, slot.height + 0.06]} />
+          <meshBasicMaterial color={theme.emissive} transparent opacity={0.18} toneMapped={false} />
         </mesh>
       ) : null}
     </group>

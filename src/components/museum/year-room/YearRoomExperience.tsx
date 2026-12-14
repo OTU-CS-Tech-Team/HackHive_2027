@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
+import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
 
@@ -13,24 +14,6 @@ const YearRoomCanvas = dynamic(() => import("./YearRoomCanvas"), {
   ssr: false,
   loading: () => <div className={styles.canvasWrap} aria-hidden />,
 });
-
-const NAVBAR_YEAR_ROOM = `
-html, body { background: #050505; }
-html [data-navbar-shell] { background: transparent; color: #f5f5f0; }
-html [data-navbar-shell]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -16px;
-  pointer-events: none;
-  background: linear-gradient(#000 0%, #000c 55%, #0000 100%);
-}
-html [data-navbar-shell] :is(a, summary) { color: #f5f5f0; }
-html [data-navbar-shell] nav a:hover { color: #c8f542; }
-html [data-navbar-shell] :is(a, button, summary):focus-visible { outline: 2px solid #c8f542; outline-offset: 3px; }
-html [data-navbar-shell] [data-nav-cta] { border-radius: 999px; background: #c8f542; color: #1a1a10; }
-html [data-navbar-shell] [data-mobile-page-navigation] { background: #050505; }
-`;
 
 export default function YearRoomExperience({
   year,
@@ -49,7 +32,7 @@ export default function YearRoomExperience({
 
   return (
     <main className={styles.page} style={{ background: theme.background }}>
-      <PageStyle css={NAVBAR_YEAR_ROOM} />
+      <PageStyle css={MUSEUM_NAVBAR_CSS} />
       <YearRoomCanvas
         theme={theme}
         projects={projects}
@@ -73,6 +56,17 @@ export default function YearRoomExperience({
           </svg>
         </p>
       </div>
+
+      {/* Keyboard / screen-reader project list — visually hidden but tabbable. */}
+      <nav className={styles.srProjectList} aria-label={`${theme.label} projects`}>
+        <ul>
+          {projects.map((project) => (
+            <li key={project.id}>
+              <Link href={`/hackhive/archive/${year}/${project.id}`}>{project.title}</Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }

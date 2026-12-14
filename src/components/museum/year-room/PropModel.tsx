@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useLoader, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import type { Mesh, MeshStandardMaterial, Object3D, WebGLRenderer } from "three";
+import type { Material, Mesh, MeshStandardMaterial, Object3D, WebGLRenderer } from "three";
 
 type PropModelProps = {
   src: string;
@@ -23,9 +23,7 @@ let ktx2Loader: KTX2Loader | null = null;
 
 function getKtx2(renderer: WebGLRenderer) {
   if (!ktx2Loader) {
-    ktx2Loader = new KTX2Loader().setTranscoderPath(
-      "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/libs/basis/",
-    );
+    ktx2Loader = new KTX2Loader().setTranscoderPath("/museum/basis/");
   }
   ktx2Loader.detectSupport(renderer);
   return ktx2Loader;
@@ -66,6 +64,23 @@ function tint(
   return next;
 }
 
+function disposeMaterials(root: Object3D) {
+  root.traverse((node: Object3D) => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      const std = material as MeshStandardMaterial;
+      std.map?.dispose();
+      std.normalMap?.dispose();
+      std.roughnessMap?.dispose();
+      std.metalnessMap?.dispose();
+      std.emissiveMap?.dispose();
+      (material as Material).dispose();
+    }
+  });
+}
+
 /** Load a public GLB once and drop a tinted clone into the scene. */
 export default function PropModel({
   src,
@@ -99,12 +114,13 @@ export default function PropModel({
     return root;
   }, [gltf, color, metalness, roughness, glass]);
 
+  useEffect(() => () => disposeMaterials(scene), [scene]);
+
   return <primitive object={scene} position={position} rotation={rotation} scale={scale} />;
 }
 
 export const PROP = {
   rope: "/museum/props/rope.glb",
-  sconce: "/museum/props/sconce.glb",
   trophy: "/museum/props/trophy.glb",
   bench: "/museum/props/bench.glb",
   glassCase: "/museum/props/glass_case.glb",
@@ -112,9 +128,7 @@ export const PROP = {
   banner: "/museum/props/banner.glb",
   plant: "/museum/props/plant.glb",
   plant2: "/museum/props/plant2.glb",
-  plinth: "/museum/props/plinth.glb",
   bust: "/museum/props/bust.glb",
-  lamp: "/museum/props/lamp.glb",
   sculpture: "/museum/props/sculpture.glb",
   doorway: "/museum/props/doorway.glb",
   arch: "/museum/props/arch.glb",

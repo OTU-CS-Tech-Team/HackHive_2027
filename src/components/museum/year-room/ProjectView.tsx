@@ -2,35 +2,74 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
+import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
 import { ProjectFrameShell } from "./ProjectFrames";
+import { posterCandidates } from "./poster";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
 
-const NAVBAR_PROJECT = `
-html, body { background: #050505; }
-html [data-navbar-shell] { background: transparent; color: #f5f5f0; }
-html [data-navbar-shell]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -16px;
-  pointer-events: none;
-  background: linear-gradient(#000 0%, #000c 55%, #0000 100%);
-}
-html [data-navbar-shell] :is(a, summary) { color: #f5f5f0; }
-html [data-navbar-shell] nav a:hover { color: #c8f542; }
-html [data-navbar-shell] :is(a, button, summary):focus-visible { outline: 2px solid #c8f542; outline-offset: 3px; }
-html [data-navbar-shell] [data-nav-cta] { border-radius: 999px; background: #c8f542; color: #1a1a10; }
-html [data-navbar-shell] [data-mobile-page-navigation] { background: #050505; }
-`;
+function ProjectPoster({
+  project,
+  theme,
+}: {
+  project: HackHiveProject;
+  theme: (typeof YEAR_THEMES)[ArchiveYear];
+}) {
+  const candidates = useMemo(() => posterCandidates(project), [project]);
+  const [srcIndex, setSrcIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const image = candidates[srcIndex];
 
-function poster(project: HackHiveProject) {
-  if (project.thumbnail) return project.thumbnail;
-  if (project.youtubeId) return `/museum/thumbs/${project.youtubeId}.jpg`;
-  return null;
+  if (playing && project.youtubeId) {
+    return (
+      <iframe
+        className={styles.embed}
+        src={`https://www.youtube-nocookie.com/embed/${project.youtubeId}?autoplay=1&rel=0`}
+        title={`${project.title} demo`}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowFullScreen
+      />
+    );
+  }
+
+  return (
+    <>
+      {image ? (
+        <Image
+          key={image}
+          className={styles.poster}
+          src={image}
+          alt=""
+          fill
+          unoptimized
+          sizes="(max-width: 860px) 90vw, 420px"
+          priority
+          onError={() => setSrcIndex((i) => i + 1)}
+        />
+      ) : (
+        <div className={styles.posterFallback} style={{ background: theme.wallAccent, color: theme.frame }}>
+          {project.title}
+        </div>
+      )}
+      {project.youtubeId && (
+        <button
+          type="button"
+          className={styles.play}
+          onClick={() => setPlaying(true)}
+          aria-label={`Play ${project.title} demo`}
+        >
+          <span className={styles.playIcon} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22">
+              <path d="m9 5 11 7-11 7Z" fill="currentColor" />
+            </svg>
+          </span>
+        </button>
+      )}
+    </>
+  );
 }
 
 export default function ProjectView({
@@ -41,16 +80,10 @@ export default function ProjectView({
   project: HackHiveProject;
 }) {
   const theme = YEAR_THEMES[year];
-  const [playing, setPlaying] = useState(false);
-  const image = poster(project);
-
-  useEffect(() => {
-    return () => setPlaying(false);
-  }, [project.id]);
 
   return (
     <main className={styles.projectPage} style={{ background: theme.projectBg }}>
-      <PageStyle css={NAVBAR_PROJECT} />
+      <PageStyle css={MUSEUM_NAVBAR_CSS} />
       <Link
         href={`/hackhive/archive/${year}`}
         className={styles.back}
@@ -62,47 +95,7 @@ export default function ProjectView({
       <div className={styles.projectGrid}>
         <div className={styles.frameStage}>
           <ProjectFrameShell style={theme.frameStyle}>
-            {playing && project.youtubeId ? (
-              <iframe
-                className={styles.embed}
-                src={`https://www.youtube-nocookie.com/embed/${project.youtubeId}?autoplay=1&rel=0`}
-                title={`${project.title} demo`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
-            ) : (
-              <>
-                {image ? (
-                  <Image
-                    className={styles.poster}
-                    src={image}
-                    alt=""
-                    fill
-                    unoptimized
-                    sizes="(max-width: 860px) 90vw, 420px"
-                    priority
-                  />
-                ) : (
-                  <div className={styles.posterFallback} style={{ background: theme.wallAccent, color: theme.frame }}>
-                    {project.title}
-                  </div>
-                )}
-                {project.youtubeId && (
-                  <button
-                    type="button"
-                    className={styles.play}
-                    onClick={() => setPlaying(true)}
-                    aria-label={`Play ${project.title} demo`}
-                  >
-                    <span className={styles.playIcon} aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="22" height="22">
-                        <path d="m9 5 11 7-11 7Z" fill="currentColor" />
-                      </svg>
-                    </span>
-                  </button>
-                )}
-              </>
-            )}
+            <ProjectPoster key={project.id} project={project} theme={theme} />
           </ProjectFrameShell>
         </div>
 
