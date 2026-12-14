@@ -26,7 +26,7 @@ Arch stone colour is a procedural tint applied in `RoomProps` (no separate textu
 
 ## Procedural stand-ins
 
-Walls, floors (canvas marble / tile), light strips, wall sconces, chandelier, marble pedestals, and the armillary rings are built in code (Three.js primitives / canvas textures).
+Walls, floors (canvas marble / tile), light strips, wall sconces, chandelier, marble/tech pedestals, the armillary rings, and the 2026 emissive light-strip portal are built in code (Three.js primitives / canvas textures).
 
 ## Painting posters
 

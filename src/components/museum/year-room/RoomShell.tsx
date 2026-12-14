@@ -278,6 +278,19 @@ export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }
             <boxGeometry args={[0.06, WALL_HEIGHT, 0.06]} />
             <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={3.2} toneMapped={false} />
           </mesh>
+          {/* End-margin verticals only — mid-wall strips would collide with hero paintings. */}
+          <mesh position={[0.09, WALL_HEIGHT * 0.5, ROOM_SIZE * 0.08]}>
+            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
+            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
+          </mesh>
+          <mesh position={[ROOM_SIZE * 0.08, WALL_HEIGHT * 0.5, 0.09]}>
+            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
+            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
+          </mesh>
+          <mesh position={[ROOM_SIZE * 0.92, WALL_HEIGHT * 0.5, 0.09]}>
+            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
+            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
+          </mesh>
         </>
       )}
     </group>
