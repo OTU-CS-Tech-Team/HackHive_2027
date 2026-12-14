@@ -38,31 +38,29 @@ export type RoomsCanvasProps = {
 };
 
 /**
- * Equal-scale inverted triangle (Figma 23:4).
- * Spacing keeps walls from intersecting while the cluster still reads as joined.
+ * Honeycomb hex tiling (Figma 23:4) for equal-size isometric cutaway cubes.
+ * Camera along (+x,+y,+z): screen height ∝ y − (x+z)/2, screen X ∝ x − z.
+ * - 2024 / 2026 share a vertical hex edge at the origin (same x+z).
+ * - 2025 nests into the V (south step, x−z = 0) with flush slanted seams.
  */
+const S = ROOM_SIZE;
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  // Compensate isometric (+x,+y,+z) skew so 2024/2026 share a screen row (Figma inverted triangle).
-  2024: { position: [-2.9, 1.0, -1.1], scale: 1 },
-  2026: { position: [2.9, 1.9, -1.1], scale: 1 },
-  2025: { position: [0, -2.25, 1.9], scale: 1 },
+  2024: { position: [-S / 2, 0, S / 2], scale: 1 },
+  2026: { position: [S / 2, 0, -S / 2], scale: 1 },
+  2025: { position: [S / 2, 0, S / 2], scale: 1 },
 };
 
 const HALF = ROOM_SIZE / 2;
-/**
- * World-space pad around each room cube — covers the circular platform
- * (radius 2.45) plus a little hover-glow slack.
- */
-const ROOM_PAD = 0.92;
+/** Slack for hover lift / outline — rooms themselves tile flush (no floor discs). */
+const ROOM_PAD = 0.12;
 /**
  * Fraction of the usable canvas filled by the cluster AABB on the limiting
- * axis. The isometric AABB of padded room cubes overestimates the painted
- * hull (~1.6×), so values above 1 are required for the visible rooms to land
- * near 80–85% with ~6–8% chrome margin.
+ * axis. Ortho AABB overestimates the painted hex hull slightly, so values a
+ * bit above 1 keep the visible honeycomb near 80–85% with ~6–8% margin.
  */
-const CLUSTER_FILL = 1.22;
-/** Nudge frustum midY so the painted hull centres in portrait (AABB is bottom-heavy). */
-const MID_Y_NUDGE = 0.07;
+const CLUSTER_FILL = 1.12;
+/** Nudge frustum midY so the painted hull centres in portrait. */
+const MID_Y_NUDGE = 0.04;
 
 /** Axis-aligned world bounds of the three-room cluster. */
 export function clusterWorldBox(): Box3 {
@@ -70,8 +68,8 @@ export function clusterWorldBox(): Box3 {
   for (const year of ROOM_ORDER) {
     const { position: p, scale } = ROOM_WORLD[year];
     const extent = (HALF + ROOM_PAD) * scale;
-    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.22, p[2] - extent));
-    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.55, p[2] + extent));
+    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.05, p[2] - extent));
+    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.35, p[2] + extent));
   }
   return box;
 }
@@ -114,12 +112,12 @@ export default function RoomsCanvas({
         dpr={dpr}
         gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
         orthographic
-        camera={{ position: [11, 10.5, 11], near: 0.1, far: 80, zoom: 48 }}
+        camera={{ position: [10, 10, 10], near: 0.1, far: 80, zoom: 48 }}
         frameloop={visible ? "demand" : "never"}
         style={{ width: "100%", height: "100%", touchAction: "none" }}
         onCreated={({ gl, camera, invalidate }) => {
           gl.setClearColor(0x000000, 0);
-          camera.lookAt(0, 0.15, 0.25);
+          camera.lookAt(0, ROOM_SIZE * 0.35, 0);
           camera.updateProjectionMatrix();
           invalidate();
           for (const url of PRELOAD_URLS) void preloadGLTF(url).then(() => invalidate());
@@ -185,9 +183,11 @@ function FitCamera() {
     world.getCenter(center);
 
     const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    cam.manual = true;
-    cam.position.set(center.x + 10.4, center.y + 10.1, center.z + 10.4);
-    cam.lookAt(center.x, center.y + 0.05, center.z + 0.1);
+    // R3F flag — skip updateCamera's ±size/2 frustum reset.
+    (cam as OrthographicCamera & { manual?: boolean }).manual = true;
+    // Exact isometric direction so hex edges stay straight and tile flush.
+    cam.position.set(center.x + 10, center.y + 10, center.z + 10);
+    cam.lookAt(center.x, center.y + ROOM_SIZE * 0.35, center.z);
     cam.updateMatrixWorld(true);
 
     const inv = cam.matrixWorldInverse;

@@ -75,4 +75,16 @@ describe("museum room helpers", () => {
     expect(ROOM_WORLD[2025].scale).toBe(1);
     expect(ROOM_WORLD[2026].scale).toBe(1);
   });
+
+  it("tiles the three rooms as an isometric honeycomb (shared hex edges)", () => {
+    const a = ROOM_WORLD[2024].position;
+    const b = ROOM_WORLD[2026].position;
+    const c = ROOM_WORLD[2025].position;
+    // Same screen row for 2024/2026 (iso: x+z constant), 2025 one step south.
+    expect(a[0] + a[2]).toBeCloseTo(b[0] + b[2], 5);
+    expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + 3.2, 5);
+    // Horizontally centred under the pair (iso: x−z).
+    expect(c[0] - c[2]).toBeCloseTo(0, 5);
+    expect((a[0] - a[2] + (b[0] - b[2])) / 2).toBeCloseTo(0, 5);
+  });
 });

@@ -7,7 +7,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { FrontSide, type Group } from "three";
+import { BoxGeometry, EdgesGeometry, FrontSide, type Group } from "three";
 import {
   FakeReflection,
   FramedPainting,
@@ -92,33 +92,14 @@ export function MuseumRoom({
   return (
     <group position={position} scale={scale}>
       <group ref={liftRef}>
-        {/* Solid circular platform (Figma 23:4) + soft theme glow */}
-        <mesh position={[0, -0.04, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[2.45, 40]} />
-          <meshStandardMaterial
-            color={theme.style === "grand" ? "#141210" : theme.style === "classic" ? "#152038" : "#2e2e34"}
-            roughness={0.6}
-            metalness={0.12}
-            flatShading
-          />
-        </mesh>
-        {/* Keep 2024 marble readable — gold wash only as a small hover/accent disc */}
-        <mesh position={[0, 0.02, 0.15]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
-          <circleGeometry args={[theme.style === "grand" ? 0.95 : 1.85, 32]} />
-          <meshBasicMaterial
-            color={theme.glow}
-            transparent
-            opacity={theme.style === "grand" ? glowIntensity * 0.55 : glowIntensity}
-            depthWrite={false}
-          />
-        </mesh>
-
         <RoomShell
           theme={theme}
           year={year}
           onHover={onHover}
           onSelect={onSelect}
         />
+        {/* Thin cube outline — hex silhouette for honeycomb tiling (no floor discs). */}
+        <RoomCubeOutline accent={lifted ? theme.glow : "#070708"} glow={lifted ? glowIntensity : 0} />
         {theme.style !== "grand" ? (
           <FakeReflection
             color={theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
@@ -152,6 +133,21 @@ export function MuseumRoom({
         {children}
       </group>
     </group>
+  );
+}
+
+/** Dark (or hover-glow) edges of the cutaway cube — reads as a hex in isometric. */
+function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
+  const edges = useMemo(() => new EdgesGeometry(new BoxGeometry(SIZE, SIZE, SIZE)), []);
+  return (
+    <lineSegments geometry={edges} position={[0, SIZE / 2, 0]}>
+      <lineBasicMaterial
+        color={accent}
+        transparent={glow > 0}
+        opacity={glow > 0 ? 0.55 + glow * 0.5 : 1}
+        depthWrite={false}
+      />
+    </lineSegments>
   );
 }
 
