@@ -230,7 +230,7 @@
 
 .frameInnerPortrait {
   /* Fill the carved opening (Figma p20) — thin rim only. */
-  inset: 17.5% 20.5% 17.5% 20.5%;
+  inset: 15.5% 18% 15.5% 18%;
   background: #050403;
 }
 

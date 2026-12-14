@@ -12,12 +12,12 @@ function marbleTexture(vein: string, withRing: boolean) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // Dark marble field (near-black / charcoal) with readable gold veins.
+  // Dark marble field with cool charcoal base so gold veins read clearly.
   const field = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.78);
-  field.addColorStop(0, "#2a2420");
-  field.addColorStop(0.4, "#1a1614");
-  field.addColorStop(0.75, "#12100e");
-  field.addColorStop(1, "#0a0908");
+  field.addColorStop(0, "#3a3430");
+  field.addColorStop(0.35, "#24201c");
+  field.addColorStop(0.7, "#181410");
+  field.addColorStop(1, "#0c0a08");
   ctx.fillStyle = field;
   ctx.fillRect(0, 0, size, size);
 

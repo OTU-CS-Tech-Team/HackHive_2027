@@ -58,7 +58,12 @@ function tint(
     }
     return next;
   }
-  if (opts.color && next.color) next.color.set(opts.color);
+  if (opts.color && next.color) {
+    next.color.set(opts.color);
+    // Rope/fabric GLBs often keep vertex colours — force the tint through.
+    if ("vertexColors" in next) next.vertexColors = false;
+    if (next.map) next.map = null;
+  }
   if (typeof opts.metalness === "number" && "metalness" in next) next.metalness = opts.metalness;
   if (typeof opts.roughness === "number" && "roughness" in next) next.roughness = opts.roughness;
   return next;

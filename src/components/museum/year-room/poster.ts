@@ -45,3 +45,30 @@ export function coverUv(
   const repeatY = imageAspect / planeAspect;
   return { repeatX: 1, repeatY, offsetX: 0, offsetY: (1 - repeatY) / 2 };
 }
+
+/**
+ * Reject YouTube grey/black/white stub posters (valid 480×360 JPEGs with no real content).
+ * Samples a downscaled canvas when available.
+ */
+export function isStubPoster(
+  image: { width: number; height: number },
+  sample?: { data: Uint8ClampedArray | Uint8Array; width: number; height: number },
+): boolean {
+  if (image.width < 120 || image.height < 90) return true;
+  if (!sample) return false;
+  const { data, width, height } = sample;
+  const channels = Math.max(1, Math.floor(data.length / (width * height)));
+  let sum = 0;
+  let sum2 = 0;
+  const n = width * height;
+  for (let i = 0; i < data.length; i += channels) {
+    const v = channels >= 3 ? (data[i] + data[i + 1] + data[i + 2]) / 3 : data[i];
+    sum += v;
+    sum2 += v * v;
+  }
+  const mean = sum / n;
+  const variance = sum2 / n - mean * mean;
+  if (variance < 900) return true;
+  if (mean < 8 || mean > 247) return true;
+  return false;
+}

@@ -12,7 +12,7 @@ import {
 import type { ThreeEvent } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import type { PaintingSlot } from "./paintingLayout";
-import { coverUv, posterCandidates } from "./poster";
+import { coverUv, isStubPoster, posterCandidates } from "./poster";
 import type { YearTheme } from "./themes";
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
@@ -107,7 +107,18 @@ function useProjectTexture(
           const image = map.image as HTMLImageElement | ImageBitmap | undefined;
           const w = image && "width" in image ? image.width : 0;
           const h = image && "height" in image ? image.height : 0;
-          if (w < 120 || h < 90) {
+          let sample: { data: Uint8ClampedArray; width: number; height: number } | undefined;
+          if (typeof document !== "undefined" && image && w > 0 && h > 0) {
+            const canvas = document.createElement("canvas");
+            canvas.width = 48;
+            canvas.height = 36;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            if (ctx) {
+              ctx.drawImage(image as CanvasImageSource, 0, 0, 48, 36);
+              sample = { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
+            }
+          }
+          if (isStubPoster({ width: w, height: h }, sample)) {
             map.dispose();
             tryLoad(index + 1);
             return;

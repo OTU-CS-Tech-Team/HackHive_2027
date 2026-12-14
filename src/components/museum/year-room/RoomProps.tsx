@@ -59,48 +59,48 @@ function SoftArmillary({ color }: { color: string }) {
   );
 }
 
-/** Multi-tier chandelier with emissive crystals — no point lights. */
+/** Multi-arm chandelier hung under the ceiling — no stray bulbs above the walls. */
 function Chandelier({ color }: { color: string }) {
   return (
     <group>
-      <mesh position={[0, 0.35, 0]}>
-        <cylinderGeometry args={[0.04, 0.04, 0.7, 8]} />
+      <mesh position={[0, 0.55, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 0.55, 8]} />
         <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
       </mesh>
-      <mesh>
-        <torusGeometry args={[0.55, 0.04, 10, 28]} />
+      <mesh position={[0, 0.22, 0]}>
+        <torusGeometry args={[0.48, 0.035, 10, 28]} />
         <meshStandardMaterial color={color} metalness={0.92} roughness={0.22} />
       </mesh>
-      {Array.from({ length: 8 }, (_, i) => {
-        const a = (i / 8) * Math.PI * 2;
+      {Array.from({ length: 6 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2;
         return (
-          <group key={i} position={[Math.cos(a) * 0.55, -0.15, Math.sin(a) * 0.55]}>
+          <group key={i} position={[Math.cos(a) * 0.48, 0.05, Math.sin(a) * 0.48]}>
             <mesh>
-              <sphereGeometry args={[0.08, 10, 10]} />
+              <octahedronGeometry args={[0.07, 0]} />
               <meshStandardMaterial
-                color="#fff4d0"
+                color="#ffe8c0"
                 emissive="#ffd7a0"
-                emissiveIntensity={2.4}
+                emissiveIntensity={1.8}
                 toneMapped={false}
-                roughness={0.2}
+                roughness={0.25}
               />
             </mesh>
-            <mesh position={[0, 0.18, 0]}>
-              <cylinderGeometry args={[0.015, 0.015, 0.25, 6]} />
+            <mesh position={[0, 0.16, 0]}>
+              <cylinderGeometry args={[0.012, 0.012, 0.2, 6]} />
               <meshStandardMaterial color={color} metalness={0.9} roughness={0.25} />
             </mesh>
           </group>
         );
       })}
-      <mesh position={[0, -0.35, 0]}>
-        <sphereGeometry args={[0.12, 12, 12]} />
-        <meshStandardMaterial color="#fff4d0" emissive="#ffd7a0" emissiveIntensity={2.8} toneMapped={false} />
+      <mesh position={[0, -0.05, 0]}>
+        <octahedronGeometry args={[0.1, 0]} />
+        <meshStandardMaterial color="#ffe8c0" emissive="#ffd7a0" emissiveIntensity={2} toneMapped={false} />
       </mesh>
     </group>
   );
 }
 
-/** Flush wall sconce — emissive glow only, no floating bulb GLB. */
+/** Flush wall sconce — soft emissive panel, kept below the crown moulding. */
 function WallSconce({
   position,
   rotation = [0, 0, 0],
@@ -111,12 +111,12 @@ function WallSconce({
   return (
     <group position={position} rotation={rotation}>
       <mesh position={[0, 0, 0.02]}>
-        <boxGeometry args={[0.12, 0.28, 0.06]} />
+        <boxGeometry args={[0.14, 0.32, 0.05]} />
         <meshStandardMaterial color="#c9a227" metalness={0.85} roughness={0.3} />
       </mesh>
-      <mesh position={[0, -0.02, 0.08]}>
-        <sphereGeometry args={[0.07, 12, 12]} />
-        <meshStandardMaterial color="#ffe8c0" emissive="#ffcc80" emissiveIntensity={2.2} toneMapped={false} />
+      <mesh position={[0, 0, 0.055]}>
+        <boxGeometry args={[0.09, 0.2, 0.02]} />
+        <meshStandardMaterial color="#ffe8c0" emissive="#ffcc80" emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
     </group>
   );
@@ -229,28 +229,16 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {theme.year === 2024 && (
         <>
           {!lite && (
-            <>
-              <group position={[1.2, 0, ROOM_SIZE * 0.55]}>
-                <Pedestal height={0.75} width={0.42} marble="#efe8dc" />
-                <PropModel src={PROP.sculpture} position={[0, 0.78, 0]} scale={0.7} color="#f4f0e8" metalness={0.15} roughness={0.45} />
-              </group>
-              <group position={[ROOM_SIZE * 0.82, 0, 1.2]}>
-                <Pedestal height={0.9} width={0.48} marble="#efe8dc" />
-                <PropModel src={PROP.bust} position={[0, 0.92, 0]} scale={0.75} />
-              </group>
-            </>
+            <group position={[ROOM_SIZE * 0.82, 0, 1.2]}>
+              <Pedestal height={0.9} width={0.48} marble="#efe8dc" />
+              <PropModel src={PROP.bust} position={[0, 0.92, 0]} scale={0.75} />
+            </group>
           )}
-          <WallSconce position={[0.12, WALL_HEIGHT * 0.55, ROOM_SIZE * 0.58]} rotation={[0, Math.PI / 2, 0]} />
-          <WallSconce position={[ROOM_SIZE * 0.58, WALL_HEIGHT * 0.55, 0.12]} />
-          <group position={[cx, WALL_HEIGHT - 0.15, cz]}>
+          <WallSconce position={[0.12, WALL_HEIGHT * 0.48, ROOM_SIZE * 0.62]} rotation={[0, Math.PI / 2, 0]} />
+          <WallSconce position={[ROOM_SIZE * 0.62, WALL_HEIGHT * 0.48, 0.12]} />
+          <group position={[cx, WALL_HEIGHT - 0.85, cz]}>
             <Chandelier color={theme.frame} />
           </group>
-          {!lite && (
-            <>
-              <TrackSpots along="x" />
-              <TrackSpots along="z" />
-            </>
-          )}
         </>
       )}
 

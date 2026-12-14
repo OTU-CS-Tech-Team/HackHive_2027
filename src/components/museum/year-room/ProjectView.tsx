@@ -7,9 +7,19 @@ import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
 import { ProjectFrameShell } from "./ProjectFrames";
-import { posterCandidates } from "./poster";
+import { isStubPoster, posterCandidates } from "./poster";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
+
+function sampleImage(img: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 36;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return undefined;
+  ctx.drawImage(img, 0, 0, 48, 36);
+  return { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
+}
 
 function ProjectPoster({
   project,
@@ -48,6 +58,12 @@ function ProjectPoster({
           sizes="(max-width: 860px) 90vw, 420px"
           priority
           onError={() => setSrcIndex((i) => i + 1)}
+          onLoadingComplete={(img) => {
+            const sample = sampleImage(img);
+            if (isStubPoster({ width: img.naturalWidth, height: img.naturalHeight }, sample)) {
+              setSrcIndex((i) => i + 1);
+            }
+          }}
         />
       ) : (
         <div className={styles.posterFallback} style={{ background: theme.wallAccent, color: theme.frame }}>

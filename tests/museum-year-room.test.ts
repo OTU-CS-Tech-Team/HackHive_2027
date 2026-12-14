@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cameraWorldDistance, computeCameraFit } from "../src/components/museum/year-room/cameraFit";
 import {
   coverUv,
+  isStubPoster,
   posterCandidates,
   resolvePosterUrl,
   youtubePosterUrl,
@@ -39,6 +40,25 @@ describe("resolvePosterUrl", () => {
       "/t.png",
       youtubePosterUrl("dlSGcCcY6I4"),
     ]);
+  });
+});
+
+describe("isStubPoster", () => {
+  it("rejects tiny and uniform images", () => {
+    expect(isStubPoster({ width: 40, height: 40 })).toBe(true);
+    const black = { data: new Uint8ClampedArray(48 * 36 * 4), width: 48, height: 36 };
+    expect(isStubPoster({ width: 480, height: 360 }, black)).toBe(true);
+  });
+
+  it("keeps varied images", () => {
+    const data = new Uint8ClampedArray(48 * 36 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = (i * 17) % 255;
+      data[i + 1] = (i * 31) % 255;
+      data[i + 2] = (i * 47) % 255;
+      data[i + 3] = 255;
+    }
+    expect(isStubPoster({ width: 480, height: 360 }, { data, width: 48, height: 36 })).toBe(false);
   });
 });
 
