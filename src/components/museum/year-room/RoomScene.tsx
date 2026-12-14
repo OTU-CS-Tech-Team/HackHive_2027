@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Group } from "three";
 import type { HackHiveProject } from "@/types/hackhive";
-import { paintingSlotsFor } from "./paintingLayout";
-import OrbitRig from "./OrbitRig";
+import { paintingSlotsFor, type PaintingSlot } from "./paintingLayout";
+import OrbitRig, { type DollyRequest } from "./OrbitRig";
 import ProjectPainting from "./ProjectPainting";
 import RoomProps from "./RoomProps";
 import RoomShell from "./RoomShell";
@@ -24,6 +24,13 @@ type RoomSceneProps = {
   animate: boolean;
 };
 
+function standOffFor(slot: PaintingSlot): [number, number, number] {
+  const [x, y, z] = slot.position;
+  // Pull the camera ~1.55 units out from the wall toward the room interior.
+  if (slot.wall === "left") return [x + 1.55, y, z];
+  return [x, y, z + 1.55];
+}
+
 export default function RoomScene({
   theme,
   projects,
@@ -40,6 +47,8 @@ export default function RoomScene({
   const slots = useMemo(() => paintingSlotsFor(theme.year, projects), [theme.year, projects]);
   const { invalidate } = useThree();
   const start = useRef<number>(0);
+  const [dolly, setDolly] = useState<DollyRequest | null>(null);
+  const navigating = useRef(false);
 
   useEffect(() => {
     start.current = performance.now();
@@ -61,6 +70,29 @@ export default function RoomScene({
     invalidate();
   });
 
+  const handleSelect = useCallback(
+    (id: string) => {
+      if (navigating.current) return;
+      const slot = slots.find((entry) => entry.id === id);
+      if (!slot) {
+        onSelect(id);
+        return;
+      }
+      if (reducedMotion) {
+        navigating.current = true;
+        onSelect(id);
+        return;
+      }
+      navigating.current = true;
+      setDolly({
+        lookAt: slot.position,
+        standOff: standOffFor(slot),
+        onComplete: () => onSelect(id),
+      });
+    },
+    [slots, reducedMotion, onSelect],
+  );
+
   return (
     <>
       <fog attach="fog" args={["#0c0c0c", 40, 62]} />
@@ -78,12 +110,17 @@ export default function RoomScene({
             theme={theme}
             hovered={hoveredId === slot.id}
             onHover={onHover}
-            onSelect={onSelect}
+            onSelect={handleSelect}
           />
         ))}
       </group>
 
-      <OrbitRig enabled minDistance={minDistance} maxDistance={maxDistance} />
+      <OrbitRig
+        enabled={!dolly}
+        minDistance={minDistance}
+        maxDistance={maxDistance}
+        dolly={dolly}
+      />
     </>
   );
 }
