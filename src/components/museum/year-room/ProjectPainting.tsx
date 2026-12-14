@@ -275,20 +275,21 @@ function NamePlaque({
   const texture = useMemo(() => {
     if (typeof document === "undefined") return null;
     const canvas = document.createElement("canvas");
-    canvas.width = 640;
-    canvas.height = 128;
+    canvas.width = 768;
+    canvas.height = 160;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.fillStyle = "#1a1510";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 5;
-    ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
     ctx.fillStyle = "#f4ecd8";
-    ctx.font = '700 48px Georgia, "Times New Roman", serif';
+    // Large canvas type so plaques stay readable when the phone cube is small on screen.
+    ctx.font = '700 64px Georgia, "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const label = title.length > 24 ? `${title.slice(0, 23)}…` : title;
+    const label = title.length > 22 ? `${title.slice(0, 21)}…` : title;
     ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 2);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
@@ -301,7 +302,7 @@ function NamePlaque({
 
   return (
     <mesh position={[0, 0, 0.04]}>
-      <planeGeometry args={[Math.min(width * 0.92, 1.2), 0.22]} />
+      <planeGeometry args={[Math.min(Math.max(width * 0.95, 0.85), 1.35), 0.28]} />
       <meshBasicMaterial map={texture ?? undefined} color={texture ? "#ffffff" : "#1a1510"} toneMapped={false} />
     </mesh>
   );

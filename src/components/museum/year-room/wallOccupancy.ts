@@ -31,8 +31,23 @@ export const WALL_PROP_PLACEMENTS = {
 } as const;
 
 /** Near-corner clearance for wall layout (even when no reserved props). */
-export function paintingMarginNearCorner(_year: ArchiveYear): number {
+export function paintingMarginNearCorner(): number {
   return ROOM_SIZE * 0.14;
+}
+
+/** Name-plaque band under a painting (matches ProjectPainting plaque placement). */
+export function plaqueBands(slots: PaintingFootprint[]): WallBand[] {
+  return slots.map((slot) => {
+    const along = slot.wall === "left" ? slot.position[2] : slot.position[0];
+    const y = slot.position[1] - slot.height / 2 - 0.18;
+    return {
+      wall: slot.wall,
+      along,
+      alongHalf: Math.min(slot.width * 0.46, 0.6),
+      yMin: y - 0.14,
+      yMax: y + 0.14,
+    };
+  });
 }
 
 export function wallPropBands(year: ArchiveYear): WallBand[] {
@@ -59,7 +74,7 @@ export function paintingBands(slots: PaintingFootprint[]): WallBand[] {
       wall: slot.wall,
       along,
       alongHalf: slot.width / 2 + 0.08,
-      yMin: y - slot.height / 2 - 0.3,
+      yMin: y - slot.height / 2 - 0.36,
       yMax: y + slot.height / 2 + 0.22,
     };
   });

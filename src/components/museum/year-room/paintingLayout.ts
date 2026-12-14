@@ -42,7 +42,7 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const inset = 0.09;
   const y = WALL_HEIGHT * 0.54;
 
-  const marginNearCorner = paintingMarginNearCorner(year);
+  const marginNearCorner = paintingMarginNearCorner();
   const marginFar = ROOM_SIZE * 0.14;
   const start = marginNearCorner;
   const end = ROOM_SIZE - marginFar;

@@ -9,7 +9,13 @@ import {
   youtubePosterUrl,
 } from "../src/components/museum/year-room/poster";
 import { paintingSlotsFor } from "../src/components/museum/year-room/paintingLayout";
-import { propsOverlapPaintings } from "../src/components/museum/year-room/wallOccupancy";
+import {
+  bandsOverlap,
+  paintingBands,
+  plaqueBands,
+  propsOverlapPaintings,
+  wallPropBands,
+} from "../src/components/museum/year-room/wallOccupancy";
 import type { HackHiveProject } from "../src/types/hackhive";
 import type { ArchiveYear } from "../src/components/museum/year-room/themes";
 
@@ -132,15 +138,35 @@ describe("paintingSlotsFor", () => {
     }
   });
 
-  it("never lets wall props intersect paintings at any year or project count", () => {
+  it("never lets wall props intersect paintings or plaques at any year or project count", () => {
     const years: ArchiveYear[] = [2024, 2025, 2026];
     for (const year of years) {
+      // 2024 keeps wainscot sconces; later years reserve no wall props.
+      if (year === 2024) expect(wallPropBands(year).length).toBeGreaterThan(0);
+      else expect(wallPropBands(year)).toEqual([]);
+
       for (let count = 1; count <= 10; count++) {
         const projects = Array.from({ length: count }, (_, i) =>
           sample({ id: `${year}-p${i}`, title: `P${i}`, year }),
         );
         const slots = paintingSlotsFor(year, projects);
         expect(propsOverlapPaintings(year, slots)).toBe(false);
+
+        const props = wallPropBands(year);
+        const plaques = plaqueBands(slots);
+        for (const prop of props) {
+          for (const plaque of plaques) {
+            expect(bandsOverlap(prop, plaque)).toBe(false);
+          }
+        }
+
+        // Adjacent painting footprints (frame + light + plaque) must not collide.
+        const bands = paintingBands(slots);
+        for (let i = 0; i < bands.length; i++) {
+          for (let j = i + 1; j < bands.length; j++) {
+            expect(bandsOverlap(bands[i], bands[j])).toBe(false);
+          }
+        }
       }
     }
   });
