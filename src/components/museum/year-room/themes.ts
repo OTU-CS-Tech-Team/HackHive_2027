@@ -94,8 +94,9 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#2e2e2e",
     frameStyle: "thin-bronze",
     lightStyle: "glow-strips",
-    ambient: 1.22,
-    sun: 1.75,
+    // Moodier than 2024/2025 so emissive strips and the armillary read as the light.
+    ambient: 0.92,
+    sun: 1.25,
   },
 };
 

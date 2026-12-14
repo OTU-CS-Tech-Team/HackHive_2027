@@ -85,28 +85,48 @@ function marbleTexture(vein: string, withRing: boolean) {
   return texture;
 }
 
-function tileTexture(base: string, line: string) {
-  const size = 128;
+/** Near-black glossy floor with faint emissive grid inlays (Figma 2026 mood). */
+function glossBlackFloorTexture() {
+  const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const gloss = ctx.createLinearGradient(0, 0, size, size);
-  gloss.addColorStop(0, "#6e6e6e");
-  gloss.addColorStop(0.45, base);
-  gloss.addColorStop(1, "#404040");
-  ctx.fillStyle = gloss;
+  const sheen = ctx.createRadialGradient(size * 0.35, size * 0.3, 20, size * 0.5, size * 0.5, size * 0.75);
+  sheen.addColorStop(0, "#2a2a30");
+  sheen.addColorStop(0.45, "#121216");
+  sheen.addColorStop(1, "#050508");
+  ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.fillRect(10, 8, 46, 20);
-  ctx.strokeStyle = line;
-  ctx.lineWidth = 5;
-  ctx.strokeRect(1, 1, size - 2, size - 2);
+  // Soft diagonal highlight band to fake reflection.
+  const band = ctx.createLinearGradient(0, 0, size, size);
+  band.addColorStop(0, "rgba(255,255,255,0)");
+  band.addColorStop(0.42, "rgba(180,200,220,0.07)");
+  band.addColorStop(0.5, "rgba(220,230,245,0.12)");
+  band.addColorStop(0.58, "rgba(180,200,220,0.07)");
+  band.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, size, size);
+  // Thin cool grid inlays.
+  ctx.strokeStyle = "rgba(170, 210, 255, 0.22)";
+  ctx.lineWidth = 2;
+  const cells = 8;
+  for (let i = 0; i <= cells; i += 1) {
+    const t = (i / cells) * size;
+    ctx.beginPath();
+    ctx.moveTo(t, 0);
+    ctx.lineTo(t, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, t);
+    ctx.lineTo(size, t);
+    ctx.stroke();
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(7, 7);
+  texture.repeat.set(4, 4);
   return texture;
 }
 
@@ -201,7 +221,7 @@ function WallPanel({
 export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }) {
   const floorMap = useMemo(() => {
     if (typeof document === "undefined") return null;
-    if (theme.year === 2026) return tileTexture(theme.floor, theme.floorVein);
+    if (theme.year === 2026) return glossBlackFloorTexture();
     if (theme.year === 2025) return creamTexture(theme.floor);
     return marbleTexture(theme.floorVein, true);
   }, [theme]);
@@ -219,10 +239,10 @@ export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }
         <meshStandardMaterial
           color="#ffffff"
           map={floorMap ?? undefined}
-          roughness={theme.year === 2025 ? 0.2 : theme.year === 2026 ? 0.12 : 0.35}
-          metalness={theme.year === 2026 ? 0.5 : theme.year === 2024 ? 0.22 : 0.1}
-          emissive={theme.year === 2024 ? "#2a1c0c" : "#000000"}
-          emissiveIntensity={theme.year === 2024 ? 0.38 : 0}
+          roughness={theme.year === 2025 ? 0.2 : theme.year === 2026 ? 0.06 : 0.35}
+          metalness={theme.year === 2026 ? 0.82 : theme.year === 2024 ? 0.22 : 0.1}
+          emissive={theme.year === 2024 ? "#2a1c0c" : theme.year === 2026 ? "#1a2430" : "#000000"}
+          emissiveIntensity={theme.year === 2024 ? 0.38 : theme.year === 2026 ? 0.22 : 0}
         />
       </mesh>
 
@@ -278,19 +298,7 @@ export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }
             <boxGeometry args={[0.06, WALL_HEIGHT, 0.06]} />
             <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={3.2} toneMapped={false} />
           </mesh>
-          {/* End-margin verticals only — mid-wall strips would collide with hero paintings. */}
-          <mesh position={[0.09, WALL_HEIGHT * 0.5, ROOM_SIZE * 0.08]}>
-            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
-            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
-          </mesh>
-          <mesh position={[ROOM_SIZE * 0.08, WALL_HEIGHT * 0.5, 0.09]}>
-            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
-            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
-          </mesh>
-          <mesh position={[ROOM_SIZE * 0.92, WALL_HEIGHT * 0.5, 0.09]}>
-            <boxGeometry args={[0.04, WALL_HEIGHT * 0.72, 0.04]} />
-            <meshStandardMaterial color={theme.emissive} emissive={theme.emissive} emissiveIntensity={2.8} toneMapped={false} />
-          </mesh>
+          {/* Vertical end-margin poles live in RoomProps.WallLightPoles — keep one set. */}
         </>
       )}
     </group>
