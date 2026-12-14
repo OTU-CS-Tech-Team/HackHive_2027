@@ -64,7 +64,7 @@ function TechPedestal({ height = 1.15, width = 0.85 }: { height?: number; width?
 }
 
 function SoftArmillary({ color, scale = 1 }: { color: string; scale?: number }) {
-  const ring = { color, metalness: 0.92, roughness: 0.16, emissive: "#ffc878", emissiveIntensity: 0.7 };
+  const ring = { color, metalness: 0.92, roughness: 0.16, emissive: "#ffc878", emissiveIntensity: 0.55 };
   return (
     <group scale={scale}>
       <mesh>
@@ -73,35 +73,35 @@ function SoftArmillary({ color, scale = 1 }: { color: string; scale?: number }) 
       </mesh>
       <mesh rotation={[1.1, 0.35, 0]}>
         <torusGeometry args={[0.42, 0.028, 12, 36]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.55} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.45} />
       </mesh>
       <mesh rotation={[0.25, 1.2, 0.4]}>
         <torusGeometry args={[0.34, 0.024, 10, 28]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.5} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.4} />
       </mesh>
       <mesh rotation={[0.8, 0.9, 0.2]}>
         <torusGeometry args={[0.26, 0.02, 10, 24]} />
-        <meshStandardMaterial {...ring} emissiveIntensity={0.45} />
+        <meshStandardMaterial {...ring} emissiveIntensity={0.35} />
       </mesh>
       <mesh>
-        <sphereGeometry args={[0.18, 16, 16]} />
+        <sphereGeometry args={[0.16, 16, 16]} />
         <meshStandardMaterial
-          color="#ffe2a8"
-          metalness={0.95}
-          roughness={0.1}
-          emissive="#ffb84a"
-          emissiveIntensity={3.4}
+          color="#f0d4a0"
+          metalness={0.9}
+          roughness={0.18}
+          emissive="#e8a858"
+          emissiveIntensity={1.55}
           toneMapped={false}
         />
       </mesh>
-      {/* Soft fake bloom discs around the core */}
+      {/* Soft fake bloom — kept quiet so the core does not read as a yellow flare */}
       <mesh>
-        <sphereGeometry args={[0.32, 16, 16]} />
-        <meshBasicMaterial color="#ffc878" transparent opacity={0.18} toneMapped={false} depthWrite={false} />
+        <sphereGeometry args={[0.28, 16, 16]} />
+        <meshBasicMaterial color="#ffc878" transparent opacity={0.1} toneMapped={false} depthWrite={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <circleGeometry args={[0.7, 24]} />
-        <meshBasicMaterial color="#ffc878" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+        <circleGeometry args={[0.55, 24]} />
+        <meshBasicMaterial color="#ffc878" transparent opacity={0.16} toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -182,7 +182,7 @@ function WallSconce({
  *
  * Local frame after the Y rotation: +X = along the left wall, +Y = up, +Z = into room.
  */
-function LightStripPortal({ along }: { along: number; emissive?: string }) {
+function LightStripPortal({ along }: { along: number }) {
   const strip = 0.11;
   const halfW = 0.72;
   const postH = WALL_HEIGHT * 0.62;
@@ -286,23 +286,23 @@ function CaseObject({ variant }: { variant: "ring" | "bar" | "orb" }) {
   if (variant === "ring") {
     return (
       <mesh>
-        <torusGeometry args={[0.14, 0.03, 10, 20]} />
-        <meshStandardMaterial color="#e0b56a" metalness={0.92} roughness={0.18} emissive="#ffc878" emissiveIntensity={0.35} />
+        <torusGeometry args={[0.2, 0.045, 10, 24]} />
+        <meshStandardMaterial color="#e8c878" metalness={0.92} roughness={0.16} emissive="#ffc878" emissiveIntensity={0.7} />
       </mesh>
     );
   }
   if (variant === "bar") {
     return (
       <mesh rotation={[0, 0.4, 0.3]}>
-        <boxGeometry args={[0.32, 0.05, 0.05]} />
-        <meshStandardMaterial color="#c9a078" metalness={0.88} roughness={0.22} emissive="#c9a078" emissiveIntensity={0.2} />
+        <boxGeometry args={[0.42, 0.07, 0.07]} />
+        <meshStandardMaterial color="#d4b088" metalness={0.9} roughness={0.2} emissive="#e0b888" emissiveIntensity={0.45} />
       </mesh>
     );
   }
   return (
     <mesh>
-      <sphereGeometry args={[0.1, 12, 12]} />
-      <meshStandardMaterial color="#ffe2a8" metalness={0.9} roughness={0.16} emissive="#ffc878" emissiveIntensity={0.75} />
+      <sphereGeometry args={[0.15, 14, 14]} />
+      <meshStandardMaterial color="#ffe8b8" metalness={0.9} roughness={0.14} emissive="#ffc878" emissiveIntensity={1.15} />
     </mesh>
   );
 }
@@ -457,12 +457,14 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
         src={PROP.bench}
         position={
           theme.year === 2026
-            ? [ROOM_SIZE * 0.42, 0, ROOM_SIZE * 0.62]
+            ? [ROOM_SIZE * 0.4, 0, ROOM_SIZE * 0.6]
             : [ROOM_SIZE * 0.55, 0, ROOM_SIZE * 0.82]
         }
         rotation={[0, -0.35, 0]}
-        scale={theme.year === 2026 ? 1.55 : theme.year === 2025 ? 1.3 : 1.25}
-        color={theme.year === 2024 ? theme.fabric : "#151515"}
+        scale={theme.year === 2026 ? 1.75 : theme.year === 2025 ? 1.3 : 1.25}
+        color={theme.year === 2024 ? theme.fabric : theme.year === 2026 ? "#3a3a42" : "#151515"}
+        metalness={theme.year === 2026 ? 0.55 : undefined}
+        roughness={theme.year === 2026 ? 0.32 : undefined}
       />
 
       {!lite && (
@@ -600,20 +602,20 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
           <group position={[ROOM_SIZE * 0.68, 0, ROOM_SIZE * 0.34]} rotation={[0, -0.2, 0]}>
             <DisplayVitrine width={1.45} depth={0.78} height={0.62}>
-              <group position={[0, 0.16, 0]} scale={1.15}>
+              <group position={[0, 0.18, 0]} scale={1.35}>
                 <CaseObject variant="ring" />
               </group>
-              <group position={[0.32, 0.14, 0.06]} scale={1.2}>
+              <group position={[0.34, 0.16, 0.06]} scale={1.4}>
                 <CaseObject variant="orb" />
               </group>
-              <group position={[-0.32, 0.14, -0.05]} scale={1.15}>
+              <group position={[-0.34, 0.16, -0.05]} scale={1.35}>
                 <CaseObject variant="bar" />
               </group>
             </DisplayVitrine>
           </group>
           <group position={[ROOM_SIZE * 0.78, 0, ROOM_SIZE * 0.55]} rotation={[0, -0.15, 0]}>
             <DisplayVitrine width={0.72} depth={0.72} height={1.05}>
-              <group position={[0, 0.38, 0]} scale={1.05}>
+              <group position={[0, 0.4, 0]} scale={1.35}>
                 <CaseObject variant="orb" />
               </group>
             </DisplayVitrine>
@@ -621,7 +623,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
           {!lite && (
             <group position={[ROOM_SIZE * 0.3, 0, ROOM_SIZE * 0.5]} rotation={[0, 0.35, 0]}>
               <DisplayVitrine width={0.72} depth={0.72} height={1.25}>
-                <group position={[0, 0.5, 0]} scale={0.85}>
+                <group position={[0, 0.52, 0]} scale={1.0}>
                   <SoftArmillary color="#e8c878" />
                 </group>
               </DisplayVitrine>
