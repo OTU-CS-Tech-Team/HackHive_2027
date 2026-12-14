@@ -68,14 +68,26 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
   }
 }
 
-function useViewportAspect() {
+/** Aspect of the WebGL canvas itself (not the full window — navbar shortens it). */
+function useCanvasAspect(ref: RefObject<HTMLElement | null>) {
   const [aspect, setAspect] = useState(16 / 9);
   useEffect(() => {
-    const update = () => setAspect(Math.max(0.4, window.innerWidth / Math.max(1, window.innerHeight)));
+    const node = ref.current;
+    if (!node) return;
+    const update = () => {
+      const w = Math.max(1, node.clientWidth);
+      const h = Math.max(1, node.clientHeight);
+      setAspect(Math.max(0.4, w / h));
+    };
     update();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(node);
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [ref]);
   return aspect;
 }
 
@@ -99,9 +111,9 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
   const [failed, setFailed] = useState(false);
   const supported = useMemo(() => (typeof window === "undefined" ? true : webglOk()), []);
   const lite = narrow || failed;
-  const aspect = useViewportAspect();
-  const fit = useMemo(() => computeViewportCameraFit(aspect), [aspect]);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const aspect = useCanvasAspect(wrapRef);
+  const fit = useMemo(() => computeViewportCameraFit(aspect), [aspect]);
   const inView = useInView(wrapRef);
 
   if (!supported || failed) {

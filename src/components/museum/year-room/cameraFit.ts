@@ -145,18 +145,20 @@ export function computeCameraFit(
 }
 
 /**
- * Phone default: stand closer to the left gallery wall so paintings fill the
- * width. Orbit maxDistance still reaches the full-cube framing.
+ * Phone default: frame the left gallery wall so several paintings fill the
+ * width (readable plaques), while orbit maxDistance still reaches the cube.
  */
 export function computePhoneWallFocus(aspect: number): CameraFit {
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   const full = computeCameraFit(safeAspect, { marginNdc: 0.12 });
+  const fov = fovForAspect(safeAspect);
 
-  // Mid left-wall gallery — paintings face +X into the room.
-  const target: [number, number, number] = [0.25, 2.2, ROOM_SIZE * 0.5];
-  const standOff = Math.min(ROOM_SIZE * 0.38, 3.9);
-  const camY = 2.45;
-  const position: [number, number, number] = [standOff, camY, ROOM_SIZE * 0.5];
+  // Look at mid left-wall gallery — paintings face +X into the room.
+  const target: [number, number, number] = [0.2, 2.15, ROOM_SIZE * 0.5];
+  // Stand far enough to see ~3 paintings across on a portrait phone.
+  const standOff = Math.min(ROOM_SIZE * 0.55, 5.6);
+  const camY = 2.55;
+  const position: [number, number, number] = [standOff, camY, ROOM_SIZE * 0.52];
   const dx = position[0] - target[0];
   const dy = position[1] - target[1];
   const dz = position[2] - target[2];
@@ -165,11 +167,10 @@ export function computePhoneWallFocus(aspect: number): CameraFit {
   return {
     distance: Math.abs(dx),
     height: camY,
-    fov: fovForAspect(safeAspect),
+    fov,
     target,
     position,
-    minDistance: Math.max(2.2, wallDist * 0.75),
-    // Zoom out far enough to reveal the whole cube from the phone.
+    minDistance: Math.max(2.4, wallDist * 0.7),
     maxDistance: full.maxDistance,
   };
 }
