@@ -160,9 +160,9 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
       return { key: i, mid, len, quat };
     });
   }, []);
-  /** ~4px at ~80–85% cluster fill on 1440-wide canvases. */
-  const radius = 0.028;
-  const color = glow > 0 ? accent : "#2c2c30";
+  /** ~4–5px at ~80–85% cluster fill on 1440-wide canvases. */
+  const radius = 0.032;
+  const color = glow > 0 ? accent : "#3e3e44";
   return (
     <group>
       {segments.map((seg) => (
