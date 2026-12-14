@@ -57,7 +57,6 @@ export default function MuseumOpening() {
             <source src="/museum/museum-intro.mp4" type="video/mp4" />
           </video>
         )}
-        <div className={styles.vignette} />
       </div>
 
       <div className={styles.content}>
