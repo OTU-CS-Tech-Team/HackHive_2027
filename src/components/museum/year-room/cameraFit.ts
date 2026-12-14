@@ -1,4 +1,4 @@
-import { Matrix4, PerspectiveCamera, Vector3, Vector4 } from "three";
+import { Matrix4, PerspectiveCamera, Vector4 } from "three";
 import { ROOM_CENTER, ROOM_SIZE, WALL_HEIGHT } from "./themes";
 
 export type CameraFit = {

@@ -49,50 +49,50 @@ export default function OrbitRig({
     onComplete: () => void;
   } | null>(null);
   const completedKey = useRef<string | null>(null);
+  const poseKeyRef = useRef<string>("");
+  const appliedKeyRef = useRef<string | null>(null);
+  const posePosRef = useRef(cameraPosition);
+  const poseTargetRef = useRef(lookTarget);
+  const poseMinRef = useRef(minDistance);
+  const poseMaxRef = useRef(maxDistance);
+  const poseWideRef = useRef(wideYaw);
 
   useEffect(() => {
-    // Apply the fitted pose before OrbitControls samples the camera.
-    camera.position.set(...cameraPosition);
-    camera.lookAt(...lookTarget);
+    const key = [
+      cameraPosition.join(","),
+      lookTarget.join(","),
+      minDistance,
+      maxDistance,
+      wideYaw ? 1 : 0,
+    ].join("|");
+    poseKeyRef.current = key;
+    posePosRef.current = cameraPosition;
+    poseTargetRef.current = lookTarget;
+    poseMinRef.current = minDistance;
+    poseMaxRef.current = maxDistance;
+    poseWideRef.current = wideYaw;
+    invalidate();
+  }, [cameraPosition, lookTarget, minDistance, maxDistance, wideYaw, invalidate]);
 
+  useEffect(() => {
     const orbit = new OrbitControls(camera, gl.domElement);
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.08;
     orbit.enablePan = false;
-    orbit.minDistance = minDistance;
-    orbit.maxDistance = maxDistance;
     orbit.minPolarAngle = Math.PI / 2 - 0.55;
     orbit.maxPolarAngle = Math.PI / 2 - 0.22;
-    // Desktop: ±45° around the isometric diagonal. Phone: full corner quadrant.
-    orbit.minAzimuthAngle = wideYaw ? -0.05 : Math.PI / 4 - Math.PI / 4;
-    orbit.maxAzimuthAngle = wideYaw ? Math.PI / 2 + 0.05 : Math.PI / 4 + Math.PI / 4;
-    orbit.target.set(...lookTarget);
     orbit.enabled = enabled;
     const onChange = () => invalidate();
     orbit.addEventListener("change", onChange);
-    orbit.update();
-    // Re-assert pose after the first update so damping/spherical state matches the fit.
-    camera.position.set(...cameraPosition);
-    orbit.target.set(...lookTarget);
-    orbit.update();
     controls.current = orbit;
+    appliedKeyRef.current = null;
     invalidate();
     return () => {
       orbit.removeEventListener("change", onChange);
       orbit.dispose();
       controls.current = null;
     };
-  }, [
-    camera,
-    gl,
-    enabled,
-    minDistance,
-    maxDistance,
-    lookTarget,
-    cameraPosition,
-    wideYaw,
-    invalidate,
-  ]);
+  }, [camera, gl, enabled, invalidate]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = enabled && !dolly;
@@ -130,15 +130,39 @@ export default function OrbitRig({
   }, [dolly, camera, minDistance, maxDistance, lookTarget, invalidate]);
 
   useFrame(() => {
+    const orbit = controls.current;
+    const key = poseKeyRef.current;
+
+    // Apply fitted pose in the render loop via Vector3 methods (same pattern as meadow World).
+    if (key && appliedKeyRef.current !== key) {
+      const pos = posePosRef.current;
+      const target = poseTargetRef.current;
+      camera.position.set(pos[0], pos[1], pos[2]);
+      camera.lookAt(target[0], target[1], target[2]);
+      if (orbit) {
+        orbit.minDistance = poseMinRef.current;
+        orbit.maxDistance = poseMaxRef.current;
+        orbit.minAzimuthAngle = poseWideRef.current ? -0.05 : Math.PI / 4 - Math.PI / 4;
+        orbit.maxAzimuthAngle = poseWideRef.current ? Math.PI / 2 + 0.05 : Math.PI / 4 + Math.PI / 4;
+        orbit.target.set(target[0], target[1], target[2]);
+        orbit.update();
+        camera.position.set(pos[0], pos[1], pos[2]);
+        orbit.target.set(target[0], target[1], target[2]);
+        orbit.update();
+      }
+      appliedKeyRef.current = key;
+      invalidate();
+    }
+
     const anim = dollyRef.current;
     if (anim) {
       const u = Math.min(1, (performance.now() - anim.t0) / DOLLY_MS);
       const e = 1 - Math.pow(1 - u, 3);
       camera.position.lerpVectors(anim.startCam, anim.endCam, e);
       const target = new Vector3().lerpVectors(anim.startTarget, anim.endTarget, e);
-      if (controls.current) {
-        controls.current.target.copy(target);
-        controls.current.update();
+      if (orbit) {
+        orbit.target.copy(target);
+        orbit.update();
       } else {
         camera.lookAt(target);
       }
@@ -146,12 +170,12 @@ export default function OrbitRig({
       if (u >= 1) {
         const done = anim.onComplete;
         dollyRef.current = null;
-        if (controls.current) controls.current.enabled = enabled;
+        if (orbit) orbit.enabled = enabled;
         done();
       }
       return;
     }
-    if (controls.current?.enabled) controls.current.update();
+    if (orbit?.enabled) orbit.update();
   });
 
   return null;
