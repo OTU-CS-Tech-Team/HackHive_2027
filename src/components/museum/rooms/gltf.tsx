@@ -16,38 +16,11 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 
 const cache = new Map<string, Group>();
 const pending = new Map<string, Promise<Group>>();
-let sharedLoader: GLTFLoader | null = null;
-let activeScopes = 0;
 
-function getLoader() {
-  if (!sharedLoader) {
-    sharedLoader = new GLTFLoader();
-    sharedLoader.setMeshoptDecoder(MeshoptDecoder);
-  }
-  return sharedLoader;
-}
-
-/**
- * Track active canvas mounts so cached GLTF geometries, materials, and embedded
- * textures are disposed when the last Three.js canvas unmounts.
- */
-export function acquireGLTFScope(): () => void {
-  activeScopes += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    activeScopes = Math.max(0, activeScopes - 1);
-    if (activeScopes === 0) disposeGLTFCache();
-  };
-}
-
-export function disposeGLTFCache() {
-  for (const root of cache.values()) {
-    disposeObjectTree(root);
-  }
-  cache.clear();
-  pending.clear();
+function createLoader() {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader;
 }
 
 export function preloadGLTF(url: string): Promise<Group> {
@@ -55,23 +28,12 @@ export function preloadGLTF(url: string): Promise<Group> {
   if (hit) return Promise.resolve(hit);
   const inflight = pending.get(url);
   if (inflight) return inflight;
-  const job = getLoader()
-    .loadAsync(url)
-    .then((gltf) => {
-      gltf.scene.traverse((node) => {
-        if (node instanceof Mesh) {
-          node.castShadow = false;
-          node.receiveShadow = false;
-        }
-      });
-      cache.set(url, gltf.scene);
-      pending.delete(url);
-      return gltf.scene;
-    })
-    .catch((err) => {
-      pending.delete(url);
-      throw err;
-    });
+  const loader = createLoader();
+  const job = loader.loadAsync(url).then((gltf) => {
+    cache.set(url, gltf.scene);
+    pending.delete(url);
+    return gltf.scene;
+  });
   pending.set(url, job);
   return job;
 }
@@ -142,26 +104,6 @@ export function disposeObjectMaterials(root: Object3D) {
     const materials = Array.isArray(node.material) ? node.material : [node.material];
     for (const material of materials) material?.dispose?.();
   });
-}
-
-/** Dispose geometries, materials, and texture maps on a cached GLTF tree. */
-export function disposeObjectTree(root: Object3D) {
-  const textures = new Set<{ dispose: () => void }>();
-  root.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
-    node.geometry?.dispose?.();
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-    for (const material of materials) {
-      if (!material) continue;
-      for (const value of Object.values(material)) {
-        if (value && typeof value === "object" && "isTexture" in value && typeof value.dispose === "function") {
-          textures.add(value as { dispose: () => void });
-        }
-      }
-      material.dispose?.();
-    }
-  });
-  for (const tex of textures) tex.dispose();
 }
 
 export function recolorObject(root: Object3D, recolor: Recolor): Object3D {

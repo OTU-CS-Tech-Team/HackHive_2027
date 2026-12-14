@@ -6,7 +6,7 @@
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
@@ -78,15 +78,14 @@ export function MuseumRoom({
 
   useFrame((_, delta) => {
     const target = lifted ? LIFT : 0;
-    if (liftAmount.current === target) return;
     const next = liftAmount.current + (target - liftAmount.current) * Math.min(1, delta * 8);
-    if (Math.abs(next - target) > 0.001) {
+    if (Math.abs(next - liftAmount.current) > 0.0005) {
       liftAmount.current = next;
       if (liftRef.current) liftRef.current.position.y = liftAmount.current;
       invalidate();
-    } else {
+    } else if (liftRef.current) {
       liftAmount.current = target;
-      if (liftRef.current) liftRef.current.position.y = target;
+      liftRef.current.position.y = target;
     }
   });
 
@@ -193,7 +192,6 @@ function HexHitMesh({
   onSelect?: (year: MuseumYear) => void;
 }) {
   const geometry = useMemo(() => createIsoCubeHexGeometry(SIZE), []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
   /** Nudge toward the iso camera so the silhouette wins over furniture depth. */
   const nudge = 0.14;
   return (
