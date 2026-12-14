@@ -312,7 +312,7 @@ function GrandProps({ theme }: { theme: RoomTheme; compact: boolean }) {
       <Arch theme={theme} position={[0, 0, -1.46]} />
       <Trophy theme={theme} position={[0.05, 0, -0.05]} />
       <RopeBarrier theme={theme} position={[0.05, 0, 0.58]} scale={0.72} />
-      <Chandelier theme={theme} position={[-0.66, 2.96, -0.66]} />
+      <Chandelier theme={theme} position={[-0.86, 3.06, -0.86]} />
       <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.05]} />
     </group>
   );

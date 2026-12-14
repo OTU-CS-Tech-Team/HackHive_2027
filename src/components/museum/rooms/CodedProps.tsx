@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import {
+  CanvasTexture,
+  DoubleSide,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  SRGBColorSpace,
+  TextureLoader,
+  type Texture,
+} from "three";
 import { GlbProp } from "./gltf";
 import type { RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
@@ -325,37 +333,122 @@ export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec
   );
 }
 
+function titleAccentPair(title: string, theme: RoomTheme): [string, string] {
+  let hash = 0;
+  for (let i = 0; i < title.length; i += 1) hash = (hash * 31 + title.charCodeAt(i)) | 0;
+  const palettes: [string, string][] = [
+    ["#1f4d3a", "#6ee7b7"],
+    ["#5a2038", "#fbbf24"],
+    ["#1d3557", "#93c5fd"],
+    ["#3b2554", "#d8b4fe"],
+  ];
+  return palettes[Math.abs(hash) % palettes.length] ?? [theme.walls, theme.accent];
+}
+
 function paintingTexture(painting: RoomPainting, theme: RoomTheme) {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 320;
+  canvas.width = 512;
+  canvas.height = 640;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const bg = painting.kind === "banner" ? theme.walls : "#2a2430";
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const W = canvas.width;
+  const H = canvas.height;
+
   if (painting.kind === "banner") {
-    ctx.fillStyle = theme.accent;
-    ctx.fillRect(24, 40, canvas.width - 48, 8);
-    ctx.fillStyle = "#fff6e0";
-    ctx.font = "bold 42px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText(String(theme.year), canvas.width / 2, 150);
-    ctx.font = "22px Georgia, serif";
-    ctx.fillStyle = theme.accent;
-    ctx.fillText("HackHive", canvas.width / 2, 190);
-  } else {
-    ctx.fillStyle = theme.glow;
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    if (theme.style === "grand") {
+      grad.addColorStop(0, "#9b1f32");
+      grad.addColorStop(1, "#4c0d18");
+    } else if (theme.style === "classic") {
+      grad.addColorStop(0, "#274782");
+      grad.addColorStop(1, "#11203f");
+    } else {
+      grad.addColorStop(0, "#252730");
+      grad.addColorStop(1, "#0d0e13");
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Crisp double architectural border
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.65;
+    ctx.strokeRect(42, 42, W - 84, H - 84);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#fff6e0";
-    ctx.font = "bold 22px Georgia, serif";
+
+    // Top & bottom gold accent bars
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(104, 128, W - 208, 10);
+    ctx.fillRect(136, 488, W - 272, 8);
+
+    // Large high-contrast year numeral — readable at 360px phone widths
     ctx.textAlign = "center";
-    wrapText(ctx, painting.title, canvas.width / 2, 140, canvas.width - 40, 28);
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.font = "900 162px Georgia, 'Times New Roman', serif";
+    ctx.fillText(String(theme.year), W / 2 + 4, 290 + 5);
+    ctx.fillStyle = "#fff9ec";
+    ctx.fillText(String(theme.year), W / 2, 290);
+
+    // Clear HACKHIVE subtitle
+    ctx.font = "700 48px ui-sans-serif, system-ui, sans-serif";
+    ctx.fillStyle = theme.accent;
+    ctx.fillText("HACKHIVE", W / 2, 412);
+  } else {
+    const [deep, bright] = titleAccentPair(painting.title, theme);
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, deep);
+    grad.addColorStop(1, "#121018");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Geometric exhibition motif
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = bright;
+    ctx.beginPath();
+    ctx.arc(W / 2, 210, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = bright;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 126);
+    ctx.lineTo(W / 2 + 84, 210);
+    ctx.lineTo(W / 2, 294);
+    ctx.lineTo(W / 2 - 84, 210);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner museum border
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    // Bold readable project title
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff8eb";
+    ctx.font = "800 68px ui-sans-serif, system-ui, sans-serif";
+    wrapText(ctx, painting.title, W / 2, 412, W - 88, 78);
+
+    // Year footer rule
+    ctx.fillStyle = bright;
+    ctx.fillRect(156, 536, W - 312, 6);
+    ctx.font = "700 32px Georgia, serif";
+    ctx.fillStyle = theme.accent;
+    ctx.fillText(String(theme.year), W / 2, 578);
   }
+
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
 }
@@ -405,6 +498,9 @@ function usePaintingTexture(painting: RoomPainting, theme: RoomTheme): Texture |
           return;
         }
         map.colorSpace = SRGBColorSpace;
+        map.minFilter = LinearMipmapLinearFilter;
+        map.magFilter = LinearFilter;
+        map.anisotropy = 4;
         map.needsUpdate = true;
         owned = map;
         setTexture(map);
@@ -436,20 +532,20 @@ export function FramedPainting({
   const texture = usePaintingTexture(painting, theme);
   const modern = theme.style === "modern";
   const frameColor = modern ? theme.trim : theme.accent;
-  const thickness = modern ? 0.05 : 0.1;
-  const depth = modern ? 0.055 : 0.09;
-  const w = 0.78 * scale;
-  const h = 0.98 * scale;
+  const thickness = modern ? 0.048 : 0.082;
+  const depth = modern ? 0.055 : 0.085;
+  const w = 0.84 * scale;
+  const h = 1.06 * scale;
 
   return (
     <group position={position} rotation={rotation}>
       {/* Mat board + artwork */}
       <mesh position={[0, 0, 0.012]}>
-        <planeGeometry args={[w * 0.92, h * 0.92]} />
-        <meshStandardMaterial color={modern ? "#1c1c20" : "#f4efe4"} roughness={0.9} flatShading />
+        <planeGeometry args={[w * 0.96, h * 0.96]} />
+        <meshStandardMaterial color={modern ? "#1c1c20" : "#f6f0e4"} roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[0, 0, 0.02]}>
-        <planeGeometry args={[w * 0.82, h * 0.82]} />
+      <mesh position={[0, 0, 0.022]}>
+        <planeGeometry args={[w * 0.88, h * 0.88]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
       {/* Gold (2024/2025) or thin bronze (2026) frame rails */}
