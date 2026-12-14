@@ -1,11 +1,14 @@
 "use client";
 
+import { useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
+  LinearFilter,
+  PlaneGeometry,
   SRGBColorSpace,
   TextureLoader,
   TorusGeometry,
@@ -13,8 +16,8 @@ import {
   type Texture,
 } from "three";
 import { composeMatrix, mergeStaticGeometries } from "./geometryUtils";
-import { GlbProp } from "./gltf";
-import type { RoomPainting } from "./paintings";
+import { GlbProp, InstancedGlb, type GlbInstanceTransform } from "./gltf";
+import type { PaintingSlot, RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
 
 type Vec3 = [number, number, number];
@@ -527,6 +530,255 @@ function usePaintingTexture(painting: RoomPainting, theme: RoomTheme): Texture |
     };
   }, [painting, theme]);
   return texture;
+}
+
+function drawPaintingCell(
+  ctx: CanvasRenderingContext2D,
+  painting: RoomPainting,
+  theme: RoomTheme,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  const bg = painting.kind === "banner" ? theme.walls : "#2a2430";
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  const scale = w / 256;
+  if (painting.kind === "banner") {
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(x + 24 * scale, y + 40 * scale, w - 48 * scale, 8 * scale);
+    ctx.fillStyle = "#fff6e0";
+    ctx.font = `bold ${Math.round(42 * scale)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(String(theme.year), x + w / 2, y + 150 * scale);
+    ctx.font = `${Math.round(22 * scale)}px Georgia, serif`;
+    ctx.fillStyle = theme.accent;
+    ctx.fillText("HackHive", x + w / 2, y + 190 * scale);
+  } else {
+    ctx.fillStyle = theme.glow;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#fff6e0";
+    ctx.font = `bold ${Math.round(22 * scale)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    wrapText(ctx, painting.title, x + w / 2, y + 140 * scale, w - 40 * scale, 28 * scale);
+  }
+  ctx.restore();
+}
+
+/**
+ * Composite all paintings in one room into a single 2×2 CanvasTexture atlas
+ * (256×320 total, 128×160 per cell, no mipmaps) — cuts 4 textures/draw calls
+ * per room down to 1 texture and 1 draw call while keeping 2× pixel density.
+ */
+function useRoomPaintingAtlas(paintings: RoomPainting[], theme: RoomTheme): Texture | null {
+  const { invalidate } = useThree();
+  const atlas = useMemo(() => {
+    if (typeof document === "undefined" || paintings.length === 0) return null;
+    const cellW = 128;
+    const cellH = 160;
+    const canvas = document.createElement("canvas");
+    canvas.width = cellW * 2;
+    canvas.height = cellH * 2;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    const count = Math.min(paintings.length, 4);
+    for (let i = 0; i < count; i += 1) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      drawPaintingCell(ctx, paintings[i], theme, col * cellW, row * cellH, cellW, cellH);
+    }
+
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.needsUpdate = true;
+    return { tex, ctx, cellW, cellH, count };
+  }, [paintings, theme]);
+
+  useEffect(() => {
+    if (!atlas) return;
+    let cancelled = false;
+    const { tex, ctx, cellW, cellH, count } = atlas;
+    const jobs: Promise<void>[] = [];
+
+    for (let i = 0; i < count; i += 1) {
+      const src = paintings[i].thumbnail;
+      if (!src) continue;
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      jobs.push(
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            if (!cancelled) {
+              ctx.drawImage(img, col * cellW, row * cellH, cellW, cellH);
+            }
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = src;
+        }),
+      );
+    }
+
+    if (jobs.length > 0) {
+      void Promise.all(jobs).then(() => {
+        if (cancelled) return;
+        tex.needsUpdate = true;
+        invalidate();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      tex.dispose();
+    };
+  }, [atlas, paintings, invalidate]);
+
+  return atlas?.tex ?? null;
+}
+
+/**
+ * Render all paintings in one room with merged mat boards (1 draw call),
+ * merged frame rails (1 draw call), merged atlased artwork quads (1 draw call),
+ * and GPU-instanced GLB frames (1–2 draw calls).
+ */
+export function RoomPaintings({
+  theme,
+  paintings,
+  slots,
+}: {
+  theme: RoomTheme;
+  paintings: RoomPainting[];
+  slots: PaintingSlot[];
+}) {
+  const atlas = useRoomPaintingAtlas(paintings, theme);
+  const modern = theme.style === "modern";
+  const frameColor = modern ? theme.trim : theme.accent;
+  const thickness = modern ? 0.05 : 0.1;
+  const depth = modern ? 0.055 : 0.09;
+
+  const { matGeo, railsGeo, artGeo, frameInstances } = useMemo(() => {
+    const matParts: Array<{ geometry: PlaneGeometry; matrix: ReturnType<typeof composeMatrix> }> = [];
+    const railParts: Array<{ geometry: BoxGeometry; matrix: ReturnType<typeof composeMatrix> }> = [];
+    const artParts: Array<{ geometry: PlaneGeometry; matrix: ReturnType<typeof composeMatrix> }> = [];
+    const instances: GlbInstanceTransform[] = [];
+
+    const count = Math.min(paintings.length, slots.length, 4);
+    const pad = 0.006;
+
+    for (let i = 0; i < count; i += 1) {
+      const slot = slots[i];
+      const w = 0.78 * slot.scale;
+      const h = 0.98 * slot.scale;
+      const slotMat = composeMatrix(slot.position, slot.rotation);
+
+      const matPlane = new PlaneGeometry(w * 0.92, h * 0.92);
+      matPlane.translate(0, 0, 0.012);
+      matParts.push({ geometry: matPlane, matrix: slotMat });
+
+      const artPlane = new PlaneGeometry(w * 0.82, h * 0.82);
+      artPlane.translate(0, 0, 0.02);
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const u0 = col * 0.5 + pad;
+      const u1 = (col + 1) * 0.5 - pad;
+      const v0 = 1 - (row + 1) * 0.5 + pad;
+      const v1 = 1 - row * 0.5 - pad;
+      const uv = artPlane.attributes.uv;
+      for (let k = 0; k < uv.count; k += 1) {
+        const u = uv.getX(k);
+        const v = uv.getY(k);
+        uv.setXY(k, u0 + u * (u1 - u0), v0 + v * (v1 - v0));
+      }
+      uv.needsUpdate = true;
+      artParts.push({ geometry: artPlane, matrix: slotMat });
+
+      const hBar = new BoxGeometry(w + thickness * 2, thickness, depth);
+      const vBar = new BoxGeometry(thickness, h, depth);
+      const top = hBar.clone();
+      top.translate(0, h / 2 + thickness / 2, 0.01);
+      const bot = hBar.clone();
+      bot.translate(0, -h / 2 - thickness / 2, 0.01);
+      const left = vBar.clone();
+      left.translate(-w / 2 - thickness / 2, 0, 0.01);
+      const right = vBar.clone();
+      right.translate(w / 2 + thickness / 2, 0, 0.01);
+      hBar.dispose();
+      vBar.dispose();
+      railParts.push(
+        { geometry: top, matrix: slotMat },
+        { geometry: bot, matrix: slotMat },
+        { geometry: left, matrix: slotMat },
+        { geometry: right, matrix: slotMat },
+      );
+
+      instances.push({ position: slot.position, rotation: slot.rotation, scale: slot.scale });
+    }
+
+    const mGeo = mergeStaticGeometries(matParts);
+    const rGeo = mergeStaticGeometries(railParts);
+    const aGeo = mergeStaticGeometries(artParts);
+    for (const p of matParts) p.geometry.dispose();
+    for (const p of railParts) p.geometry.dispose();
+    for (const p of artParts) p.geometry.dispose();
+
+    return { matGeo: mGeo, railsGeo: rGeo, artGeo: aGeo, frameInstances: instances };
+  }, [paintings.length, slots, thickness, depth]);
+
+  useEffect(
+    () => () => {
+      matGeo.dispose();
+      railsGeo.dispose();
+      artGeo.dispose();
+    },
+    [matGeo, railsGeo, artGeo],
+  );
+
+  if (frameInstances.length === 0) return null;
+
+  return (
+    <group>
+      <mesh geometry={matGeo} raycast={() => null}>
+        <meshStandardMaterial color={modern ? "#1c1c20" : "#f4efe4"} roughness={0.9} flatShading />
+      </mesh>
+      <mesh geometry={artGeo} raycast={() => null}>
+        {atlas ? <meshBasicMaterial map={atlas} /> : <meshStandardMaterial {...mat(theme.walls)} />}
+      </mesh>
+      <mesh geometry={railsGeo} raycast={() => null}>
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.7, roughness: 0.28 })} />
+      </mesh>
+      {modern ? (
+        <InstancedGlb
+          url="/museum/rooms/frame-2026.glb"
+          instances={frameInstances}
+          targetHeight={0.98 * 1.1}
+          sitOnFloor={false}
+          recolor={{ kind: "bronze" }}
+        />
+      ) : (
+        <InstancedGlb
+          url="/museum/rooms/frame-2024.glb"
+          instances={frameInstances}
+          targetHeight={0.98 * 1.1}
+          sitOnFloor={false}
+          localRotation={[Math.PI / 2, 0, 0]}
+          recolor={{ kind: "gold" }}
+        />
+      )}
+    </group>
+  );
 }
 
 export function FramedPainting({

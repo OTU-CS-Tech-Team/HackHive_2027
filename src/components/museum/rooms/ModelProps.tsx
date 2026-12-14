@@ -5,7 +5,10 @@
  * Glass cases and neon light strips stay coded — see CodedProps.
  */
 
-import { GlbProp, type Recolor } from "./gltf";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { SphereGeometry, type InstancedMesh } from "three";
+import { composeMatrix } from "./geometryUtils";
+import { GlbProp, InstancedGlb, type GlbInstanceTransform, type Recolor } from "./gltf";
 import type { RoomTheme } from "./roomThemes";
 import {
   Arch as CodedArch,
@@ -142,50 +145,92 @@ export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }
   return <CodedBanner theme={theme} position={position} />;
 }
 
-export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+export function SconceGroup({ theme, positions }: { theme: RoomTheme; positions: Vec3[] }) {
+  const instances = useMemo<GlbInstanceTransform[]>(
+    () => positions.map((position) => ({ position })),
+    [positions],
+  );
+  const fallback = useMemo(
+    () => (
+      <group>
+        {positions.map((pos, idx) => (
+          <CodedSconce key={idx} theme={theme} position={pos} />
+        ))}
+      </group>
+    ),
+    [positions, theme],
+  );
   return (
-    <GlbProp
+    <InstancedGlb
       url={ASSETS.sconce}
-      position={position}
+      instances={instances}
       targetHeight={0.26}
       sitOnFloor={false}
       recolor={{ kind: "gold" }}
-      fallback={<CodedSconce theme={theme} position={position} />}
+      fallback={fallback}
     />
   );
 }
 
-/** 2026 track lights — emissive fixtures, no live spotLights (avoids bleed). */
+export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  const positions = useMemo<Vec3[]>(() => [position], [position]);
+  return <SconceGroup theme={theme} positions={positions} />;
+}
+
+/** 2026 track lights — instanced fixtures & bulbs, no live spotLights (avoids bleed). */
 export function TrackLights({ compact }: { theme: RoomTheme; compact?: boolean }) {
   const count = compact ? 2 : 3;
+  const bulbRef = useRef<InstancedMesh>(null);
+  const bulbGeo = useMemo(() => new SphereGeometry(0.04, 6, 5), []);
+  useEffect(() => () => bulbGeo.dispose(), [bulbGeo]);
+
+  const { spotInstances, bulbMatrices } = useMemo(() => {
+    const spots: GlbInstanceTransform[] = [];
+    const bulbs: ReturnType<typeof composeMatrix>[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const x = -0.5 + (i / Math.max(count - 1, 1)) * 1.0;
+      spots.push({ position: [x, 0, 0], rotation: [0.9, 0, 0] });
+      const groupMat = composeMatrix([x, 0, 0], [0.9, 0, 0]);
+      const localBulb = composeMatrix([0, -0.12, 0.02]);
+      bulbs.push(groupMat.multiply(localBulb));
+    }
+    return { spotInstances: spots, bulbMatrices: bulbs };
+  }, [count]);
+
+  useLayoutEffect(() => {
+    const mesh = bulbRef.current;
+    if (!mesh) return;
+    for (let i = 0; i < bulbMatrices.length; i += 1) {
+      mesh.setMatrixAt(i, bulbMatrices[i]);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [bulbMatrices]);
+
   return (
     <group position={[0.1, 2.4, 0.1]}>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
+      <mesh rotation={[0, 0, Math.PI / 2]} raycast={() => null}>
         <cylinderGeometry args={[0.014, 0.014, 1.7, 5]} />
         <meshStandardMaterial color="#2a2a30" metalness={0.6} roughness={0.4} flatShading />
       </mesh>
-      {Array.from({ length: count }, (_, i) => {
-        const x = -0.5 + (i / Math.max(count - 1, 1)) * 1.0;
-        return (
-          <group key={i} position={[x, 0, 0]} rotation={[0.9, 0, 0]}>
-            <GlbProp
-              url={ASSETS.spotlight}
-              targetHeight={0.2}
-              sitOnFloor={false}
-              fallback={
-                <mesh>
-                  <cylinderGeometry args={[0.035, 0.05, 0.1, 6]} />
-                  <meshStandardMaterial color="#3a3a42" emissive="#e8eef5" emissiveIntensity={0.4} flatShading />
-                </mesh>
-              }
-            />
-            <mesh position={[0, -0.12, 0.02]}>
-              <sphereGeometry args={[0.04, 6, 5]} />
-              <meshStandardMaterial color="#f4f7fb" emissive="#e8eef5" emissiveIntensity={1.2} flatShading />
-            </mesh>
+      <InstancedGlb
+        url={ASSETS.spotlight}
+        instances={spotInstances}
+        targetHeight={0.2}
+        sitOnFloor={false}
+        fallback={
+          <group>
+            {spotInstances.map((inst, idx) => (
+              <mesh key={idx} position={inst.position} rotation={inst.rotation}>
+                <cylinderGeometry args={[0.035, 0.05, 0.1, 6]} />
+                <meshStandardMaterial color="#3a3a42" emissive="#e8eef5" emissiveIntensity={0.4} flatShading />
+              </mesh>
+            ))}
           </group>
-        );
-      })}
+        }
+      />
+      <instancedMesh ref={bulbRef} args={[bulbGeo, undefined, count]} raycast={() => null}>
+        <meshStandardMaterial color="#f4f7fb" emissive="#e8eef5" emissiveIntensity={1.2} flatShading />
+      </instancedMesh>
     </group>
   );
 }
