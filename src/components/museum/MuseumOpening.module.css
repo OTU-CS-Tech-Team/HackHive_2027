@@ -65,14 +65,15 @@
   line-height: 0.95;
   letter-spacing: 0.01em;
   color: var(--title);
-  -webkit-text-stroke: 0.6px #0009;
+  -webkit-text-stroke: 0.75px #000b;
   paint-order: stroke fill;
   text-shadow:
-    0 1px 1px #000d,
-    0 2px 3px #000c,
-    0 0 10px #000b,
-    0 0 22px #000a,
-    0 0 40px #0008;
+    0 0 1px #000e,
+    0 1px 2px #000e,
+    0 2px 4px #000c,
+    0 0 12px #000c,
+    0 0 26px #000a,
+    0 0 48px #0008;
 }
 
 .tagline {
@@ -95,13 +96,15 @@
   text-transform: uppercase;
   color: #f7f1e4;
   white-space: nowrap;
-  -webkit-text-stroke: 0.45px #000a;
+  -webkit-text-stroke: 0.7px #000c;
   paint-order: stroke fill;
   text-shadow:
+    0 0 1px #000,
     0 1px 2px #000e,
-    0 0 8px #000c,
-    0 0 16px #000b,
-    0 0 28px #0009;
+    0 2px 4px #000d,
+    0 0 10px #000c,
+    0 0 20px #000b,
+    0 0 36px #0009;
 }
 
 .rule {
@@ -109,8 +112,11 @@
   height: 1px;
   min-width: 1.25rem;
   max-width: 6.5rem;
-  background: linear-gradient(90deg, #fff0, #ffffffe6 18%, #ffffffe6 82%, #fff0);
-  filter: drop-shadow(0 1px 2px #000d) drop-shadow(0 0 8px #000b);
+  background: linear-gradient(90deg, #fff0, #fffffff0 18%, #fffffff0 82%, #fff0);
+  filter:
+    drop-shadow(0 0 1px #000e)
+    drop-shadow(0 1px 2px #000d)
+    drop-shadow(0 0 10px #000b);
 }
 
 .menu {
