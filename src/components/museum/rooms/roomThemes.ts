@@ -85,14 +85,18 @@ export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
 /**
  * Honeycomb hex tiling (Figma 23:4) for equal-size isometric cutaway cubes.
  * Keep `ROOM_CUBE` in sync with `MuseumRoom` / `ROOM_SIZE`.
- * Camera along (+x,+y,+z): screen height ∝ y − (x+z)/2, screen X ∝ x − z.
- * - 2024 / 2026 share a vertical hex edge at the origin (same x+z).
- * - 2025 nests into the V (south step, x−z = 0) with flush slanted seams.
+ * Camera along (+x,+y,+z): screen X ∝ x − z, screen Y ∝ y√2 − (x+z).
+ *
+ * 2024 / 2026 sit on the back row (same x+z). 2025 nests into the V below in
+ * screen space. Its Y is lowered by `ROOM_CUBE` so all three share the same
+ * view-depth (x+y+z): silhouette hexes touch at shared edges without overlapping,
+ * so cutaway floors/props are not occluded by a nearer room.
  */
 export const ROOM_CUBE = 3.2;
 const S = ROOM_CUBE;
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
   2024: { position: [-S / 2, 0, S / 2], scale: 1 },
   2026: { position: [S / 2, 0, -S / 2], scale: 1 },
-  2025: { position: [S / 2, 0, S / 2], scale: 1 },
+  /** Same xz hex step as a SE neighbour, sunk by S so depth matches the pair. */
+  2025: { position: [S / 2, -S, S / 2], scale: 1 },
 };

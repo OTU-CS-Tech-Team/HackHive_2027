@@ -274,7 +274,8 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      <Arch theme={theme} position={[-1.38, 0, 0.05]} rotation={[0, Math.PI / 2, 0]} />
+      {/* Against the back wall (−Z), facing into the room */}
+      <Arch theme={theme} position={[0.05, 0, -1.42]} />
       <Trophy theme={theme} position={[0.1, 0, -0.1]} />
       <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
       {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}

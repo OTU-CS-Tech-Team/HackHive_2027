@@ -155,30 +155,40 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
   );
 }
 
+/** Symmetric round arch: two columns + semicircular crown (against a wall). */
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
+  const radius = 0.62;
+  const tube = 0.09;
+  const columnH = 1.2;
+  const trim = mat(theme.trim, { metalness: 0.55, roughness: 0.28 });
   return (
     <group position={position} rotation={rotation}>
-      {/* Slim posts + wide opening — reads as a doorway arch, not a column */}
-      <mesh position={[-0.72, 0.8, 0]}>
-        <boxGeometry args={[0.14, 1.6, 0.16]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5, roughness: 0.32 })} />
+      {/* Bases so both posts read clearly in isometric */}
+      <mesh position={[-radius, 0.04, 0]}>
+        <cylinderGeometry args={[tube * 1.35, tube * 1.35, 0.08, 10]} />
+        <meshStandardMaterial {...trim} />
       </mesh>
-      <mesh position={[0.72, 0.8, 0]}>
-        <boxGeometry args={[0.14, 1.6, 0.16]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5, roughness: 0.32 })} />
+      <mesh position={[radius, 0.04, 0]}>
+        <cylinderGeometry args={[tube * 1.35, tube * 1.35, 0.08, 10]} />
+        <meshStandardMaterial {...trim} />
       </mesh>
-      <mesh position={[0, 1.68, 0]}>
-        <boxGeometry args={[1.58, 0.16, 0.18]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.55, roughness: 0.3 })} />
+      <mesh position={[-radius, columnH / 2, 0]}>
+        <cylinderGeometry args={[tube, tube, columnH, 12]} />
+        <meshStandardMaterial {...trim} />
       </mesh>
-      <mesh position={[0, 1.28, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.72, 0.09, 8, 18, Math.PI]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.55, roughness: 0.3 })} />
+      <mesh position={[radius, columnH / 2, 0]}>
+        <cylinderGeometry args={[tube, tube, columnH, 12]} />
+        <meshStandardMaterial {...trim} />
       </mesh>
-      {/* Dark void through the opening */}
-      <mesh position={[0, 0.85, -0.02]}>
-        <planeGeometry args={[1.2, 1.55]} />
-        <meshStandardMaterial color="#12060a" emissive={theme.glow} emissiveIntensity={0.08} side={DoubleSide} />
+      {/* Half-torus in XY opens upward — semicircle joining both columns. */}
+      <mesh position={[0, columnH, 0]}>
+        <torusGeometry args={[radius, tube, 12, 28, Math.PI]} />
+        <meshStandardMaterial {...trim} />
+      </mesh>
+      {/* Soft void so the opening reads against the wall */}
+      <mesh position={[0, columnH * 0.52, -0.02]}>
+        <planeGeometry args={[radius * 1.65, columnH * 0.95]} />
+        <meshStandardMaterial color="#12060a" emissive={theme.glow} emissiveIntensity={0.05} side={DoubleSide} />
       </mesh>
     </group>
   );

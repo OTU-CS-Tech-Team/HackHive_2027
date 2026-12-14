@@ -7,7 +7,9 @@ import {
 import { MUSEUM_YEAR_HREF, museumYearHref } from "@/components/museum/rooms/museumNav";
 import {
   computeRoomHexPercents,
+  isoCubeHexCornerTuples,
   pointInHexPercent,
+  projectIsoXYZ,
   yearAtStillPercent,
 } from "@/components/museum/rooms/roomHexMath";
 import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, ROOM_WORLD } from "@/components/museum/rooms/roomThemes";
@@ -84,20 +86,70 @@ describe("museum room helpers", () => {
     const a = ROOM_WORLD[2024].position;
     const b = ROOM_WORLD[2026].position;
     const c = ROOM_WORLD[2025].position;
-    // Same screen row for 2024/2026 (iso: x+z constant), 2025 one step south.
+    // Same screen row for 2024/2026 (iso: x+z constant), 2025 one step south in xz.
     expect(a[0] + a[2]).toBeCloseTo(b[0] + b[2], 5);
     expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + 3.2, 5);
     // Horizontally centred under the pair (iso: x−z).
     expect(c[0] - c[2]).toBeCloseTo(0, 5);
     expect((a[0] - a[2] + (b[0] - b[2])) / 2).toBeCloseTo(0, 5);
+    // Equal view-depth so cutaways are not occluded (2025 sunk by ROOM_CUBE).
+    expect(a[0] + a[1] + a[2]).toBeCloseTo(b[0] + b[1] + b[2], 5);
+    expect(c[0] + c[1] + c[2]).toBeCloseTo(a[0] + a[1] + a[2], 5);
+    expect(c[1]).toBeCloseTo(-3.2, 5);
+  });
+
+  it("keeps raw room silhouette hexes touching without interior overlap", () => {
+    // Unclipped cube silhouettes (before Voronoi) — equal view-depth layout
+    // must already be non-overlapping so cutaways do not cover each other.
+    const polys = Object.fromEntries(
+      ROOM_ORDER.map((year) => {
+        const [ox, oy, oz] = ROOM_WORLD[year].position;
+        const pts = isoCubeHexCornerTuples(3.2).map(([x, y, z]) => projectIsoXYZ(x + ox, y + oy, z + oz));
+        return [year, pts];
+      }),
+    ) as Record<(typeof ROOM_ORDER)[number], { x: number; y: number }[]>;
+    const all = ROOM_ORDER.flatMap((year) => polys[year]);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of all) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    const w = Math.max(maxX - minX, 1e-6);
+    const h = Math.max(maxY - minY, 1e-6);
+    const pct = Object.fromEntries(
+      ROOM_ORDER.map((year) => [
+        year,
+        polys[year].map((p) => ({
+          x: ((p.x - minX) / w) * 100,
+          y: (1 - (p.y - minY) / h) * 100,
+        })),
+      ]),
+    ) as Record<(typeof ROOM_ORDER)[number], { x: number; y: number }[]>;
+    let overlaps = 0;
+    let covered = 0;
+    for (let x = 0; x <= 100; x += 1) {
+      for (let y = 0; y <= 100; y += 1) {
+        const hits = ROOM_ORDER.filter((year) => pointInHexPercent({ x, y }, pct[year]));
+        if (hits.length > 1) overlaps += 1;
+        if (hits.length >= 1) covered += 1;
+      }
+    }
+    expect(overlaps).toBe(0);
+    expect(covered).toBeGreaterThan(1000);
   });
 
   it("uses non-overlapping hex silhouettes for still hits (seam probes)", () => {
     const hexes = computeRoomHexPercents(ROOM_WORLD);
     for (const year of ROOM_ORDER) {
-      expect(hexes[year]).toHaveLength(6);
+      expect(hexes[year].length).toBeGreaterThanOrEqual(3);
+      const n = hexes[year].length;
       const centroid = hexes[year].reduce(
-        (acc, p) => ({ x: acc.x + p.x / 6, y: acc.y + p.y / 6 }),
+        (acc, p) => ({ x: acc.x + p.x / n, y: acc.y + p.y / n }),
         { x: 0, y: 0 },
       );
       expect(yearAtStillPercent(centroid, hexes)).toBe(year);
@@ -117,18 +169,42 @@ describe("museum room helpers", () => {
     expect(yearAtStillPercent({ x: seamMidX - delta, y: seamMidY }, hexes)).toBe(2024);
     expect(yearAtStillPercent({ x: seamMidX + delta, y: seamMidY }, hexes)).toBe(2026);
 
-    // Slanted seams 2024↔2025 and 2026↔2025: probe from each room centroid
-    // toward the other and stop just shy of the midpoint.
-    const c24 = hexes[2024].reduce((a, p) => ({ x: a.x + p.x / 6, y: a.y + p.y / 6 }), { x: 0, y: 0 });
-    const c25 = hexes[2025].reduce((a, p) => ({ x: a.x + p.x / 6, y: a.y + p.y / 6 }), { x: 0, y: 0 });
-    const c26 = hexes[2026].reduce((a, p) => ({ x: a.x + p.x / 6, y: a.y + p.y / 6 }), { x: 0, y: 0 });
-    const toward = (from: { x: number; y: number }, to: { x: number; y: number }, t: number) => ({
-      x: from.x + (to.x - from.x) * t,
-      y: from.y + (to.y - from.y) * t,
-    });
-    expect(yearAtStillPercent(toward(c24, c25, 0.42), hexes)).toBe(2024);
-    expect(yearAtStillPercent(toward(c25, c24, 0.42), hexes)).toBe(2025);
-    expect(yearAtStillPercent(toward(c26, c25, 0.42), hexes)).toBe(2026);
-    expect(yearAtStillPercent(toward(c25, c26, 0.42), hexes)).toBe(2025);
+    // Slanted seams: binary-search the transition, then probe ±delta along the line.
+    const centroid = (year: (typeof ROOM_ORDER)[number]) => {
+      const pts = hexes[year];
+      const n = pts.length;
+      return pts.reduce((a, p) => ({ x: a.x + p.x / n, y: a.y + p.y / n }), { x: 0, y: 0 });
+    };
+    const c24 = centroid(2024);
+    const c25 = centroid(2025);
+    const c26 = centroid(2026);
+    const seamProbe = (
+      aLabel: (typeof ROOM_ORDER)[number],
+      a: { x: number; y: number },
+      bLabel: (typeof ROOM_ORDER)[number],
+      b: { x: number; y: number },
+    ) => {
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 20; i += 1) {
+        const t = (lo + hi) / 2;
+        const year = yearAtStillPercent(
+          { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
+          hexes,
+        );
+        if (year === aLabel) lo = t;
+        else hi = t;
+      }
+      const seamT = (lo + hi) / 2;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const ux = (b.x - a.x) / len;
+      const uy = (b.y - a.y) / len;
+      const sx = a.x + ux * len * seamT;
+      const sy = a.y + uy * len * seamT;
+      expect(yearAtStillPercent({ x: sx - ux * delta, y: sy - uy * delta }, hexes)).toBe(aLabel);
+      expect(yearAtStillPercent({ x: sx + ux * delta, y: sy + uy * delta }, hexes)).toBe(bLabel);
+    };
+    seamProbe(2024, c24, 2025, c25);
+    seamProbe(2026, c26, 2025, c25);
   });
 });

@@ -9,6 +9,7 @@ import { preloadGLTF } from "./gltf";
 import { museumYearHref } from "./museumNav";
 import { MuseumRoom, ROOM_SIZE } from "./MuseumRoom";
 import { selectionPaintingsForYear } from "./paintings";
+import { isoCubeHexCornerTuples } from "./roomHexMath";
 import { ROOM_ORDER, ROOM_THEMES, ROOM_WORLD, type MuseumYear } from "./roomThemes";
 
 export { ROOM_WORLD };
@@ -37,27 +38,45 @@ export type RoomsCanvasProps = {
   className?: string;
 };
 
-const HALF = ROOM_SIZE / 2;
 /** Slack for hover lift / outline — rooms themselves tile flush (no floor discs). */
 const ROOM_PAD = 0.12;
 /**
- * Fraction of the usable canvas filled by the cluster AABB on the limiting
- * axis. Ortho AABB overestimates the painted hex hull slightly; keep this at
- * or under ~1 so phones (390×844 / 360×640) retain a few px of margin and the
- * honeycomb is not edge-cropped.
+ * Landscape / square: fraction of the usable canvas filled by the painted hex
+ * hull on the limiting axis.
  */
-const CLUSTER_FILL = 0.95;
-/** Nudge frustum midY so the painted hull centres in portrait (negative = lift cluster). */
-const MID_Y_NUDGE = -0.03;
+const CLUSTER_FILL = 0.92;
+/**
+ * Portrait: fit by width with ~6% margin each side (cluster spans ~88% of canvas
+ * width). Height letterboxes so phones never clip left/right.
+ */
+const PORTRAIT_WIDTH_FILL = 0.88;
+/** Nudge frustum midY so the painted hull centres in portrait (negative = lift). */
+const MID_Y_NUDGE = -0.02;
 
-/** Axis-aligned world bounds of the three-room cluster. */
-export function clusterWorldBox(): Box3 {
-  const box = new Box3();
+/**
+ * World-space corners of the painted honeycomb hull (each room’s iso-cube
+ * silhouette), not the axis-aligned box. Using AABB after sinking 2025 would
+ * inflate empty space and over-zoom the frustum.
+ */
+export function clusterHullCorners(): Vector3[] {
+  const corners: Vector3[] = [];
   for (const year of ROOM_ORDER) {
     const { position: p, scale } = ROOM_WORLD[year];
-    const extent = (HALF + ROOM_PAD) * scale;
-    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.05, p[2] - extent));
-    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.35, p[2] + extent));
+    const size = ROOM_SIZE * scale;
+    for (const [lx, ly, lz] of isoCubeHexCornerTuples(size)) {
+      corners.push(new Vector3(p[0] + lx, p[1] + ly, p[2] + lz));
+    }
+    // Small pad so hover lift / outline stays inside the frustum.
+    corners.push(new Vector3(p[0], p[1] + size + ROOM_PAD, p[2]));
+  }
+  return corners;
+}
+
+/** Axis-aligned world bounds of the painted cluster hull (legacy export). */
+export function clusterWorldBox(): Box3 {
+  const box = new Box3();
+  for (const corner of clusterHullCorners()) {
+    box.expandByPoint(corner);
   }
   return box;
 }
@@ -157,25 +176,26 @@ function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) 
 }
 
 /**
- * Fit an orthographic camera so the cluster AABB fills CLUSTER_FILL of the
- * limiting canvas axis (width AND height). Uses a `manual` camera so R3F does
- * not clobber the frustum back to ±size/2 on resize.
+ * Fit an orthographic camera so the painted hex hull fills CLUSTER_FILL of the
+ * limiting canvas axis. Uses a `manual` camera so R3F does not clobber the
+ * frustum back to ±size/2 on resize.
  */
 function FitCamera() {
   const { size, set, invalidate } = useThree();
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(size.height, 1);
-    const world = clusterWorldBox();
+    const hull = clusterHullCorners();
     const center = new Vector3();
-    world.getCenter(center);
+    for (const p of hull) center.add(p);
+    center.multiplyScalar(1 / Math.max(hull.length, 1));
 
     const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     // R3F flag — skip updateCamera's ±size/2 frustum reset.
     (cam as OrthographicCamera & { manual?: boolean }).manual = true;
     // Exact isometric direction so hex edges stay straight and tile flush.
     cam.position.set(center.x + 10, center.y + 10, center.z + 10);
-    cam.lookAt(center.x, center.y + ROOM_SIZE * 0.35, center.z);
+    cam.lookAt(center.x, center.y + ROOM_SIZE * 0.2, center.z);
     cam.updateMatrixWorld(true);
 
     const inv = cam.matrixWorldInverse;
@@ -183,17 +203,7 @@ function FitCamera() {
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    const corners = [
-      new Vector3(world.min.x, world.min.y, world.min.z),
-      new Vector3(world.min.x, world.min.y, world.max.z),
-      new Vector3(world.min.x, world.max.y, world.min.z),
-      new Vector3(world.min.x, world.max.y, world.max.z),
-      new Vector3(world.max.x, world.min.y, world.min.z),
-      new Vector3(world.max.x, world.min.y, world.max.z),
-      new Vector3(world.max.x, world.max.y, world.min.z),
-      new Vector3(world.max.x, world.max.y, world.max.z),
-    ];
-    for (const corner of corners) {
+    for (const corner of hull) {
       const v = corner.clone().applyMatrix4(inv);
       minX = Math.min(minX, v.x);
       maxX = Math.max(maxX, v.x);
@@ -203,12 +213,20 @@ function FitCamera() {
 
     const rawW = Math.max(maxX - minX, 0.01);
     const rawH = Math.max(maxY - minY, 0.01);
-    let halfW = rawW / (2 * CLUSTER_FILL);
-    let halfH = rawH / (2 * CLUSTER_FILL);
-    if (halfW / halfH < aspect) {
-      halfW = halfH * aspect;
-    } else {
+    let halfW: number;
+    let halfH: number;
+    if (aspect < 1) {
+      // Portrait — width-limited with ~6% side margins.
+      halfW = rawW / (2 * PORTRAIT_WIDTH_FILL);
       halfH = halfW / aspect;
+    } else {
+      halfW = rawW / (2 * CLUSTER_FILL);
+      halfH = rawH / (2 * CLUSTER_FILL);
+      if (halfW / halfH < aspect) {
+        halfW = halfH * aspect;
+      } else {
+        halfH = halfW / aspect;
+      }
     }
 
     const midX = (minX + maxX) / 2;
