@@ -2,54 +2,74 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
 import { ProjectFrameShell } from "./ProjectFrames";
-import { isStubPoster, isStubPosterBytes, posterCandidates } from "./poster";
+import { isStubPosterBytes, posterCandidates } from "./poster";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
 
-function sampleImage(img: HTMLImageElement) {
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = 48;
-    canvas.height = 36;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return undefined;
-    ctx.drawImage(img, 0, 0, 48, 36);
-    return { data: ctx.getImageData(0, 0, 48, 36).data, width: 48, height: 36 };
-  } catch {
-    // Cross-origin images without CORS taint the canvas.
-    return undefined;
-  }
-}
-
-async function looksLikeStub(img: HTMLImageElement, src: string) {
-  const sample = sampleImage(img);
-  if (isStubPoster({ width: img.naturalWidth, height: img.naturalHeight }, sample)) return true;
-  try {
-    const response = await fetch(src, { mode: "cors" });
-    if (!response.ok) return true;
-    const bytes = (await response.arrayBuffer()).byteLength;
-    return isStubPosterBytes(bytes);
-  } catch {
-    return false;
-  }
-}
-
-function ProjectPoster({
+/**
+ * Resolve a usable poster URL without canvas sampling (YouTube CORS taints getImageData).
+ * Tiny stub JPEGs are rejected via byte size. Remount via `key` when candidates change.
+ */
+function ProjectPosterMedia({
+  candidates,
   project,
   theme,
 }: {
+  candidates: string[];
   project: HackHiveProject;
   theme: (typeof YEAR_THEMES)[ArchiveYear];
 }) {
-  const candidates = useMemo(() => posterCandidates(project), [project]);
-  const [srcIndex, setSrcIndex] = useState(0);
+  const [resolved, setResolved] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [broken, setBroken] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const image = candidates[srcIndex];
+
+  useEffect(() => {
+    let active = true;
+
+    const tryUrl = async (index: number) => {
+      if (!active) return;
+      if (index >= candidates.length) {
+        setResolved(null);
+        setDone(true);
+        return;
+      }
+      const url = candidates[index];
+      if (url.startsWith("/")) {
+        setResolved(url);
+        setDone(true);
+        return;
+      }
+      try {
+        const response = await fetch(url, { mode: "cors" });
+        if (!active) return;
+        if (!response.ok) {
+          await tryUrl(index + 1);
+          return;
+        }
+        const bytes = (await response.arrayBuffer()).byteLength;
+        if (!active) return;
+        if (isStubPosterBytes(bytes)) {
+          await tryUrl(index + 1);
+          return;
+        }
+        setResolved(url);
+        setDone(true);
+      } catch {
+        if (active) await tryUrl(index + 1);
+      }
+    };
+
+    void tryUrl(0);
+    return () => {
+      active = false;
+    };
+  }, [candidates]);
 
   if (playing && project.youtubeId) {
     return (
@@ -63,28 +83,29 @@ function ProjectPoster({
     );
   }
 
+  const showFallback = done && (!resolved || broken);
+
   return (
     <>
-      {image ? (
+      {resolved && !broken ? (
         <Image
-          key={image}
+          key={resolved}
           className={styles.poster}
-          src={image}
+          src={resolved}
           alt=""
           fill
           unoptimized
           sizes="(max-width: 860px) 90vw, 420px"
           priority
-          onError={() => setSrcIndex((i) => i + 1)}
-          onLoadingComplete={(img) => {
-            void looksLikeStub(img, image).then((stub) => {
-              if (stub) setSrcIndex((i) => i + 1);
-            });
-          }}
+          onError={() => setBroken(true)}
         />
-      ) : (
+      ) : showFallback ? (
         <div className={styles.posterFallback} style={{ background: theme.wallAccent, color: theme.frame }}>
           {project.title}
+        </div>
+      ) : (
+        <div className={styles.posterFallback} style={{ background: theme.wallAccent, color: theme.frame }} aria-hidden>
+          …
         </div>
       )}
       {project.youtubeId && (
@@ -102,6 +123,24 @@ function ProjectPoster({
         </button>
       )}
     </>
+  );
+}
+
+function ProjectPoster({
+  project,
+  theme,
+}: {
+  project: HackHiveProject;
+  theme: (typeof YEAR_THEMES)[ArchiveYear];
+}) {
+  const candidates = useMemo(() => posterCandidates(project), [project]);
+  return (
+    <ProjectPosterMedia
+      key={candidates.join("|")}
+      candidates={candidates}
+      project={project}
+      theme={theme}
+    />
   );
 }
 
