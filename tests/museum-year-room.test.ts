@@ -34,9 +34,9 @@ describe("resolvePosterUrl", () => {
     ).toBe("/museum/projects/flash-ai.png");
   });
 
-  it("falls back to YouTube hqdefault", () => {
+  it("falls back to YouTube maxresdefault", () => {
     expect(resolvePosterUrl(sample({ youtubeId: "dlSGcCcY6I4" }))).toBe(
-      "https://i.ytimg.com/vi/dlSGcCcY6I4/hqdefault.jpg",
+      "https://i.ytimg.com/vi/dlSGcCcY6I4/maxresdefault.jpg",
     );
   });
 
@@ -44,10 +44,11 @@ describe("resolvePosterUrl", () => {
     expect(resolvePosterUrl(sample())).toBeNull();
   });
 
-  it("lists candidates local then youtube", () => {
+  it("lists candidates local then youtube maxres then hq", () => {
     expect(posterCandidates(sample({ thumbnail: "/t.png", youtubeId: "dlSGcCcY6I4" }))).toEqual([
       "/t.png",
-      youtubePosterUrl("dlSGcCcY6I4"),
+      youtubePosterUrl("dlSGcCcY6I4", "maxresdefault"),
+      youtubePosterUrl("dlSGcCcY6I4", "hqdefault"),
     ]);
   });
 });

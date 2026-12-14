@@ -1,27 +1,29 @@
 import type { HackHiveProject } from "@/types/hackhive";
 
-/** Direct YouTube poster URL (hqdefault is 480×360 / 4:3). */
-export function youtubePosterUrl(youtubeId: string) {
-  return `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
+/** Prefer maxres (1280×720) then hqdefault (480×360 / 4:3 with letterbox bars). */
+export function youtubePosterUrl(youtubeId: string, quality: "maxresdefault" | "hqdefault" = "hqdefault") {
+  return `https://i.ytimg.com/vi/${youtubeId}/${quality}.jpg`;
 }
 
 /**
  * Resolve the best poster URL for a project.
- * Prefer local thumbnail, then YouTube hqdefault. Returns null when neither exists.
+ * Prefer local thumbnail, then YouTube maxres/hq. Returns null when neither exists.
  */
 export function resolvePosterUrl(project: Pick<HackHiveProject, "thumbnail" | "youtubeId">): string | null {
   if (project.thumbnail) return project.thumbnail;
-  if (project.youtubeId) return youtubePosterUrl(project.youtubeId);
+  if (project.youtubeId) return youtubePosterUrl(project.youtubeId, "maxresdefault");
   return null;
 }
 
-/** Candidate URLs to try in order (local → YouTube). */
+/** Candidate URLs to try in order (local → YouTube maxres → hq). Cover-crop strips letterbox. */
 export function posterCandidates(project: Pick<HackHiveProject, "thumbnail" | "youtubeId">): string[] {
   const urls: string[] = [];
   if (project.thumbnail) urls.push(project.thumbnail);
   if (project.youtubeId) {
-    const yt = youtubePosterUrl(project.youtubeId);
-    if (!urls.includes(yt)) urls.push(yt);
+    for (const quality of ["maxresdefault", "hqdefault"] as const) {
+      const yt = youtubePosterUrl(project.youtubeId, quality);
+      if (!urls.includes(yt)) urls.push(yt);
+    }
   }
   return urls;
 }
