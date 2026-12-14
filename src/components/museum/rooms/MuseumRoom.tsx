@@ -7,30 +7,19 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import {
-  BoxGeometry,
-  CylinderGeometry,
-  DoubleSide,
-  FrontSide,
-  Matrix4,
-  PlaneGeometry,
-  Quaternion,
-  Vector3,
-  type Group,
-} from "three";
-import { composeMatrix, mergeStaticGeometries, type Vec3Tuple } from "./geometryUtils";
+import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
-  BannerGroup,
   FakeReflection,
   FramedPainting,
-  GlassCaseGroup,
+  GlassCase,
   GlowBeam,
-  LightStripGroup,
+  LightStrip,
   Pedestal,
 } from "./CodedProps";
 import {
   Arch,
+  Banner,
   Bench,
   Bust,
   Chandelier,
@@ -150,43 +139,46 @@ export function MuseumRoom({
 }
 
 /**
- * Bevelled hex frame — 6 silhouette tubes merged into 1 static BufferGeometry
- * (~3–6 CSS px at selection framing). Near-black, slightly above the page
- * background so shared seams read as clean borders.
+ * Bevelled hex frame — thin tubes along the 6 silhouette edges (~3–6 CSS px
+ * at selection framing). Near-black, slightly above the page background so
+ * shared seams read as clean borders.
  */
 function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
-  const geometry = useMemo(() => {
+  const segments = useMemo(() => {
     const corners = isoCubeHexCornerTuples(SIZE);
     const yAxis = new Vector3(0, 1, 0);
-    /** ~4–5px at ~80–85% cluster fill on 1440-wide canvases. */
-    const radius = 0.032;
-    const parts = corners.map((a, i) => {
+    return corners.map((a, i) => {
       const b = corners[(i + 1) % corners.length];
       const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       const len = dir.length() || 1;
       dir.multiplyScalar(1 / len);
       const quat = new Quaternion().setFromUnitVectors(yAxis, dir);
-      const mid = new Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-      const matrix = new Matrix4().compose(mid, quat, new Vector3(1, 1, 1));
-      return { geometry: new CylinderGeometry(radius, radius, len, 6), matrix };
+      const mid: [number, number, number] = [
+        (a[0] + b[0]) / 2,
+        (a[1] + b[1]) / 2,
+        (a[2] + b[2]) / 2,
+      ];
+      return { key: i, mid, len, quat };
     });
-    const merged = mergeStaticGeometries(parts);
-    for (const p of parts) p.geometry.dispose();
-    return merged;
   }, []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
+  /** ~4–5px at ~80–85% cluster fill on 1440-wide canvases. */
+  const radius = 0.032;
   const color = glow > 0 ? accent : "#3e3e44";
   return (
-    <mesh geometry={geometry} renderOrder={2} raycast={() => null}>
-      <meshBasicMaterial
-        color={color}
-        toneMapped={false}
-        transparent={glow > 0}
-        opacity={glow > 0 ? 0.7 + glow * 0.3 : 1}
-        depthWrite={false}
-      />
-    </mesh>
+    <group>
+      {segments.map((seg) => (
+        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={2}>
+          <cylinderGeometry args={[radius, radius, seg.len, 6]} />
+          <meshBasicMaterial
+            color={color}
+            toneMapped={false}
+            transparent={glow > 0}
+            opacity={glow > 0 ? 0.7 + glow * 0.3 : 1}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -249,39 +241,12 @@ function HexHitMesh({
 function RoomShell({ theme }: { theme: RoomTheme }) {
   const wall = theme.walls;
   const floor = theme.floor;
+  const half = SIZE / 2;
+  /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
+  const wallHeight = SIZE - 0.05;
+  const wallY = wallHeight / 2 + 0.025;
   /** Decorative only — selection hits use HexHitMesh. */
   const noRaycast = { raycast: () => null } as const;
-
-  const { wallsGeo, trimGeo } = useMemo(() => {
-    const half = SIZE / 2;
-    /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
-    const wallHeight = SIZE - 0.05;
-    const wallY = wallHeight / 2 + 0.025;
-    const wallPlane = new PlaneGeometry(SIZE, wallHeight);
-    const wGeo = mergeStaticGeometries([
-      { geometry: wallPlane, matrix: composeMatrix([0, wallY, -half + 0.01]) },
-      { geometry: wallPlane, matrix: composeMatrix([-half + 0.01, wallY, 0], [0, Math.PI / 2, 0]) },
-    ]);
-    wallPlane.dispose();
-
-    const backTrim = new BoxGeometry(SIZE, 0.07, 0.08);
-    const leftTrim = new BoxGeometry(0.08, 0.07, SIZE);
-    const tGeo = mergeStaticGeometries([
-      { geometry: backTrim, matrix: composeMatrix([0, SIZE - 0.06, -half + 0.05]) },
-      { geometry: leftTrim, matrix: composeMatrix([-half + 0.05, SIZE - 0.06, 0]) },
-    ]);
-    backTrim.dispose();
-    leftTrim.dispose();
-    return { wallsGeo: wGeo, trimGeo: tGeo };
-  }, []);
-
-  useEffect(
-    () => () => {
-      wallsGeo.dispose();
-      trimGeo.dispose();
-    },
-    [wallsGeo, trimGeo],
-  );
 
   return (
     <group>
@@ -300,8 +265,9 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
           polygonOffsetUnits={1}
         />
       </mesh>
-      {/* Back + left inward-facing walls merged into 1 draw call. */}
-      <mesh geometry={wallsGeo} {...noRaycast}>
+      {/* Back wall — faces into the room (+Z). Raised so the bottom clears the floor. */}
+      <mesh position={[0, wallY, -half + 0.01]} {...noRaycast}>
+        <planeGeometry args={[SIZE, wallHeight]} />
         <meshStandardMaterial
           color={wall}
           roughness={0.75}
@@ -312,8 +278,25 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
           side={FrontSide}
         />
       </mesh>
-      {/* Top wall crown trims merged into 1 draw call. */}
-      <mesh geometry={trimGeo} {...noRaycast}>
+      {/* Left wall — faces into the room (+X). */}
+      <mesh position={[-half + 0.01, wallY, 0]} rotation={[0, Math.PI / 2, 0]} {...noRaycast}>
+        <planeGeometry args={[SIZE, wallHeight]} />
+        <meshStandardMaterial
+          color={wall}
+          roughness={0.75}
+          metalness={0}
+          emissive={wall}
+          emissiveIntensity={0.22}
+          flatShading
+          side={FrontSide}
+        />
+      </mesh>
+      <mesh position={[0, SIZE - 0.06, -half + 0.05]}>
+        <boxGeometry args={[SIZE, 0.07, 0.08]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
+      </mesh>
+      <mesh position={[-half + 0.05, SIZE - 0.06, 0]}>
+        <boxGeometry args={[0.08, 0.07, SIZE]} />
         <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
       </mesh>
     </group>
@@ -335,22 +318,13 @@ function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) 
 }
 
 function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
-  const bannerPositions = useMemo<Vec3Tuple[]>(
-    () =>
-      compact
-        ? [[-1.4, 0.05, -0.35]]
-        : [
-            [-1.4, 0.05, 0.55],
-            [-1.4, 0.05, -0.35],
-            [0.55, 0.05, -1.4],
-          ],
-    [compact],
-  );
   return (
     <group>
       <Bust theme={theme} position={[0.05, 0, -0.15]} />
       <RopeBarrier theme={theme} position={[0.05, 0, 0.5]} scale={0.75} />
-      <BannerGroup positions={bannerPositions} />
+      {!compact && <Banner theme={theme} position={[-1.4, 0.05, 0.55]} />}
+      <Banner theme={theme} position={[-1.4, 0.05, -0.35]} />
+      {!compact && <Banner theme={theme} position={[0.55, 0.05, -1.4]} />}
       <Sconce theme={theme} position={[-1.48, 1.55, 0.9]} />
       <Sconce theme={theme} position={[-0.85, 1.55, -1.48]} />
       <GlowBeam color={theme.glow} position={[0.05, 1.45, -0.15]} />
@@ -358,21 +332,14 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
   );
 }
 
-const MODERN_STRIPS: Array<{ position: Vec3Tuple; rotation?: Vec3Tuple; length?: number }> = [
-  { position: [-1.55, 1.55, 0], length: 2.2 },
-  { position: [0, 1.55, -1.55], rotation: [0, 0, Math.PI / 2], length: 2.2 },
-];
-
 function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
-  const casePositions = useMemo<Vec3Tuple[]>(
-    () => (compact ? [[1.0, 0, 0.1]] : [[1.0, 0, 0.1], [-0.8, 0, 1.0]]),
-    [compact],
-  );
   return (
     <group>
       <TrackLights theme={theme} compact={compact} />
-      <LightStripGroup color={theme.glow} strips={MODERN_STRIPS} />
-      <GlassCaseGroup theme={theme} positions={casePositions} />
+      <LightStrip color={theme.glow} position={[-1.55, 1.55, 0]} length={2.2} />
+      <LightStrip color={theme.glow} position={[0, 1.55, -1.55]} rotation={[0, 0, Math.PI / 2]} length={2.2} />
+      <GlassCase theme={theme} position={[1.0, 0, 0.1]} />
+      {!compact && <GlassCase theme={theme} position={[-0.8, 0, 1.0]} />}
       <Pedestal color="#2a2a32" height={0.36} radius={0.14} position={[0.05, 0, -0.2]} />
       <mesh position={[0.05, 0.54, -0.2]}>
         <sphereGeometry args={[0.18, 10, 8]} />

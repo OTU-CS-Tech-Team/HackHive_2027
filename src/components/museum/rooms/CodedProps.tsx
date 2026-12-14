@@ -1,18 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  BoxGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  DoubleSide,
-  SRGBColorSpace,
-  TextureLoader,
-  TorusGeometry,
-  type InstancedMesh,
-  type Texture,
-} from "three";
-import { composeMatrix, mergeStaticGeometries } from "./geometryUtils";
+import { useEffect, useState } from "react";
+import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import { GlbProp } from "./gltf";
 import type { RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
@@ -74,26 +63,21 @@ export function Plant({ theme, position }: { theme: RoomTheme; position: Vec3 })
 }
 
 export function Pedestal({ color = "#1a1a1e", height = 0.7, radius = 0.28, position = [0, 0, 0] as Vec3 }: { color?: string; height?: number; radius?: number; position?: Vec3 }) {
-  const geometry = useMemo(() => {
-    const base = new CylinderGeometry(radius * 1.15, radius * 1.2, 0.1, 8);
-    const shaft = new CylinderGeometry(radius * 0.72, radius * 0.85, height, 8);
-    const cap = new CylinderGeometry(radius, radius * 0.95, 0.08, 8);
-    const merged = mergeStaticGeometries([
-      { geometry: base, matrix: composeMatrix([0, 0.05, 0]) },
-      { geometry: shaft, matrix: composeMatrix([0, height / 2, 0]) },
-      { geometry: cap, matrix: composeMatrix([0, height, 0]) },
-    ]);
-    base.dispose();
-    shaft.dispose();
-    cap.dispose();
-    return merged;
-  }, [height, radius]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
   return (
-    <mesh position={position} geometry={geometry}>
-      <meshStandardMaterial {...mat(color, { roughness: 0.42, metalness: 0.15 })} />
-    </mesh>
+    <group position={position}>
+      <mesh position={[0, 0.05, 0]}>
+        <cylinderGeometry args={[radius * 1.15, radius * 1.2, 0.1, 8]} />
+        <meshStandardMaterial {...mat(color, { roughness: 0.4, metalness: 0.15 })} />
+      </mesh>
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[radius * 0.72, radius * 0.85, height, 8]} />
+        <meshStandardMaterial {...mat(color, { roughness: 0.45 })} />
+      </mesh>
+      <mesh position={[0, height, 0]}>
+        <cylinderGeometry args={[radius, radius * 0.95, 0.08, 8]} />
+        <meshStandardMaterial {...mat(color, { roughness: 0.35, metalness: 0.2 })} />
+      </mesh>
+    </group>
   );
 }
 
@@ -171,34 +155,33 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
   );
 }
 
-/** Symmetric round arch: two columns + semicircular crown (merged into 1 trim draw call + 1 back plane). */
+/** Symmetric round arch: two columns + semicircular crown (against a wall). */
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
   const radius = 0.52;
   const tube = 0.078;
   const columnH = 1.12;
   const trim = mat(theme.trim, { metalness: 0.55, roughness: 0.28 });
-
-  const archGeometry = useMemo(() => {
-    const baseGeo = new CylinderGeometry(tube * 1.45, tube * 1.45, 0.09, 12);
-    const colGeo = new CylinderGeometry(tube, tube, columnH, 14);
-    const crownGeo = new TorusGeometry(radius, tube, 14, 36, Math.PI);
-    const merged = mergeStaticGeometries([
-      { geometry: baseGeo, matrix: composeMatrix([-radius, 0.045, 0.02]) },
-      { geometry: baseGeo, matrix: composeMatrix([radius, 0.045, 0.02]) },
-      { geometry: colGeo, matrix: composeMatrix([-radius, columnH / 2, 0.02]) },
-      { geometry: colGeo, matrix: composeMatrix([radius, columnH / 2, 0.02]) },
-      { geometry: crownGeo, matrix: composeMatrix([0, columnH, 0.02]) },
-    ]);
-    baseGeo.dispose();
-    colGeo.dispose();
-    crownGeo.dispose();
-    return merged;
-  }, []);
-  useEffect(() => () => archGeometry.dispose(), [archGeometry]);
-
   return (
     <group position={position} rotation={rotation}>
-      <mesh geometry={archGeometry}>
+      <mesh position={[-radius, 0.045, 0.02]}>
+        <cylinderGeometry args={[tube * 1.45, tube * 1.45, 0.09, 12]} />
+        <meshStandardMaterial {...trim} />
+      </mesh>
+      <mesh position={[radius, 0.045, 0.02]}>
+        <cylinderGeometry args={[tube * 1.45, tube * 1.45, 0.09, 12]} />
+        <meshStandardMaterial {...trim} />
+      </mesh>
+      <mesh position={[-radius, columnH / 2, 0.02]}>
+        <cylinderGeometry args={[tube, tube, columnH, 14]} />
+        <meshStandardMaterial {...trim} />
+      </mesh>
+      <mesh position={[radius, columnH / 2, 0.02]}>
+        <cylinderGeometry args={[tube, tube, columnH, 14]} />
+        <meshStandardMaterial {...trim} />
+      </mesh>
+      {/* Half-torus in XY: upper semicircle joining both columns. */}
+      <mesh position={[0, columnH, 0.02]} rotation={[0, 0, 0]}>
+        <torusGeometry args={[radius, tube, 14, 36, Math.PI]} />
         <meshStandardMaterial {...trim} />
       </mesh>
       <mesh position={[0, columnH * 0.5, -0.02]}>
@@ -209,61 +192,14 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   );
 }
 
-/** Instanced banners: 2 draw calls total (cloth + trim) regardless of banner count. */
-export function BannerGroup({ positions }: { positions: Vec3[] }) {
-  const clothRef = useRef<InstancedMesh>(null);
-  const trimRef = useRef<InstancedMesh>(null);
-  const cloth = "#1b2a4a";
-  const trimColor = "#e8e0d0";
-
-  const { clothGeo, trimGeo } = useMemo(() => {
-    const main = new BoxGeometry(0.72, 1.4, 0.05);
-    const tip = new BoxGeometry(0.32, 0.32, 0.04);
-    const cGeo = mergeStaticGeometries([
-      { geometry: main, matrix: composeMatrix([0, 0.72, 0.04]) },
-      { geometry: tip, matrix: composeMatrix([0, 0.05, 0.04], [0, 0, Math.PI / 4]) },
-    ]);
-    main.dispose();
-    tip.dispose();
-
-    const emblem = new BoxGeometry(0.26, 0.55, 0.02);
-    const bar = new BoxGeometry(0.78, 0.09, 0.09);
-    const rail = new BoxGeometry(0.04, 1.4, 0.04);
-    const tGeo = mergeStaticGeometries([
-      { geometry: emblem, matrix: composeMatrix([0, 0.9, 0.07]) },
-      { geometry: bar, matrix: composeMatrix([0, 1.42, 0.02]) },
-      { geometry: rail, matrix: composeMatrix([-0.34, 0.72, 0.05]) },
-      { geometry: rail, matrix: composeMatrix([0.34, 0.72, 0.05]) },
-    ]);
-    emblem.dispose();
-    bar.dispose();
-    rail.dispose();
-    return { clothGeo: cGeo, trimGeo: tGeo };
-  }, []);
-
-  useEffect(
-    () => () => {
-      clothGeo.dispose();
-      trimGeo.dispose();
-    },
-    [clothGeo, trimGeo],
-  );
-
-  useLayoutEffect(() => {
-    for (let i = 0; i < positions.length; i += 1) {
-      const m = composeMatrix(positions[i]);
-      clothRef.current?.setMatrixAt(i, m);
-      trimRef.current?.setMatrixAt(i, m);
-    }
-    if (clothRef.current) clothRef.current.instanceMatrix.needsUpdate = true;
-    if (trimRef.current) trimRef.current.instanceMatrix.needsUpdate = true;
-  }, [positions]);
-
-  if (positions.length === 0) return null;
-
+export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  /** Navy fabric — darker than `theme.walls` so it still reads on the classic room. */
+  const cloth = theme.style === "classic" ? "#1b2a4a" : "#1b2a4a";
+  const trim = "#e8e0d0";
   return (
-    <group>
-      <instancedMesh ref={clothRef} args={[clothGeo, undefined, positions.length]}>
+    <group position={position}>
+      <mesh position={[0, 0.72, 0.04]}>
+        <boxGeometry args={[0.72, 1.4, 0.05]} />
         <meshStandardMaterial
           color={cloth}
           emissive={cloth}
@@ -272,17 +208,30 @@ export function BannerGroup({ positions }: { positions: Vec3[] }) {
           metalness={0.04}
           flatShading
         />
-      </instancedMesh>
-      <instancedMesh ref={trimRef} args={[trimGeo, undefined, positions.length]}>
-        <meshStandardMaterial {...mat(trimColor, { metalness: 0.25, roughness: 0.5 })} />
-      </instancedMesh>
+      </mesh>
+      <mesh position={[0, 0.9, 0.07]}>
+        <boxGeometry args={[0.26, 0.55, 0.02]} />
+        <meshStandardMaterial {...mat(trim)} />
+      </mesh>
+      <mesh position={[0, 1.42, 0.02]}>
+        <boxGeometry args={[0.78, 0.09, 0.09]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.35, roughness: 0.45 })} />
+      </mesh>
+      {/* Side rails + tip so the banner silhouette reads against the wall */}
+      <mesh position={[-0.34, 0.72, 0.05]}>
+        <boxGeometry args={[0.04, 1.4, 0.04]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
+      </mesh>
+      <mesh position={[0.34, 0.72, 0.05]}>
+        <boxGeometry args={[0.04, 1.4, 0.04]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
+      </mesh>
+      <mesh position={[0, 0.05, 0.04]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.32, 0.32, 0.04]} />
+        <meshStandardMaterial color={cloth} emissive={cloth} emissiveIntensity={0.1} roughness={0.72} flatShading />
+      </mesh>
     </group>
   );
-}
-
-export function Banner({ position }: { theme: RoomTheme; position: Vec3 }) {
-  const positions = useMemo<Vec3[]>(() => [position], [position]);
-  return <BannerGroup positions={positions} />;
 }
 
 export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
@@ -309,102 +258,16 @@ export function LightStrip({ color, position, rotation, length = 1.6 }: { color:
   );
 }
 
-/** Merge multiple neon strips sharing one color into a single draw call. */
-export function LightStripGroup({
-  color,
-  strips,
-}: {
-  color: string;
-  strips: Array<{ position: Vec3; rotation?: Vec3; length?: number }>;
-}) {
-  const geometry = useMemo(() => {
-    const parts = strips.map((s) => {
-      const geo = new BoxGeometry(0.04, s.length ?? 1.6, 0.04);
-      return { geometry: geo, matrix: composeMatrix(s.position, s.rotation) };
-    });
-    const merged = mergeStaticGeometries(parts);
-    for (const p of parts) p.geometry.dispose();
-    return merged;
-  }, [strips]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-
+export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} roughness={0.3} flatShading />
-    </mesh>
-  );
-}
-
-/** Instanced glass display cases: 5 draw calls total across all cases in a room. */
-export function GlassCaseGroup({ theme, positions }: { theme: RoomTheme; positions: Vec3[] }) {
-  const frameRef = useRef<InstancedMesh>(null);
-  const glassRef = useRef<InstancedMesh>(null);
-  const postsRef = useRef<InstancedMesh>(null);
-  const rimRef = useRef<InstancedMesh>(null);
-  const itemRef = useRef<InstancedMesh>(null);
-
-  const geos = useMemo(() => {
-    const base = new BoxGeometry(0.48, 0.1, 0.36);
-    const lid = new BoxGeometry(0.48, 0.05, 0.36);
-    const frameGeo = mergeStaticGeometries([
-      { geometry: base, matrix: composeMatrix([0, 0.05, 0]) },
-      { geometry: lid, matrix: composeMatrix([0, 0.88, 0]) },
-    ]);
-    base.dispose();
-    lid.dispose();
-
-    const glassGeo = new BoxGeometry(0.44, 0.76, 0.32);
-    glassGeo.translate(0, 0.48, 0);
-
-    const post = new BoxGeometry(0.025, 0.76, 0.025);
-    const postsGeo = mergeStaticGeometries([
-      { geometry: post, matrix: composeMatrix([-0.22, 0.48, 0]) },
-      { geometry: post, matrix: composeMatrix([0.22, 0.48, 0]) },
-    ]);
-    post.dispose();
-
-    const rimGeo = new BoxGeometry(0.5, 0.02, 0.38);
-    rimGeo.translate(0, 0.92, 0);
-
-    const itemGeo = new BoxGeometry(0.12, 0.12, 0.12);
-    itemGeo.translate(0, 0.32, 0);
-
-    return { frameGeo, glassGeo, postsGeo, rimGeo, itemGeo };
-  }, []);
-
-  useEffect(
-    () => () => {
-      geos.frameGeo.dispose();
-      geos.glassGeo.dispose();
-      geos.postsGeo.dispose();
-      geos.rimGeo.dispose();
-      geos.itemGeo.dispose();
-    },
-    [geos],
-  );
-
-  useLayoutEffect(() => {
-    for (let i = 0; i < positions.length; i += 1) {
-      const m = composeMatrix(positions[i]);
-      frameRef.current?.setMatrixAt(i, m);
-      glassRef.current?.setMatrixAt(i, m);
-      postsRef.current?.setMatrixAt(i, m);
-      rimRef.current?.setMatrixAt(i, m);
-      itemRef.current?.setMatrixAt(i, m);
-    }
-    for (const ref of [frameRef, glassRef, postsRef, rimRef, itemRef]) {
-      if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [positions]);
-
-  if (positions.length === 0) return null;
-
-  return (
-    <group>
-      <instancedMesh ref={frameRef} args={[geos.frameGeo, undefined, positions.length]}>
+    <group position={position}>
+      <mesh position={[0, 0.05, 0]}>
+        <boxGeometry args={[0.48, 0.1, 0.36]} />
         <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55, roughness: 0.35 })} />
-      </instancedMesh>
-      <instancedMesh ref={glassRef} args={[geos.glassGeo, undefined, positions.length]}>
+      </mesh>
+      {/* Frosted glass body — bright enough to read against black walls */}
+      <mesh position={[0, 0.48, 0]}>
+        <boxGeometry args={[0.44, 0.76, 0.32]} />
         <meshStandardMaterial
           color="#f0f7fc"
           transparent
@@ -415,23 +278,28 @@ export function GlassCaseGroup({ theme, positions }: { theme: RoomTheme; positio
           emissiveIntensity={0.45}
           flatShading
         />
-      </instancedMesh>
-      <instancedMesh ref={postsRef} args={[geos.postsGeo, undefined, positions.length]}>
-        <meshStandardMaterial {...mat("#d0d8e0", { metalness: 0.5, roughness: 0.3, emissive: theme.glow, emissiveIntensity: 0.35 })} />
-      </instancedMesh>
-      <instancedMesh ref={rimRef} args={[geos.rimGeo, undefined, positions.length]}>
+      </mesh>
+      {([-0.22, 0.22] as const).map((x) => (
+        <mesh key={`post-${x}`} position={[x, 0.48, 0]}>
+          <boxGeometry args={[0.025, 0.76, 0.025]} />
+          <meshStandardMaterial {...mat("#d0d8e0", { metalness: 0.5, roughness: 0.3, emissive: theme.glow, emissiveIntensity: 0.35 })} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.88, 0]}>
+        <boxGeometry args={[0.48, 0.05, 0.36]} />
+        <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55 })} />
+      </mesh>
+      {/* Neon rim on the lid */}
+      <mesh position={[0, 0.92, 0]}>
+        <boxGeometry args={[0.5, 0.02, 0.38]} />
         <meshStandardMaterial color={theme.glow} emissive={theme.glow} emissiveIntensity={1.4} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={itemRef} args={[geos.itemGeo, undefined, positions.length]}>
+      </mesh>
+      <mesh position={[0, 0.32, 0]}>
+        <boxGeometry args={[0.12, 0.12, 0.12]} />
         <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.7 })} />
-      </instancedMesh>
+      </mesh>
     </group>
   );
-}
-
-export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const positions = useMemo<Vec3[]>(() => [position], [position]);
-  return <GlassCaseGroup theme={theme} positions={positions} />;
 }
 
 function paintingTexture(painting: RoomPainting, theme: RoomTheme) {
