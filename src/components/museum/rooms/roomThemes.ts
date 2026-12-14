@@ -18,12 +18,12 @@ export type RoomTheme = {
   style: "grand" | "classic" | "modern";
 };
 
-/** Year → look mapping follows Figma frame names (reviewed). */
+/** Year → look mapping follows Figma frame names (ordered newest to oldest). */
 export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
   2024: {
     year: 2024,
     label: "HackHive 2024 — Grand Hall",
-    slot: "topLeft",
+    slot: "bottom",
     walls: "#421118",
     floor: "#1c1716",
     trim: "#c69e35",
@@ -39,7 +39,7 @@ export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
   2026: {
     year: 2026,
     label: "HackHive 2026 — Modern Gallery",
-    slot: "topRight",
+    slot: "topLeft",
     walls: "#15161a",
     floor: "#30343e",
     trim: "#9c7a48",
@@ -55,7 +55,7 @@ export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
   2025: {
     year: 2025,
     label: "HackHive 2025 — Classic Museum",
-    slot: "bottom",
+    slot: "topRight",
     walls: "#1f2738",
     floor: "#afa08a",
     trim: "#c49e3a",
@@ -80,7 +80,8 @@ export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string;
   bottom: { left: "20.0%", top: "40.0%", width: "56.0%", height: "54.0%" },
 };
 
-export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
+/** Newest-to-oldest order: top-left (2026), top-right (2025), bottom (2024). */
+export const ROOM_ORDER: MuseumYear[] = [2026, 2025, 2024];
 
 /**
  * Honeycomb of equal-size isometric cutaway cubes (Figma 23:4).
@@ -93,8 +94,8 @@ export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
  *
  * Grid pitch equals the room size so silhouettes **touch** (zero gap, zero
  * interior overlap) — a tight honeycomb:
- *   - Row 1: 2024 left, 2026 right — shared vertical edge (Δsx = hex width).
- *   - Row 2: 2025 centred under that edge (Δsx = hex width / 2).
+ *   - Row 1: 2026 left, 2025 right — shared vertical edge (Δsx = hex width).
+ *   - Row 2: 2024 centred under that edge (Δsx = hex width / 2).
  *   - Row pitch = `P·(1+√2)` (iso-cube face-adjacent step; analogue of
  *     regular-hex `0.75 × hex height`).
  *
@@ -106,13 +107,13 @@ export const ROOM_HEX_PITCH = ROOM_CUBE;
 const P = ROOM_HEX_PITCH;
 
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  /** Back-left — right vertical edge is the shared seam. */
-  2024: { position: [-P / 2, 0, P / 2], scale: 1 },
-  /** Back-right — left vertical edge is the same shared seam. */
-  2026: { position: [P / 2, 0, -P / 2], scale: 1 },
+  /** Top-left — right vertical edge is the shared seam. */
+  2026: { position: [-P / 2, 0, P / 2], scale: 1 },
+  /** Top-right — left vertical edge is the same shared seam. */
+  2025: { position: [P / 2, 0, -P / 2], scale: 1 },
   /**
-   * Front — SE neighbour in xz, sunk by P for equal view-depth.
-   * Upper slanted edges sit flush on 2024’s lower-right and 2026’s lower-left.
+   * Bottom — SE neighbour in xz, sunk by P for equal view-depth.
+   * Upper slanted edges sit flush on 2026’s lower-right and 2025’s lower-left.
    */
-  2025: { position: [P / 2, -P, P / 2], scale: 1 },
+  2024: { position: [P / 2, -P, P / 2], scale: 1 },
 };

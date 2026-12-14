@@ -46,11 +46,14 @@ const sample: ArchiveCollection[] = [
 ];
 
 describe("museum room helpers", () => {
-  it("maps years to the reviewed Figma looks", () => {
+  it("maps years to the reviewed looks ordered newest to oldest", () => {
     expect(ROOM_THEMES[2024].style).toBe("grand");
     expect(ROOM_THEMES[2025].style).toBe("classic");
     expect(ROOM_THEMES[2026].style).toBe("modern");
-    expect(ROOM_ORDER).toEqual([2024, 2026, 2025]);
+    expect(ROOM_THEMES[2026].slot).toBe("topLeft");
+    expect(ROOM_THEMES[2025].slot).toBe("topRight");
+    expect(ROOM_THEMES[2024].slot).toBe("bottom");
+    expect(ROOM_ORDER).toEqual([2026, 2025, 2024]);
   });
 
   it("builds a year banner plus up to three preview projects", () => {
@@ -90,29 +93,29 @@ describe("museum room helpers", () => {
   });
 
   it("tiles the three rooms as an isometric honeycomb (shared hex edges)", () => {
-    const a = ROOM_WORLD[2024].position;
-    const b = ROOM_WORLD[2026].position;
-    const c = ROOM_WORLD[2025].position;
+    const a = ROOM_WORLD[2026].position;
+    const b = ROOM_WORLD[2025].position;
+    const c = ROOM_WORLD[2024].position;
     const P = ROOM_HEX_PITCH;
     expect(P).toBe(ROOM_CUBE);
-    // Same screen row for 2024/2026 (iso: x+z constant); 2025 one honeycomb step south.
+    // Same screen row for 2026/2025 (iso: x+z constant); 2024 one honeycomb step south.
     expect(a[0] + a[2]).toBeCloseTo(b[0] + b[2], 5);
     expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + P, 5);
     // Horizontally centred under the shared edge (iso: x−z = 0).
     expect(c[0] - c[2]).toBeCloseTo(0, 5);
     expect((a[0] - a[2] + (b[0] - b[2])) / 2).toBeCloseTo(0, 5);
-    // Equal view-depth — no room in front of another (2025 sunk by P).
+    // Equal view-depth — no room in front of another (2024 sunk by P).
     expect(a[0] + a[1] + a[2]).toBeCloseTo(b[0] + b[1] + b[2], 5);
     expect(c[0] + c[1] + c[2]).toBeCloseTo(a[0] + a[1] + a[2], 5);
     expect(c[1]).toBeCloseTo(-P, 5);
-    // Screen-space honeycomb: Δsx = hex width; 2025 at half-width.
+    // Screen-space honeycomb: Δsx = hex width; 2024 at half-width.
     const hexW = 2 * P;
-    const c24 = projectIsoXYZ(a[0], a[1], a[2]);
-    const c26 = projectIsoXYZ(b[0], b[1], b[2]);
-    const c25 = projectIsoXYZ(c[0], c[1], c[2]);
-    expect(c26.x - c24.x).toBeCloseTo(hexW, 5);
-    expect(c25.x).toBeCloseTo((c24.x + c26.x) / 2, 5);
-    expect(c24.y - c25.y).toBeCloseTo(P * (1 + Math.SQRT2), 5);
+    const c26 = projectIsoXYZ(a[0], a[1], a[2]);
+    const c25 = projectIsoXYZ(b[0], b[1], b[2]);
+    const c24 = projectIsoXYZ(c[0], c[1], c[2]);
+    expect(c25.x - c26.x).toBeCloseTo(hexW, 5);
+    expect(c24.x).toBeCloseTo((c26.x + c25.x) / 2, 5);
+    expect(c26.y - c24.y).toBeCloseTo(P * (1 + Math.SQRT2), 5);
   });
 
   it("keeps raw room silhouette hexes touching without interior overlap", () => {
@@ -126,15 +129,15 @@ describe("museum room helpers", () => {
         return [year, pts];
       }),
     ) as Record<(typeof ROOM_ORDER)[number], { x: number; y: number }[]>;
-    // 2024 right edge x === 2026 left edge x (same vertical seam).
-    const maxX24 = Math.max(...polys[2024].map((p) => p.x));
-    const minX26 = Math.min(...polys[2026].map((p) => p.x));
-    expect(maxX24).toBeCloseTo(minX26, 5);
-    expect(maxX24).toBeCloseTo(0, 5);
-    // 2025 top vertex meets the bottom of that shared edge.
-    const top25 = polys[2025].reduce((best, p) => (p.y > best.y ? p : best));
-    expect(top25.x).toBeCloseTo(0, 5);
-    expect(top25.y).toBeCloseTo(0, 5);
+    // 2026 right edge x === 2025 left edge x (same vertical seam).
+    const maxX26 = Math.max(...polys[2026].map((p) => p.x));
+    const minX25 = Math.min(...polys[2025].map((p) => p.x));
+    expect(maxX26).toBeCloseTo(minX25, 5);
+    expect(maxX26).toBeCloseTo(0, 5);
+    // 2024 top vertex meets the bottom of that shared edge.
+    const top24 = polys[2024].reduce((best, p) => (p.y > best.y ? p : best));
+    expect(top24.x).toBeCloseTo(0, 5);
+    expect(top24.y).toBeCloseTo(0, 5);
 
     const all = ROOM_ORDER.flatMap((year) => polys[year]);
     let minX = Infinity;
@@ -194,6 +197,13 @@ describe("museum room helpers", () => {
     const c24 = centroid(2024);
     const c25 = centroid(2025);
     const c26 = centroid(2026);
+    // Newest-to-oldest cell placement: 2026 top-left, 2025 top-right, 2024 bottom.
+    expect(c26.x).toBeLessThan(50);
+    expect(c26.y).toBeLessThan(50);
+    expect(c25.x).toBeGreaterThan(50);
+    expect(c25.y).toBeLessThan(50);
+    expect(c24.x).toBeCloseTo(50, 1);
+    expect(c24.y).toBeGreaterThan(50);
     const seamProbe = (
       aLabel: (typeof ROOM_ORDER)[number],
       a: { x: number; y: number },
