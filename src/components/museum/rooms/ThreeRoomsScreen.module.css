@@ -1,8 +1,8 @@
 .screen {
   --museum-lime: #d1e933;
   --museum-ink: #0a0a0c;
-  --museum-chrome-top: clamp(56px, 7.5%, 72px);
-  --museum-chrome-bottom: clamp(82px, 11.5%, 110px);
+  --museum-chrome-top: clamp(50px, 6.5%, 66px);
+  --museum-chrome-bottom: clamp(78px, 10%, 98px);
   position: relative;
   z-index: 2;
   isolation: isolate;
@@ -318,8 +318,8 @@
 
 @media (max-width: 900px) {
   .screen {
-    --museum-chrome-top: clamp(40px, 6%, 56px);
-    --museum-chrome-bottom: clamp(84px, 12%, 110px);
+    --museum-chrome-top: clamp(46px, 6%, 60px);
+    --museum-chrome-bottom: clamp(86px, 11%, 106px);
   }
 
   .stage {
@@ -339,26 +339,35 @@
   }
 
   .creditsWrap {
-    bottom: clamp(68px, 10%, 92px);
-    right: 0.75rem;
+    bottom: clamp(68px, 9.5%, 88px);
+    right: 0.85rem;
   }
 
   .hint {
-    bottom: clamp(44px, 6.5%, 60px);
+    bottom: clamp(40px, 5.5%, 54px);
   }
 
   .marqueeBottom {
-    bottom: clamp(8px, 1.5%, 14px);
+    bottom: clamp(10px, 1.5%, 14px);
   }
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
   .screen {
     --museum-chrome-top: 44px;
-    --museum-chrome-bottom: 96px;
+    --museum-chrome-bottom: 92px;
   }
 
   .marqueeTop {
-    top: 0.4rem;
+    top: 0.5rem;
+  }
+
+  .creditsWrap {
+    bottom: 66px;
+    right: 0.75rem;
+  }
+
+  .hint {
+    bottom: 36px;
   }
 }

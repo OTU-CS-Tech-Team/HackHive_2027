@@ -610,11 +610,49 @@ export function FakeReflection({ color, opacity = 0.14 }: { color: string; opaci
   );
 }
 
-export function GlowBeam({ color, position, rotation }: { color: string; position: Vec3; rotation?: Vec3 }) {
+function createBeamGradientTexture(): CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "rgba(255,255,255,0)");
+  grad.addColorStop(0.18, "rgba(255,255,255,0.75)");
+  grad.addColorStop(0.65, "rgba(255,255,255,0.38)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 16, 128);
+  const tex = new CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function GlowBeam({
+  color,
+  position,
+  rotation,
+  opacity = 0.18,
+}: {
+  color: string;
+  position: Vec3;
+  rotation?: Vec3;
+  opacity?: number;
+}) {
+  const map = useMemo(() => createBeamGradientTexture(), []);
+  useEffect(() => () => map?.dispose(), [map]);
   return (
     <mesh position={position} rotation={rotation}>
-      <coneGeometry args={[0.32, 1.1, 8, 1, true]} />
-      <meshBasicMaterial color={color} transparent opacity={0.14} depthWrite={false} side={DoubleSide} />
+      <coneGeometry args={[0.38, 1.35, 28, 1, true]} />
+      <meshBasicMaterial
+        color={color}
+        map={map}
+        transparent
+        opacity={opacity}
+        depthWrite={false}
+        side={DoubleSide}
+      />
     </mesh>
   );
 }

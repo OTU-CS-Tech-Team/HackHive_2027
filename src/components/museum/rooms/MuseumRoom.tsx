@@ -106,10 +106,10 @@ export function MuseumRoom({
             theme.style === "modern"
               ? "#e4ebf5"
               : theme.style === "grand"
-                ? "#e0b84a"
+                ? "#f0ca62"
                 : "#fff4e0"
           }
-          opacity={theme.style === "modern" ? 0.18 : theme.style === "grand" ? 0.12 : 0.16}
+          opacity={(theme.style === "modern" ? 0.18 : theme.style === "grand" ? 0.14 : 0.16) + (lifted ? 0.08 : 0)}
         />
 
         <Bench theme={theme} position={[0, 0, 1.18]} compact={compact} />
@@ -131,9 +131,9 @@ export function MuseumRoom({
           );
         })}
 
-        {theme.style === "grand" && <GrandProps theme={theme} compact={compact} />}
-        {theme.style === "classic" && <ClassicProps theme={theme} compact={compact} />}
-        {theme.style === "modern" && <ModernProps theme={theme} compact={compact} />}
+        {theme.style === "grand" && <GrandProps theme={theme} compact={compact} lifted={lifted} />}
+        {theme.style === "classic" && <ClassicProps theme={theme} compact={compact} lifted={lifted} />}
+        {theme.style === "modern" && <ModernProps theme={theme} compact={compact} lifted={lifted} />}
 
         {children}
       </group>
@@ -142,16 +142,15 @@ export function MuseumRoom({
 }
 
 /**
- * Bevelled hex frame — thin tubes along the 6 silhouette edges (~3–6 CSS px
- * at selection framing). Near-black, slightly above the page background so
- * shared seams read as clean borders.
+ * Bevelled hex frame — uniform tubes + corner miter spheres along all 6 silhouette
+ * edges so every corner and shared seam reads with consistent thickness.
  */
 function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
-  const segments = useMemo(() => {
-    const corners = isoCubeHexCornerTuples(SIZE);
+  const { corners, segments } = useMemo(() => {
+    const pts = isoCubeHexCornerTuples(SIZE);
     const yAxis = new Vector3(0, 1, 0);
-    return corners.map((a, i) => {
-      const b = corners[(i + 1) % corners.length];
+    const segs = pts.map((a, i) => {
+      const b = pts[(i + 1) % pts.length];
       const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
       const len = dir.length() || 1;
       dir.multiplyScalar(1 / len);
@@ -163,20 +162,49 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
       ];
       return { key: i, mid, len, quat };
     });
+    return { corners: pts, segments: segs };
   }, []);
-  /** ~4–5px at ~80–85% cluster fill on 1440-wide canvases. */
-  const radius = 0.032;
-  const color = glow > 0 ? accent : "#3e3e44";
+  const active = glow > 0;
+  const radius = active ? 0.036 : 0.033;
+  const haloRadius = 0.06;
+  const color = active ? accent : "#43434a";
+  const order = active ? 6 : 2;
   return (
     <group>
+      {active
+        ? segments.map((seg) => (
+            <mesh key={`halo-${seg.key}`} position={seg.mid} quaternion={seg.quat} renderOrder={order - 1}>
+              <cylinderGeometry args={[haloRadius, haloRadius, seg.len, 12]} />
+              <meshBasicMaterial
+                color={color}
+                toneMapped={false}
+                transparent
+                opacity={0.24}
+                depthWrite={false}
+              />
+            </mesh>
+          ))
+        : null}
       {segments.map((seg) => (
-        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={2}>
-          <cylinderGeometry args={[radius, radius, seg.len, 6]} />
+        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={order}>
+          <cylinderGeometry args={[radius, radius, seg.len, 12]} />
           <meshBasicMaterial
             color={color}
             toneMapped={false}
-            transparent={glow > 0}
-            opacity={glow > 0 ? 0.7 + glow * 0.3 : 1}
+            transparent={active}
+            opacity={active ? 0.96 : 1}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+      {corners.map((pt, i) => (
+        <mesh key={`c-${i}`} position={pt} renderOrder={order}>
+          <sphereGeometry args={[radius, 12, 10]} />
+          <meshBasicMaterial
+            color={color}
+            toneMapped={false}
+            transparent={active}
+            opacity={active ? 0.96 : 1}
             depthWrite={false}
           />
         </mesh>
@@ -293,19 +321,19 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
           side={FrontSide}
         />
       </mesh>
-      <mesh position={[0, SIZE - 0.06, -half + 0.05]}>
-        <boxGeometry args={[SIZE, 0.07, 0.08]} />
+      <mesh position={[0, SIZE - 0.06, -half + 0.055]}>
+        <boxGeometry args={[SIZE - 0.08, 0.07, 0.07]} />
         <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
       </mesh>
-      <mesh position={[-half + 0.05, SIZE - 0.06, 0]}>
-        <boxGeometry args={[0.08, 0.07, SIZE]} />
+      <mesh position={[-half + 0.055, SIZE - 0.06, 0]}>
+        <boxGeometry args={[0.07, 0.07, SIZE - 0.08]} />
         <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
       </mesh>
     </group>
   );
 }
 
-function GrandProps({ theme }: { theme: RoomTheme; compact: boolean }) {
+function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lifted: boolean }) {
   return (
     <group>
       {/* Centered on back wall (−Z) between the two flanking paintings */}
@@ -313,12 +341,12 @@ function GrandProps({ theme }: { theme: RoomTheme; compact: boolean }) {
       <Trophy theme={theme} position={[0.05, 0, -0.05]} />
       <RopeBarrier theme={theme} position={[0.05, 0, 0.58]} scale={0.72} />
       <Chandelier theme={theme} position={[-0.86, 3.06, -0.86]} />
-      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.05]} />
+      <GlowBeam color="#f2cf66" position={[0.05, 1.56, -0.05]} opacity={lifted ? 0.28 : 0.18} />
     </group>
   );
 }
 
-function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
+function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: boolean; lifted: boolean }) {
   return (
     <group>
       <Bust theme={theme} position={[0.05, 0, -0.08]} />
@@ -328,12 +356,12 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
       <Banner theme={theme} position={[0, 0.86, -1.53]} rotation={[0, 0, 0]} />
       {!compact && <Sconce theme={theme} position={[-1.5, 2.38, 0]} rotation={[0, Math.PI / 2, 0]} />}
       {!compact && <Sconce theme={theme} position={[0, 2.38, -1.5]} rotation={[0, 0, 0]} />}
-      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.08]} />
+      <GlowBeam color="#dce8ff" position={[0.05, 1.62, -0.08]} opacity={lifted ? 0.25 : 0.16} />
     </group>
   );
 }
 
-function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
+function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: boolean; lifted: boolean }) {
   return (
     <group>
       <TrackLights theme={theme} compact={compact} />
@@ -345,9 +373,9 @@ function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean })
       <Pedestal color="#262830" height={0.48} radius={0.18} position={[0.05, 0, -0.08]} />
       <mesh position={[0.05, 0.72, -0.08]}>
         <sphereGeometry args={[0.23, 18, 14]} />
-        <meshStandardMaterial color="#eef3fa" metalness={0.48} roughness={0.2} emissive={theme.glow} emissiveIntensity={0.62} />
+        <meshStandardMaterial color="#eef3fa" metalness={0.48} roughness={0.2} emissive={theme.glow} emissiveIntensity={lifted ? 0.8 : 0.62} />
       </mesh>
-      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.08]} />
+      <GlowBeam color="#eef4ff" position={[0.05, 1.62, -0.08]} opacity={lifted ? 0.26 : 0.17} />
     </group>
   );
 }

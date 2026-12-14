@@ -38,19 +38,18 @@ export type RoomsCanvasProps = {
   className?: string;
 };
 
-/** Slack for hover lift / outline — rooms themselves tile flush (no floor discs). */
-const ROOM_PAD = 0.12;
+/** Slack above apex so hover lift (0.2) + bevel halo never clips the frustum. */
+const ROOM_PAD = 0.28;
 /**
- * Landscape / square: painted hex hull fills ~80–85% of the limiting axis.
+ * Landscape / square: painted hex hull fills ~84% of the limiting axis.
  */
-const CLUSTER_FILL = 0.83;
+const CLUSTER_FILL = 0.84;
 /**
- * Portrait: fit by width at the same ~80–85% band (margins on 390 / 360 too).
- * Height letterboxes so phones never clip left/right.
+ * Portrait: fit by width at ~87% for crisp phone readability with clean side margins.
  */
-const PORTRAIT_WIDTH_FILL = 0.83;
-/** Nudge frustum midY so the painted hull centres in portrait (negative = lift). */
-const MID_Y_NUDGE = -0.02;
+const PORTRAIT_WIDTH_FILL = 0.87;
+/** Neutral vertical center inside .canvasArea so top & bottom margins balance. */
+const MID_Y_NUDGE = 0;
 
 /**
  * World-space corners of the painted honeycomb hull (each room’s iso-cube
@@ -65,8 +64,9 @@ export function clusterHullCorners(): Vector3[] {
     for (const [lx, ly, lz] of isoCubeHexCornerTuples(size)) {
       corners.push(new Vector3(p[0] + lx, p[1] + ly, p[2] + lz));
     }
-    // Small pad so hover lift / outline stays inside the frustum.
+    // Symmetric pad so hover lift stays inside the frustum without shifting rest midY upward.
     corners.push(new Vector3(p[0], p[1] + size + ROOM_PAD, p[2]));
+    corners.push(new Vector3(p[0], p[1] - ROOM_PAD, p[2]));
   }
   return corners;
 }
@@ -91,7 +91,7 @@ export default function RoomsCanvas({
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
-  const dpr = compact ? ([1, 1.25] as [number, number]) : ([1, 1.6] as [number, number]);
+  const dpr: [number, number] = [1, 2];
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -116,7 +116,7 @@ export default function RoomsCanvas({
     <div ref={wrapRef} className={className} style={{ width: "100%", height: "100%" }}>
       <Canvas
         dpr={dpr}
-        gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
+        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         orthographic
         camera={{ position: [10, 10, 10], near: 0.1, far: 80, zoom: 48 }}
         frameloop={visible ? "demand" : "never"}
@@ -134,9 +134,9 @@ export default function RoomsCanvas({
       >
         <FitCamera />
         <InvalidateOnHover hoveredYear={hoveredYear} />
-        <ambientLight intensity={1.05} color="#fff6ea" />
-        <directionalLight position={[5, 12, 6]} intensity={1.55} color="#fffaf0" />
-        <hemisphereLight args={["#d4e0f2", "#3a2418", 0.65]} />
+        <ambientLight intensity={1.12} color="#fff8f0" />
+        <directionalLight position={[6, 13, 7]} intensity={1.55} color="#fffaf2" />
+        <hemisphereLight args={["#dce6f5", "#3d2a20", 0.72]} />
         {ROOM_ORDER.map((year) => {
           const place = ROOM_WORLD[year];
           return (
