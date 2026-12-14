@@ -221,9 +221,9 @@ function OrnateFrame({
   const metal = {
     color,
     metalness: 0.9,
-    roughness: glow ? 0.16 : 0.24,
+    roughness: glow ? 0.12 : 0.24,
     emissive: glow ? color : "#000000",
-    emissiveIntensity: glow ? 0.35 : 0,
+    emissiveIntensity: glow ? 0.7 : 0,
   };
 
   return (
@@ -354,7 +354,7 @@ function NamePlaque({
     if (typeof document === "undefined") return null;
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
-    canvas.height = 220;
+    canvas.height = 260;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.fillStyle = "#16120e";
@@ -363,11 +363,42 @@ function NamePlaque({
     ctx.lineWidth = 8;
     ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
     ctx.fillStyle = "#f7efd8";
-    ctx.font = '700 78px Georgia, "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const label = title.length > 24 ? `${title.slice(0, 23)}…` : title;
-    ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 4);
+    const maxWidth = canvas.width - 72;
+    // Shrink until the title fits on one line, or wrap to two lines.
+    let fontSize = 78;
+    let lines: string[] = [title];
+    while (fontSize >= 42) {
+      ctx.font = `700 ${fontSize}px Georgia, "Times New Roman", serif`;
+      if (ctx.measureText(title).width <= maxWidth) {
+        lines = [title];
+        break;
+      }
+      const words = title.split(/\s+/);
+      if (words.length > 1) {
+        let best: string[] | null = null;
+        for (let i = 1; i < words.length; i++) {
+          const a = words.slice(0, i).join(" ");
+          const b = words.slice(i).join(" ");
+          if (ctx.measureText(a).width <= maxWidth && ctx.measureText(b).width <= maxWidth) {
+            best = [a, b];
+            break;
+          }
+        }
+        if (best) {
+          lines = best;
+          break;
+        }
+      }
+      fontSize -= 4;
+    }
+    ctx.font = `700 ${fontSize}px Georgia, "Times New Roman", serif`;
+    const lineH = fontSize * 1.15;
+    const startY = canvas.height / 2 - ((lines.length - 1) * lineH) / 2;
+    lines.forEach((line, index) => {
+      ctx.fillText(line, canvas.width / 2, startY + index * lineH);
+    });
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.minFilter = LinearFilter;
@@ -379,7 +410,7 @@ function NamePlaque({
   useEffect(() => () => texture?.dispose(), [texture]);
 
   const plaqueW = Math.min(Math.max(width * 0.92, 1.05), 1.7);
-  const plaqueH = 0.34;
+  const plaqueH = 0.38;
 
   return (
     <mesh position={[0, 0, 0.04]}>
@@ -402,7 +433,7 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
 
   useFrame((_, delta) => {
     if (!root.current) return;
-    const target = hovered ? 1.05 : 1;
+    const target = hovered ? 1.09 : 1;
     const next = scaleRef.current + (target - scaleRef.current) * Math.min(1, delta * 10);
     if (Math.abs(next - scaleRef.current) > 0.0005) {
       scaleRef.current = next;
@@ -462,16 +493,28 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
           <NamePlaque width={slot.width} title={slot.project.title} color={theme.frame} />
         </group>
         {hovered ? (
-          <mesh position={[0, 0, 0.07]} renderOrder={3}>
-            <planeGeometry args={[slot.width + 0.08, slot.height + 0.08]} />
-            <meshBasicMaterial
-              color={theme.emissive}
-              transparent
-              opacity={0.18}
-              toneMapped={false}
-              depthWrite={false}
-            />
-          </mesh>
+          <>
+            <mesh position={[0, 0, 0.07]} renderOrder={3}>
+              <planeGeometry args={[slot.width + 0.14, slot.height + 0.14]} />
+              <meshBasicMaterial
+                color={theme.emissive}
+                transparent
+                opacity={0.28}
+                toneMapped={false}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh position={[0, 0, 0.075]} renderOrder={4}>
+              <planeGeometry args={[slot.width + 0.28, slot.height + 0.28]} />
+              <meshBasicMaterial
+                color={theme.frame}
+                transparent
+                opacity={0.14}
+                toneMapped={false}
+                depthWrite={false}
+              />
+            </mesh>
+          </>
         ) : null}
       </group>
     </group>
