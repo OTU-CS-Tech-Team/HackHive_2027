@@ -91,10 +91,8 @@ export function MuseumRoom({
   useFrame((_, delta) => {
     const target = lifted ? LIFT : 0;
     if (liftAmount.current === target) return;
-    // Clamp delta after idle demand-mode pauses so hover lift eases smoothly.
-    const dt = Math.min(delta, 0.05);
-    const next = liftAmount.current + (target - liftAmount.current) * Math.min(1, dt * 8);
-    if (Math.abs(next - target) > 0.002) {
+    const next = liftAmount.current + (target - liftAmount.current) * Math.min(1, delta * 8);
+    if (Math.abs(next - target) > 0.001) {
       liftAmount.current = next;
       if (liftRef.current) liftRef.current.position.y = liftAmount.current;
       invalidate();
