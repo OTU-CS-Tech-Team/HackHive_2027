@@ -262,9 +262,9 @@ function OrnateFrame({
 
 /** Light mat / passe-partout between frame and artwork. */
 function MatBorder({ width, height }: { width: number; height: number }) {
-  const mat = 0.07;
-  const depth = 0.02;
-  const color = "#f3ebe0";
+  const mat = 0.09;
+  const depth = 0.025;
+  const color = "#f7f0e4";
   const outerW = width;
   const outerH = height;
   const innerW = width - mat * 2;
@@ -390,7 +390,7 @@ function NamePlaque({
 
 export default function ProjectPainting({ slot, theme, hovered, onHover, onSelect }: ProjectPaintingProps) {
   const landscape = theme.frameStyle === "ornate-landscape";
-  const mat = 0.07;
+  const mat = 0.09;
   const canvasW = Math.max(0.2, slot.width - mat * 2);
   const canvasH = Math.max(0.2, slot.height - mat * 2);
   const planeAspect = canvasW / canvasH;

@@ -40,11 +40,11 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const landscape = year === 2025;
   const count = projects.length;
 
-  // Leave room for picture light (~0.22) and name plaque (~0.38) outside the canvas.
-  const maxCanvasH = GALLERY_Y_MAX - GALLERY_Y_MIN - 0.55;
-  // Hero sizes: portrait ~2.05 tall, landscape ~1.58 tall (~2–2.5× prior area).
-  let height = Math.min(maxCanvasH, landscape ? 1.58 : 2.05);
-  let width = landscape ? height * 1.55 : height * 0.78;
+  // Leave room for picture light (~0.18) and name plaque (~0.32) outside the canvas.
+  const maxCanvasH = GALLERY_Y_MAX - GALLERY_Y_MIN - 0.48;
+  // Hero sizes: portrait ~2.15 tall, landscape ~1.65 tall (~2–2.5×+ prior area).
+  let height = Math.min(maxCanvasH, landscape ? 1.65 : 2.15);
+  let width = landscape ? height * 1.52 : height * 0.8;
 
   const gapTarget = count >= 5 ? 0.3 : count === 4 ? 0.34 : 0.4;
   const marginNearCorner = paintingMarginNearCorner();

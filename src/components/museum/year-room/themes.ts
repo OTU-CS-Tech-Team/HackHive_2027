@@ -99,13 +99,19 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
   },
 };
 
-/** Edge length of the isometric cube room — long enough for hero paintings (up to 5/wall). */
-export const ROOM_SIZE = 8.6;
+/**
+ * Edge length of the isometric cube room.
+ * Sized so 5 portrait paintings (2026) still fit at hero height without packing down.
+ */
+export const ROOM_SIZE = 10.2;
 export const WALL_HEIGHT = 3.8;
 
 /** Vertical band used by gallery paintings (above wainscot, below crown). */
-export const GALLERY_Y_MIN = 1.05;
-export const GALLERY_Y_MAX = WALL_HEIGHT - 0.28;
+export const GALLERY_Y_MIN = 1.02;
+export const GALLERY_Y_MAX = WALL_HEIGHT - 0.22;
 
-/** World-space look target (room center). */
-export const ROOM_CENTER: [number, number, number] = [ROOM_SIZE / 2, 1.15, ROOM_SIZE / 2];
+/**
+ * World-space look target — biased toward painting mid-height so hero frames
+ * fill more of the viewport than the floor props.
+ */
+export const ROOM_CENTER: [number, number, number] = [ROOM_SIZE / 2, 1.85, ROOM_SIZE / 2];

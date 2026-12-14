@@ -127,8 +127,8 @@ describe("paintingSlotsFor", () => {
       expect(slot.position[0]).toBeLessThan(0.15);
       expect(slot.position[2]).toBeGreaterThan(0.6);
       expect(slot.position[1]).toBeCloseTo(left[0].position[1], 5);
-      // Hero size: roughly 2× prior area (≥ ~1.5 tall for portrait).
-      expect(slot.height).toBeGreaterThan(1.5);
+      // Hero size: roughly 2× prior area (≥ ~1.7 tall for portrait).
+      expect(slot.height).toBeGreaterThan(1.7);
     }
     for (const slot of right) {
       expect(slot.position[2]).toBeLessThan(0.15);
@@ -146,8 +146,8 @@ describe("paintingSlotsFor", () => {
     const slots = paintingSlotsFor(2026, projects);
     expect(slots).toHaveLength(9);
     for (const slot of slots) {
-      expect(slot.height).toBeGreaterThan(1.15);
-      expect(slot.width).toBeGreaterThan(0.85);
+      expect(slot.height).toBeGreaterThan(1.4);
+      expect(slot.width).toBeGreaterThan(1.0);
     }
     expect(propsOverlapPaintings(2026, slots)).toBe(false);
   });
