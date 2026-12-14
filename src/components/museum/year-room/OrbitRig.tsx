@@ -115,11 +115,14 @@ export default function OrbitRig({
     const onChange = () => invalidate();
     orbit.addEventListener("change", onChange);
 
+    // Year-room pages use overflow:hidden (full-viewport canvas), so page scroll
+    // is not expected. Still only preventDefault when we actually zoom — leave
+    // touch/pinch to OrbitControls' touch handlers and never block when disabled.
     const onWheel = (event: WheelEvent) => {
       if (!orbit.enabled) return;
-      event.preventDefault();
       const delta = capZoomDeltaY(event.deltaY);
       if (delta === 0) return;
+      event.preventDefault();
       const zoomScale = Math.pow(0.95, orbit.zoomSpeed * Math.abs(delta) * 0.01);
       if (delta < 0) orbit.dollyIn(zoomScale);
       else orbit.dollyOut(zoomScale);

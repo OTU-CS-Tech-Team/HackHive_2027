@@ -41,7 +41,7 @@ export const WALL_PROP_PLACEMENTS = {
 } as const;
 
 /** Near-corner clearance for wall layout (even when no reserved props). */
-export function paintingMarginNearCorner(): number {
+function paintingMarginNearCorner(): number {
   return ROOM_SIZE * 0.1;
 }
 
