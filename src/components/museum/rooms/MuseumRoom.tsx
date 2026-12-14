@@ -10,6 +10,8 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
+  Arch,
+  Banner,
   FakeReflection,
   FramedPainting,
   GlassCase,
@@ -17,8 +19,6 @@ import {
   Pedestal,
 } from "./CodedProps";
 import {
-  Arch,
-  Banner,
   Bench,
   Bust,
   Chandelier,

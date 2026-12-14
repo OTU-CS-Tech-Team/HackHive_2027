@@ -2,14 +2,12 @@
 
 /**
  * GLB-backed museum props (Poly Pizza + tevy), meshopt-compressed under /public/museum/rooms.
- * Glass cases and neon light strips stay coded — see CodedProps.
+ * Arch, wall banners, and glass cases stay coded — see CodedProps.
  */
 
 import { GlbProp, type Recolor } from "./gltf";
 import type { RoomTheme } from "./roomThemes";
 import {
-  Arch as CodedArch,
-  Banner as CodedBanner,
   Bench as CodedBench,
   Bust as CodedBust,
   Chandelier as CodedChandelier,
@@ -25,10 +23,8 @@ const ASSETS = {
   trophy: "/museum/rooms/trophy.glb",
   pedestal: "/museum/rooms/pedestal.glb",
   chandelier: "/museum/rooms/chandelier.glb",
-  arch: "/museum/rooms/arch.glb",
   bust: "/museum/rooms/bust.glb",
   sconce: "/museum/rooms/sconce.glb",
-  banner: "/museum/rooms/banner.glb",
   bench: "/museum/rooms/bench-1.glb",
   plant1: "/museum/rooms/plant-1.glb",
   plant2: "/museum/rooms/plant-2.glb",
@@ -132,24 +128,6 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
       fallback={<CodedChandelier theme={theme} position={position} />}
     />
   );
-}
-
-/** Coded arch — the Poly Pizza GLB reads as a column at this angle; keep GLB in credits/assets. */
-export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
-  return <CodedArch theme={theme} position={position} rotation={rotation} />;
-}
-
-export function Banner({
-  theme,
-  position,
-  rotation,
-}: {
-  theme: RoomTheme;
-  position: Vec3;
-  rotation?: Vec3;
-}) {
-  // Coded navy banners read clearly; GLB kept shipped for credits / year-room reuse.
-  return <CodedBanner theme={theme} position={position} rotation={rotation} />;
 }
 
 export function Sconce({
