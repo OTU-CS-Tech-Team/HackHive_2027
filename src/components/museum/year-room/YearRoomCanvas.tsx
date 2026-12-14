@@ -12,7 +12,7 @@ import {
 } from "react";
 import { Canvas } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
-import { computeViewportCameraFit } from "./cameraFit";
+import { fitForViewportSize, isPhoneViewportWidth } from "./cameraFit";
 import RoomScene from "./RoomScene";
 import type { YearTheme } from "./themes";
 import styles from "./year-room.module.css";
@@ -68,16 +68,16 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail: () => void 
   }
 }
 
-/** Aspect of the WebGL canvas itself (not the full window — navbar shortens it). */
-function useCanvasAspect(ref: RefObject<HTMLElement | null>) {
-  const [aspect, setAspect] = useState(16 / 9);
+/** Size of the WebGL canvas itself (not the full window — navbar shortens it). */
+function useCanvasSize(ref: RefObject<HTMLElement | null>) {
+  const [size, setSize] = useState({ width: 1280, height: 720 });
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => {
-      const w = Math.max(1, node.clientWidth);
-      const h = Math.max(1, node.clientHeight);
-      setAspect(Math.max(0.4, w / h));
+      const width = Math.max(1, node.clientWidth);
+      const height = Math.max(1, node.clientHeight);
+      setSize({ width, height });
     };
     update();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
@@ -88,7 +88,7 @@ function useCanvasAspect(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener("resize", update);
     };
   }, [ref]);
-  return aspect;
+  return size;
 }
 
 function useInView(ref: RefObject<HTMLElement | null>) {
@@ -112,8 +112,9 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
   const supported = useMemo(() => (typeof window === "undefined" ? true : webglOk()), []);
   const lite = narrow || failed;
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const aspect = useCanvasAspect(wrapRef);
-  const fit = useMemo(() => computeViewportCameraFit(aspect), [aspect]);
+  const canvasSize = useCanvasSize(wrapRef);
+  const fit = useMemo(() => fitForViewportSize(canvasSize), [canvasSize]);
+  const phone = isPhoneViewportWidth(canvasSize.width);
   const inView = useInView(wrapRef);
 
   if (!supported || failed) {
@@ -169,7 +170,7 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             maxDistance={fit.maxDistance}
             lookTarget={fit.target}
             cameraPosition={fit.position}
-            wideYaw={aspect < 0.85}
+            wideYaw={phone}
             animate={inView && !reducedMotion}
           />
         </Canvas>

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  cameraTargetDistance,
+  capZoomDeltaY,
+  clampOrbitDistance,
   computeCameraFit,
   computePhoneWallFocus,
-  computeViewportCameraFit,
   fitForViewportSize,
+  isPhoneViewportWidth,
   roomCornersFitViewport,
 } from "../src/components/museum/year-room/cameraFit";
 import {
@@ -109,45 +112,60 @@ describe("computeCameraFit", () => {
     { width: 390, height: 844 },
   ] as const;
 
-  it("keeps all 8 room corners inside the viewport with margin on every listed size", () => {
+  it("uses the page framing at each viewport so corners stay inside with margin", () => {
     // Years share one cube size today; still assert per year as required.
     const years: ArchiveYear[] = [2024, 2025, 2026];
     for (const year of years) {
       for (const size of viewports) {
         const aspect = size.width / size.height;
-        // Full-cube framing must always clear the room (phone wall-focus is a closer default).
-        const fit = computeCameraFit(aspect, { marginNdc: 0.12 });
-        expect(roomCornersFitViewport(fit, aspect, 0.12), `${year} ${size.width}x${size.height}`).toBe(
-          true,
-        );
+        const fit = fitForViewportSize(size);
+        const phone = isPhoneViewportWidth(size.width);
+        if (phone) {
+          // Phone opens closer — full-cube fit still exists for zoom-out, but the
+          // default view is intentionally tighter than the 12% margin cube test.
+          const full = computeCameraFit(aspect, { marginNdc: 0.12 });
+          expect(cameraTargetDistance(fit.position, fit.target)).toBeLessThan(
+            cameraTargetDistance(full.position, full.target) * 0.7,
+          );
+          expect(fit.maxDistance).toBeGreaterThanOrEqual(cameraTargetDistance(full.position, full.target));
+        } else {
+          expect(roomCornersFitViewport(fit, aspect, 0.12), `${year} ${size.width}x${size.height}`).toBe(
+            true,
+          );
+        }
         expect(fit.maxDistance).toBeGreaterThan(fit.minDistance);
       }
     }
   });
 
-  it("opens phones closer than the full-cube fit while desktop clears the room", () => {
-    const phone = computeViewportCameraFit(390 / 844);
-    const phoneFull = computeCameraFit(390 / 844, { marginNdc: 0.12 });
-    const desktop = computeViewportCameraFit(1440 / 900);
+  it("gives tablets the full-cube fit and phones the closer wall focus", () => {
+    const tablet = fitForViewportSize({ width: 820, height: 1180 });
+    const phone = fitForViewportSize({ width: 390, height: 844 });
     const phoneWall = computePhoneWallFocus(390 / 844);
+    expect(isPhoneViewportWidth(820)).toBe(false);
+    expect(isPhoneViewportWidth(390)).toBe(true);
+    expect(roomCornersFitViewport(tablet, 820 / 1180, 0.12)).toBe(true);
     expect(phone.target[0]).toBeCloseTo(phoneWall.target[0], 5);
-    const phoneDist = Math.hypot(
-      phone.position[0] - phone.target[0],
-      phone.position[1] - phone.target[1],
-      phone.position[2] - phone.target[2],
+    expect(cameraTargetDistance(phone.position, phone.target)).toBeLessThan(
+      cameraTargetDistance(tablet.position, tablet.target) * 0.85,
     );
-    const phoneFullDist = Math.hypot(
-      phoneFull.position[0] - phoneFull.target[0],
-      phoneFull.position[1] - phoneFull.target[1],
-      phoneFull.position[2] - phoneFull.target[2],
-    );
-    expect(phoneDist).toBeLessThan(phoneFullDist * 0.7);
-    expect(roomCornersFitViewport(desktop, 1440 / 900, 0.12)).toBe(true);
   });
 
-  it("exposes fitForViewportSize helper", () => {
-    const fit = fitForViewportSize({ width: 1280, height: 720 });
-    expect(roomCornersFitViewport(fit, 1280 / 720, 0.12)).toBe(true);
+  it("clamps orbit distance so huge zoom jumps cannot leave a broken radius", () => {
+    const phone = fitForViewportSize({ width: 390, height: 844 });
+    const fitDist = cameraTargetDistance(phone.position, phone.target);
+    expect(clampOrbitDistance(1e9, phone.minDistance, phone.maxDistance, fitDist)).toBe(
+      phone.maxDistance,
+    );
+    expect(clampOrbitDistance(0.001, phone.minDistance, phone.maxDistance, fitDist)).toBe(
+      phone.minDistance,
+    );
+    expect(clampOrbitDistance(Number.POSITIVE_INFINITY, phone.minDistance, phone.maxDistance, fitDist)).toBe(
+      phone.maxDistance,
+    );
+    expect(clampOrbitDistance(Number.NaN, phone.minDistance, phone.maxDistance, fitDist)).toBe(fitDist);
+    expect(capZoomDeltaY(3000)).toBe(160);
+    expect(capZoomDeltaY(-3000)).toBe(-160);
   });
 });
 

@@ -18,6 +18,9 @@ export type CameraFit = {
 
 export type ViewportSize = { width: number; height: number };
 
+/** Match the page's narrow breakpoint — phones only, not portrait tablets. */
+export const PHONE_MAX_WIDTH_PX = 720;
+
 /** Eight corners of the museum cube (floor + ceiling). */
 export function roomBoundingCorners(
   size = ROOM_SIZE,
@@ -102,6 +105,43 @@ function isometricPose(
   };
 }
 
+/** World-space distance from camera position to look target. */
+export function cameraTargetDistance(
+  position: [number, number, number],
+  target: [number, number, number],
+): number {
+  return Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]);
+}
+
+/**
+ * Clamp an orbit radius into [minDistance, maxDistance].
+ * Non-finite or near-zero distances fall back to `fallback` (usually the fit radius).
+ */
+export function clampOrbitDistance(
+  distance: number,
+  minDistance: number,
+  maxDistance: number,
+  fallback: number,
+): number {
+  const lo = Math.min(minDistance, maxDistance);
+  const hi = Math.max(minDistance, maxDistance);
+  if (Number.isNaN(distance) || distance < 1e-4) {
+    return Math.min(hi, Math.max(lo, fallback));
+  }
+  if (!Number.isFinite(distance)) return hi;
+  return Math.min(hi, Math.max(lo, distance));
+}
+
+/**
+ * Cap a wheel/trackpad delta so OrbitControls' 0.95^(delta/100) scale never
+ * underflows toward 0 (which can blow `_scale` to Infinity on dolly-out).
+ */
+export function capZoomDeltaY(deltaY: number, maxAbs = 160): number {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return 0;
+  const mag = Math.min(Math.abs(deltaY), maxAbs);
+  return deltaY < 0 ? -mag : mag;
+}
+
 /**
  * Fit the whole museum cube using its projected bounding-box corners.
  * Binary-searches distance along the isometric diagonal until all 8 corners
@@ -154,11 +194,12 @@ export function computePhoneWallFocus(aspect: number): CameraFit {
   const full = computeCameraFit(safeAspect, { marginNdc: 0.12 });
   const heightFactor = heightFactorForAspect(safeAspect);
   const fov = 54;
-  const fullWorld = Math.sqrt(
-    full.distance * full.distance * 2 + (full.height - full.target[1]) * (full.height - full.target[1]),
-  );
+  const fullWorld = cameraTargetDistance(full.position, full.target);
   const worldDist = fullWorld * 0.55;
   const pose = isometricPose(worldDist, heightFactor, full.target);
+  // Cap zoom-out at the full-cube framing distance (not the padded max) so a
+  // single huge wheel tick cannot park the camera past a stable exterior view.
+  const maxDistance = fullWorld * 1.08;
 
   return {
     distance: pose.distance,
@@ -166,18 +207,24 @@ export function computePhoneWallFocus(aspect: number): CameraFit {
     fov,
     target: full.target,
     position: pose.position,
-    minDistance: worldDist * 0.82,
-    maxDistance: full.maxDistance,
+    minDistance: worldDist * 0.85,
+    maxDistance: Math.max(maxDistance, worldDist * 1.05),
   };
 }
 
-/** Pick full-cube framing on wide viewports; wall focus on phones. */
-export function computeViewportCameraFit(aspect: number): CameraFit {
-  const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
-  if (safeAspect < 0.85) return computePhoneWallFocus(safeAspect);
-  return computeCameraFit(safeAspect);
+/** True when the live canvas should use the closer phone framing. */
+export function isPhoneViewportWidth(width: number): boolean {
+  return width <= PHONE_MAX_WIDTH_PX;
 }
 
+/**
+ * Pick the framing the page actually uses for a canvas size.
+ * Phones (width ≤ 720) get the closer wall focus; tablets/desktops get the full cube.
+ */
 export function fitForViewportSize(size: ViewportSize): CameraFit {
-  return computeViewportCameraFit(size.width / Math.max(1, size.height));
+  const width = Math.max(1, size.width);
+  const height = Math.max(1, size.height);
+  const aspect = width / height;
+  if (isPhoneViewportWidth(width)) return computePhoneWallFocus(aspect);
+  return computeCameraFit(aspect);
 }
