@@ -20,11 +20,18 @@ const MENU = [
 ] as const;
 
 export default function MuseumOpening() {
+  // Poster-first so SSR and hydration match; video mounts only after we know
+  // motion is allowed (never loaded under prefers-reduced-motion).
+  const [playVideo, setPlayVideo] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReducedMotion(media.matches);
+    const sync = () => {
+      const reduce = media.matches;
+      setReducedMotion(reduce);
+      setPlayVideo(!reduce);
+    };
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
@@ -36,15 +43,7 @@ export default function MuseumOpening() {
       aria-label="The Hackhive Museum opening"
     >
       <div className={styles.media} aria-hidden="true">
-        {reducedMotion ? (
-          // eslint-disable-next-line @next/next/no-img-element -- static poster for reduced motion; not a content image
-          <img
-            src="/museum/museum-intro-poster.webp"
-            alt=""
-            className={styles.poster}
-            decoding="async"
-          />
-        ) : (
+        {playVideo ? (
           <video
             className={styles.video}
             autoPlay
@@ -56,6 +55,14 @@ export default function MuseumOpening() {
           >
             <source src="/museum/museum-intro.mp4" type="video/mp4" />
           </video>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- static poster; video stays unloaded under reduced motion
+          <img
+            src="/museum/museum-intro-poster.webp"
+            alt=""
+            className={styles.poster}
+            decoding="async"
+          />
         )}
       </div>
 
