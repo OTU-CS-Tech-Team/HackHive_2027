@@ -112,9 +112,9 @@ export function MuseumRoom({
           opacity={(theme.style === "modern" ? 0.18 : theme.style === "grand" ? 0.14 : 0.16) + (lifted ? 0.08 : 0)}
         />
 
-        <Bench theme={theme} position={[0, 0, 1.18]} compact={compact} />
-        {!compact && <Plant theme={theme} position={[-1.25, 0, 1.3]} variant={0} />}
-        <Plant theme={theme} position={[1.28, 0, -0.92]} variant={1} />
+        <Bench theme={theme} position={[0, 0, 1.14]} compact={compact} />
+        {!compact && <Plant theme={theme} position={[-1.08, 0, 1.06]} variant={0} />}
+        <Plant theme={theme} position={[1.12, 0, -1.04]} variant={1} />
 
         {paintings.map((painting, index) => {
           const slot = slots[index];
@@ -337,11 +337,11 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
   return (
     <group>
       {/* Centered on back wall (−Z) between the two flanking paintings */}
-      <Arch theme={theme} position={[0, 0, -1.46]} />
-      <Trophy theme={theme} position={[0.05, 0, -0.05]} />
-      <RopeBarrier theme={theme} position={[0.05, 0, 0.58]} scale={0.72} />
-      <Chandelier theme={theme} position={[-0.86, 3.06, -0.86]} />
-      <GlowBeam color="#f2cf66" position={[0.05, 1.56, -0.05]} opacity={lifted ? 0.28 : 0.18} />
+      <Arch theme={theme} position={[0, 0, -1.44]} />
+      <Trophy theme={theme} position={[0.04, 0, -0.1]} />
+      <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
+      <Chandelier theme={theme} position={[-1.08, 3.06, -1.08]} />
+      <GlowBeam color="#f2cf66" position={[0.04, 1.72, -0.1]} opacity={lifted ? 0.28 : 0.18} />
     </group>
   );
 }
@@ -349,14 +349,14 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
 function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: boolean; lifted: boolean }) {
   return (
     <group>
-      <Bust theme={theme} position={[0.05, 0, -0.08]} />
-      <RopeBarrier theme={theme} position={[0.05, 0, 0.56]} scale={0.72} />
+      <Bust theme={theme} position={[0.04, 0, -0.1]} />
+      <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
       {/* Flush wall banners centered cleanly in the bays between each wall's paintings */}
-      <Banner theme={theme} position={[-1.53, 0.86, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <Banner theme={theme} position={[0, 0.86, -1.53]} rotation={[0, 0, 0]} />
-      {!compact && <Sconce theme={theme} position={[-1.5, 2.38, 0]} rotation={[0, Math.PI / 2, 0]} />}
-      {!compact && <Sconce theme={theme} position={[0, 2.38, -1.5]} rotation={[0, 0, 0]} />}
-      <GlowBeam color="#dce8ff" position={[0.05, 1.62, -0.08]} opacity={lifted ? 0.25 : 0.16} />
+      <Banner theme={theme} position={[-1.53, 0.78, 0]} rotation={[0, Math.PI / 2, 0]} />
+      <Banner theme={theme} position={[0, 0.78, -1.53]} rotation={[0, 0, 0]} />
+      {!compact && <Sconce theme={theme} position={[-1.49, 2.48, 0]} rotation={[0, Math.PI / 2, 0]} />}
+      {!compact && <Sconce theme={theme} position={[0, 2.48, -1.49]} rotation={[0, 0, 0]} />}
+      <GlowBeam color="#dce8ff" position={[0.04, 1.74, -0.1]} opacity={lifted ? 0.25 : 0.16} />
     </group>
   );
 }
@@ -366,16 +366,16 @@ function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: bo
     <group>
       <TrackLights theme={theme} compact={compact} />
       {/* Architectural upper-wall gallery valance light strips — clear of all paintings */}
-      <LightStrip color={theme.glow} position={[-1.54, 2.58, 0]} rotation={[Math.PI / 2, 0, 0]} length={2.55} />
-      <LightStrip color={theme.glow} position={[0, 2.58, -1.54]} rotation={[0, 0, Math.PI / 2]} length={2.55} />
-      <GlassCase theme={theme} position={[0.98, 0, -0.05]} />
-      {!compact && <GlassCase theme={theme} position={[-0.98, 0, -0.05]} />}
-      <Pedestal color="#262830" height={0.48} radius={0.18} position={[0.05, 0, -0.08]} />
-      <mesh position={[0.05, 0.72, -0.08]}>
-        <sphereGeometry args={[0.23, 18, 14]} />
-        <meshStandardMaterial color="#eef3fa" metalness={0.48} roughness={0.2} emissive={theme.glow} emissiveIntensity={lifted ? 0.8 : 0.62} />
+      <LightStrip color={theme.glow} position={[-1.54, 2.66, 0]} rotation={[Math.PI / 2, 0, 0]} length={2.55} />
+      <LightStrip color={theme.glow} position={[0, 2.66, -1.54]} rotation={[0, 0, Math.PI / 2]} length={2.55} />
+      <GlassCase theme={theme} position={[0.88, 0, 0.04]} />
+      <GlassCase theme={theme} position={[-0.88, 0, -0.06]} />
+      <Pedestal color="#22252e" height={0.66} radius={0.25} position={[0.04, 0, -0.14]} />
+      <mesh position={[0.04, 0.99, -0.14]}>
+        <sphereGeometry args={[0.32, 22, 16]} />
+        <meshStandardMaterial color="#eef3fa" metalness={0.45} roughness={0.18} emissive={theme.glow} emissiveIntensity={lifted ? 0.78 : 0.58} />
       </mesh>
-      <GlowBeam color="#eef4ff" position={[0.05, 1.62, -0.08]} opacity={lifted ? 0.26 : 0.17} />
+      <GlowBeam color="#eef4ff" position={[0.04, 1.78, -0.14]} opacity={lifted ? 0.26 : 0.17} />
     </group>
   );
 }
