@@ -367,9 +367,10 @@ function NamePlaque({
     ctx.textBaseline = "middle";
     const maxWidth = canvas.width - 72;
     // Shrink until the title fits on one line, or wrap to two lines.
-    let fontSize = 78;
+    // Desktop reads these at a distance; keep the base size a bit larger.
+    let fontSize = 92;
     let lines: string[] = [title];
-    while (fontSize >= 42) {
+    while (fontSize >= 50) {
       ctx.font = `700 ${fontSize}px Georgia, "Times New Roman", serif`;
       if (ctx.measureText(title).width <= maxWidth) {
         lines = [title];
