@@ -36,6 +36,7 @@ export {
   ROOM_LAYOUT,
   ROOM_WORLD,
   ROOM_CUBE,
+  ROOM_HEX_PITCH,
   type MuseumYear,
   type RoomTheme,
 } from "./roomThemes";

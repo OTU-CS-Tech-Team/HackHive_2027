@@ -7,7 +7,8 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { BoxGeometry, DoubleSide, EdgesGeometry, FrontSide, type Group } from "three";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, FrontSide, type Group } from "three";
+import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
   FakeReflection,
   FramedPainting,
@@ -136,16 +137,34 @@ export function MuseumRoom({
   );
 }
 
-/** Dark (or hover-glow) edges of the cutaway cube — reads as a hex in isometric. */
+/** Thin dark hex frame — only the 6 silhouette edges of the iso cutaway. */
 function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
-  const edges = useMemo(() => new EdgesGeometry(new BoxGeometry(SIZE, SIZE, SIZE)), []);
+  const geometry = useMemo(() => {
+    const corners = isoCubeHexCornerTuples(SIZE);
+    const positions = new Float32Array(corners.length * 3 * 2);
+    for (let i = 0; i < corners.length; i += 1) {
+      const a = corners[i];
+      const b = corners[(i + 1) % corners.length];
+      const o = i * 6;
+      positions[o] = a[0];
+      positions[o + 1] = a[1];
+      positions[o + 2] = a[2];
+      positions[o + 3] = b[0];
+      positions[o + 4] = b[1];
+      positions[o + 5] = b[2];
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    return geo;
+  }, []);
   return (
-    <lineSegments geometry={edges} position={[0, SIZE / 2, 0]}>
+    <lineSegments geometry={geometry}>
       <lineBasicMaterial
         color={accent}
         transparent={glow > 0}
         opacity={glow > 0 ? 0.55 + glow * 0.5 : 1}
         depthWrite={false}
+        depthTest
       />
     </lineSegments>
   );
@@ -274,8 +293,8 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      {/* Against the back wall (−Z), facing into the room */}
-      <Arch theme={theme} position={[0.05, 0, -1.42]} />
+      {/* Against the back wall (−Z); inset so both columns clear the corners */}
+      <Arch theme={theme} position={[0, 0, -1.35]} />
       <Trophy theme={theme} position={[0.1, 0, -0.1]} />
       <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
       {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}

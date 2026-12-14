@@ -124,7 +124,9 @@ export default function RoomsCanvas({
         style={{ width: "100%", height: "100%", touchAction: "none" }}
         onCreated={({ gl, camera, invalidate }) => {
           gl.setClearColor(0x000000, 0);
-          camera.lookAt(0, ROOM_SIZE * 0.35, 0);
+          // Placeholder until FitCamera replaces this with exact (+1,+1,+1) framing.
+          camera.position.set(10, 10, 10);
+          camera.lookAt(0, 0, 0);
           camera.updateProjectionMatrix();
           invalidate();
           for (const url of PRELOAD_URLS) void preloadGLTF(url).then(() => invalidate());
@@ -193,9 +195,11 @@ function FitCamera() {
     const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     // R3F flag — skip updateCamera's ±size/2 frustum reset.
     (cam as OrthographicCamera & { manual?: boolean }).manual = true;
-    // Exact isometric direction so hex edges stay straight and tile flush.
+    // Exact (+1,+1,+1) isometric — any lookAt Y nudge skews the projection so
+    // equal-depth hex silhouettes no longer tile and rooms appear nested.
     cam.position.set(center.x + 10, center.y + 10, center.z + 10);
-    cam.lookAt(center.x, center.y + ROOM_SIZE * 0.2, center.z);
+    cam.lookAt(center.x, center.y, center.z);
+    cam.up.set(0, 1, 0);
     cam.updateMatrixWorld(true);
 
     const inv = cam.matrixWorldInverse;

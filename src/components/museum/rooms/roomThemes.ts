@@ -83,20 +83,37 @@ export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string;
 export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
 
 /**
- * Honeycomb hex tiling (Figma 23:4) for equal-size isometric cutaway cubes.
+ * Honeycomb of equal-size isometric cutaway cubes (Figma 23:4).
  * Keep `ROOM_CUBE` in sync with `MuseumRoom` / `ROOM_SIZE`.
- * Camera along (+x,+y,+z): screen X ∝ x − z, screen Y ∝ y√2 − (x+z).
  *
- * 2024 / 2026 sit on the back row (same x+z). 2025 nests into the V below in
- * screen space. Its Y is lowered by `ROOM_CUBE` so all three share the same
- * view-depth (x+y+z): silhouette hexes touch at shared edges without overlapping,
- * so cutaway floors/props are not occluded by a nearer room.
+ * Screen projection with an orthographic camera along (+x,+y,+z):
+ *   sx ∝ x − z,  sy ∝ y√2 − (x+z).
+ * Each room’s silhouette is a pointy-top hex of width `2·ROOM_CUBE` and
+ * height `ROOM_CUBE·(2+√2)`.
+ *
+ * Grid pitch `P` is slightly larger than the room so silhouettes are complete
+ * separate hex cells that nearly touch (hairline gap — no depth nesting):
+ *   - Row 1: 2024 left, 2026 right — Δsx = hex width of the *cell* grid.
+ *   - Row 2: 2025 centred under the shared seam (Δsx = hex width / 2).
+ *   - Row pitch = `P·(1+√2)` (iso-cube face-adjacent step; the analogue of
+ *     regular-hex `0.75 × hex height`).
+ *
+ * All three share one view-depth (`x+y+z`), so no room is in front of another.
+ * Silhouette masks have zero interior overlap.
  */
 export const ROOM_CUBE = 3.2;
-const S = ROOM_CUBE;
+/** Honeycomb cell pitch (> ROOM_CUBE) so each cutaway is its own hex cell. */
+export const ROOM_HEX_PITCH = ROOM_CUBE / 0.9;
+const P = ROOM_HEX_PITCH;
+
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  2024: { position: [-S / 2, 0, S / 2], scale: 1 },
-  2026: { position: [S / 2, 0, -S / 2], scale: 1 },
-  /** Same xz hex step as a SE neighbour, sunk by S so depth matches the pair. */
-  2025: { position: [S / 2, -S, S / 2], scale: 1 },
+  /** Back-left cell. */
+  2024: { position: [-P / 2, 0, P / 2], scale: 1 },
+  /** Back-right cell — shares the vertical seam with 2024 on the cell grid. */
+  2026: { position: [P / 2, 0, -P / 2], scale: 1 },
+  /**
+   * Front cell — SE neighbour in xz, sunk by P for equal view-depth.
+   * Sits in the V under the shared seam; upper slanted edges face 2024 / 2026.
+   */
+  2025: { position: [P / 2, -P, P / 2], scale: 1 },
 };

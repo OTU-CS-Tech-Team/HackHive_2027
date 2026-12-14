@@ -12,7 +12,14 @@ import {
   projectIsoXYZ,
   yearAtStillPercent,
 } from "@/components/museum/rooms/roomHexMath";
-import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, ROOM_WORLD } from "@/components/museum/rooms/roomThemes";
+import {
+  ROOM_CUBE,
+  ROOM_HEX_PITCH,
+  ROOM_LAYOUT,
+  ROOM_ORDER,
+  ROOM_THEMES,
+  ROOM_WORLD,
+} from "@/components/museum/rooms/roomThemes";
 import type { ArchiveCollection } from "@/data/hackhive";
 
 const sample: ArchiveCollection[] = [
@@ -86,25 +93,37 @@ describe("museum room helpers", () => {
     const a = ROOM_WORLD[2024].position;
     const b = ROOM_WORLD[2026].position;
     const c = ROOM_WORLD[2025].position;
-    // Same screen row for 2024/2026 (iso: x+z constant), 2025 one step south in xz.
+    const P = ROOM_HEX_PITCH;
+    expect(P).toBeGreaterThan(ROOM_CUBE);
+    // Same screen row for 2024/2026 (iso: x+z constant); 2025 one honeycomb step south.
     expect(a[0] + a[2]).toBeCloseTo(b[0] + b[2], 5);
-    expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + 3.2, 5);
-    // Horizontally centred under the pair (iso: x−z).
+    expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + P, 5);
+    // Horizontally centred under the shared edge (iso: x−z = 0).
     expect(c[0] - c[2]).toBeCloseTo(0, 5);
     expect((a[0] - a[2] + (b[0] - b[2])) / 2).toBeCloseTo(0, 5);
-    // Equal view-depth so cutaways are not occluded (2025 sunk by ROOM_CUBE).
+    // Equal view-depth — no room in front of another (2025 sunk by P).
     expect(a[0] + a[1] + a[2]).toBeCloseTo(b[0] + b[1] + b[2], 5);
     expect(c[0] + c[1] + c[2]).toBeCloseTo(a[0] + a[1] + a[2], 5);
-    expect(c[1]).toBeCloseTo(-3.2, 5);
+    expect(c[1]).toBeCloseTo(-P, 5);
+    // Screen-space honeycomb: Δsx = cell hex width; 2025 at half-width.
+    const cellHexW = 2 * P;
+    const c24 = projectIsoXYZ(a[0], a[1], a[2]);
+    const c26 = projectIsoXYZ(b[0], b[1], b[2]);
+    const c25 = projectIsoXYZ(c[0], c[1], c[2]);
+    expect(c26.x - c24.x).toBeCloseTo(cellHexW, 5);
+    expect(c25.x).toBeCloseTo((c24.x + c26.x) / 2, 5);
+    expect(c24.y - c25.y).toBeCloseTo(P * (1 + Math.SQRT2), 5);
   });
 
-  it("keeps raw room silhouette hexes touching without interior overlap", () => {
-    // Unclipped cube silhouettes (before Voronoi) — equal view-depth layout
-    // must already be non-overlapping so cutaways do not cover each other.
+  it("keeps raw room silhouette hexes without interior overlap", () => {
+    // Unclipped cube silhouettes (before Voronoi) — equal view-depth + cell pitch
+    // larger than room size ⇒ complete separate hex cells (hairline gap, no nesting).
     const polys = Object.fromEntries(
       ROOM_ORDER.map((year) => {
         const [ox, oy, oz] = ROOM_WORLD[year].position;
-        const pts = isoCubeHexCornerTuples(3.2).map(([x, y, z]) => projectIsoXYZ(x + ox, y + oy, z + oz));
+        const pts = isoCubeHexCornerTuples(ROOM_CUBE).map(([x, y, z]) =>
+          projectIsoXYZ(x + ox, y + oy, z + oz),
+        );
         return [year, pts];
       }),
     ) as Record<(typeof ROOM_ORDER)[number], { x: number; y: number }[]>;
@@ -156,20 +175,9 @@ describe("museum room helpers", () => {
       expect(pointInHexPercent(centroid, hexes[year])).toBe(true);
     }
 
-    // Shared vertical seam between 2024 (left) and 2026 (right).
-    const left = hexes[2024];
-    const right = hexes[2026];
-    const rightEdge2024 = [...left].sort((a, b) => b.x - a.x).slice(0, 2);
-    const leftEdge2026 = [...right].sort((a, b) => a.x - b.x).slice(0, 2);
-    const seamMidX =
-      (rightEdge2024[0].x + rightEdge2024[1].x + leftEdge2026[0].x + leftEdge2026[1].x) / 4;
-    const seamMidY =
-      (rightEdge2024[0].y + rightEdge2024[1].y + leftEdge2026[0].y + leftEdge2026[1].y) / 4;
-    const delta = 0.55; // ~few CSS px on a ~900px-wide still
-    expect(yearAtStillPercent({ x: seamMidX - delta, y: seamMidY }, hexes)).toBe(2024);
-    expect(yearAtStillPercent({ x: seamMidX + delta, y: seamMidY }, hexes)).toBe(2026);
-
-    // Slanted seams: binary-search the transition, then probe ±delta along the line.
+    // Seam probes: walk centroid→centroid, find the last hit of A / first hit of B
+    // (hairline gaps between cells are allowed — probes sit just inside each hex).
+    const delta = 0.55;
     const centroid = (year: (typeof ROOM_ORDER)[number]) => {
       const pts = hexes[year];
       const n = pts.length;
@@ -184,26 +192,32 @@ describe("museum room helpers", () => {
       bLabel: (typeof ROOM_ORDER)[number],
       b: { x: number; y: number },
     ) => {
-      let lo = 0;
-      let hi = 1;
-      for (let i = 0; i < 20; i += 1) {
-        const t = (lo + hi) / 2;
+      let lastA = 0;
+      let firstB = 1;
+      for (let i = 0; i <= 40; i += 1) {
+        const t = i / 40;
         const year = yearAtStillPercent(
           { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
           hexes,
         );
-        if (year === aLabel) lo = t;
-        else hi = t;
+        if (year === aLabel) lastA = t;
+        if (year === bLabel && firstB === 1) firstB = t;
       }
-      const seamT = (lo + hi) / 2;
+      expect(lastA).toBeGreaterThan(0.05);
+      expect(firstB).toBeLessThan(0.95);
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const ux = (b.x - a.x) / len;
       const uy = (b.y - a.y) / len;
-      const sx = a.x + ux * len * seamT;
-      const sy = a.y + uy * len * seamT;
-      expect(yearAtStillPercent({ x: sx - ux * delta, y: sy - uy * delta }, hexes)).toBe(aLabel);
-      expect(yearAtStillPercent({ x: sx + ux * delta, y: sy + uy * delta }, hexes)).toBe(bLabel);
+      const aEdge = { x: a.x + (b.x - a.x) * lastA, y: a.y + (b.y - a.y) * lastA };
+      const bEdge = { x: a.x + (b.x - a.x) * firstB, y: a.y + (b.y - a.y) * firstB };
+      expect(yearAtStillPercent({ x: aEdge.x - ux * delta, y: aEdge.y - uy * delta }, hexes)).toBe(
+        aLabel,
+      );
+      expect(yearAtStillPercent({ x: bEdge.x + ux * delta, y: bEdge.y + uy * delta }, hexes)).toBe(
+        bLabel,
+      );
     };
+    seamProbe(2024, c24, 2026, c26);
     seamProbe(2024, c24, 2025, c25);
     seamProbe(2026, c26, 2025, c25);
   });
