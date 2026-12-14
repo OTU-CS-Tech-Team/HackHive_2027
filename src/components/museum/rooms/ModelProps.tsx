@@ -42,8 +42,8 @@ export function Bench({ theme, position = [0, 0, 1.15], compact }: { theme: Room
     <GlbProp
       url={ASSETS.bench}
       position={position}
-      targetHeight={compact ? 0.36 : 0.4}
-      targetWidth={compact ? 1.1 : 1.4}
+      targetHeight={compact ? 0.32 : 0.36}
+      targetWidth={compact ? 0.95 : 1.15}
       recolor={recolor}
       fallback={<CodedBench theme={theme} position={position} compact={compact} />}
     />
@@ -64,11 +64,11 @@ export function Plant({ theme, position, variant = 0 }: { theme: RoomTheme; posi
   );
 }
 
-/** Quaternius pedestal — keep marble materials; fit to a small museum plinth. */
+/** Quaternius pedestal — keep marble look; fit to a small museum plinth. */
 export function PedestalModel({
   position = [0, 0, 0],
-  targetHeight = 0.55,
-  targetWidth = 0.42,
+  targetHeight = 0.42,
+  targetWidth = 0.3,
 }: {
   position?: Vec3;
   targetHeight?: number;
@@ -80,34 +80,40 @@ export function PedestalModel({
       position={position}
       targetHeight={targetHeight}
       targetWidth={targetWidth}
-      fallback={<CodedPedestal color="#a19b89" height={targetHeight} radius={targetWidth * 0.45} position={position} />}
+      recolor={{ kind: "marble" }}
+      fallback={<CodedPedestal color="#b7ae9a" height={targetHeight} radius={targetWidth * 0.45} position={position} />}
     />
   );
 }
 
 export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  const pedestalH = 0.38;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={0.48} targetWidth={0.36} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.28} />
       <GlbProp
         url={ASSETS.trophy}
-        position={[0, 0.48, 0]}
-        targetHeight={0.4}
-        fallback={<CodedTrophy theme={theme} position={[0, -0.48, 0]} />}
+        position={[0, pedestalH, 0]}
+        targetHeight={0.58}
+        targetWidth={0.32}
+        recolor={{ kind: "gold" }}
+        fallback={<CodedTrophy theme={theme} position={[0, -pedestalH, 0]} />}
       />
     </group>
   );
 }
 
 export function Bust({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  const pedestalH = 0.4;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={0.52} targetWidth={0.34} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.26} />
       <GlbProp
         url={ASSETS.bust}
-        position={[0, 0.52, 0]}
-        targetHeight={0.5}
-        fallback={<CodedBust theme={theme} position={[0, -0.52, 0]} />}
+        position={[0, pedestalH, 0]}
+        targetHeight={0.55}
+        targetWidth={0.3}
+        fallback={<CodedBust theme={theme} position={[0, -pedestalH, 0]} />}
       />
     </group>
   );

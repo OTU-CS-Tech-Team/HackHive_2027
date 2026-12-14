@@ -42,10 +42,11 @@ export type RoomsCanvasProps = {
  * Same scale for every room so 2025 is not larger than its siblings.
  */
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  // Flat-ish inverted triangle — keep Z close so perspective doesn't enlarge 2025.
-  2024: { position: [-2.7, 1.35, -0.35], scale: 1 },
-  2026: { position: [2.7, 1.35, -0.35], scale: 1 },
-  2025: { position: [0, -1.7, 1.15], scale: 1 },
+  // Inverted triangle (Figma 23:4). Equal scale; spacing keeps walls from intersecting
+  // while floor glows still read as one joined cluster.
+  2024: { position: [-2.35, 1.25, -0.55], scale: 1 },
+  2026: { position: [2.35, 1.25, -0.55], scale: 1 },
+  2025: { position: [0, -1.55, 1.35], scale: 1 },
 };
 
 /** Single WebGL canvas hosting all three rooms on the selection screen. */
@@ -101,9 +102,9 @@ export default function RoomsCanvas({
         <FitCamera compact={compact} />
         <InvalidateOnHover hoveredYear={hoveredYear} />
         {/* Few shared lights — room glow is emissive discs, not 15 point lights */}
-        <ambientLight intensity={0.85} color="#fff4e6" />
-        <directionalLight position={[5, 12, 6]} intensity={1.35} color="#fff8ee" />
-        <hemisphereLight args={["#c8d6ea", "#2a1810", 0.55]} />
+        <ambientLight intensity={1.05} color="#fff6ea" />
+        <directionalLight position={[5, 12, 6]} intensity={1.55} color="#fffaf0" />
+        <hemisphereLight args={["#d4e0f2", "#3a2418", 0.65]} />
         {ROOM_ORDER.map((year) => {
           const place = ROOM_WORLD[year];
           return (
@@ -150,13 +151,13 @@ function FitCamera({ compact }: { compact: boolean }) {
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(size.height, 1);
-    // Orthographic framing — equal visual size for all three rooms.
-    const viewHeight = compact ? 12.4 : aspect < 1.05 ? 11.6 : 10.4;
+    // Ortho frustum sized to the spaced cluster + marquee/chrome margin.
+    const viewHeight = compact ? 10.2 : aspect < 0.85 ? 10.6 : aspect < 1.15 ? 9.6 : 8.6;
     const halfH = viewHeight / 2;
     const halfW = (viewHeight * aspect) / 2;
     const next = new OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 80);
-    next.position.set(10.5, 10.2, 10.5);
-    next.lookAt(0, 0.1, 0.2);
+    next.position.set(10.2, 9.9, 10.2);
+    next.lookAt(0, 0.05, 0.2);
     next.updateProjectionMatrix();
     set({ camera: next });
     invalidate();

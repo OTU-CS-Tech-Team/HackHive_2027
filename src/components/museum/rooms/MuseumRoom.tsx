@@ -7,7 +7,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import type { Group } from "three";
+import { FrontSide, type Group } from "three";
 import {
   FakeReflection,
   FramedPainting,
@@ -70,7 +70,7 @@ export function MuseumRoom({
   const liftAmount = useRef(0);
   const { invalidate } = useThree();
   const slots = useMemo(() => paintingLayouts(theme, paintings.length), [theme, paintings.length]);
-  const glowBase = theme.style === "modern" ? 0.38 : theme.style === "grand" ? 0.42 : 0.4;
+  const glowBase = theme.style === "modern" ? 0.42 : theme.style === "grand" ? 0.48 : 0.36;
 
   useFrame((_, delta) => {
     const target = lifted ? LIFT : 0;
@@ -90,42 +90,22 @@ export function MuseumRoom({
   return (
     <group position={position} scale={scale}>
       <group ref={liftRef}>
-        {/* Floor glow disc — gold / navy / silver per room */}
-        <mesh position={[0, 0.02, 0.35]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
-          <circleGeometry args={[2.55, 32]} />
+        {/* Floor glow disc — gold / navy / silver-white per room */}
+        <mesh position={[0, 0.018, 0.2]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
+          <circleGeometry args={[2.15, 32]} />
           <meshBasicMaterial color={theme.glow} transparent opacity={glowIntensity} depthWrite={false} />
         </mesh>
 
-        <RoomShell theme={theme} />
-        <FakeReflection
-          color={theme.style === "grand" ? "#3a2218" : theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
-          opacity={theme.style === "modern" ? 0.18 : 0.1}
+        <RoomShell
+          theme={theme}
+          year={year}
+          onHover={onHover}
+          onSelect={onSelect}
         />
-
-        {/* Hit volume for pointer raycasts (selection screen). */}
-        {year != null && (
-          <mesh
-            position={[0, SIZE / 2 - 0.05, 0.15]}
-            userData={{ museumYear: year }}
-            onPointerOver={(event) => {
-              event.stopPropagation();
-              document.body.style.cursor = "pointer";
-              onHover?.(year);
-            }}
-            onPointerOut={(event) => {
-              event.stopPropagation();
-              document.body.style.cursor = "auto";
-              onHover?.(null);
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelect?.(year);
-            }}
-          >
-            <boxGeometry args={[SIZE * 0.82, SIZE * 0.82, SIZE * 0.82]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} depthTest={false} />
-          </mesh>
-        )}
+        <FakeReflection
+          color={theme.style === "grand" ? "#8a6030" : theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
+          opacity={theme.style === "modern" ? 0.2 : 0.12}
+        />
 
         <Bench theme={theme} compact={compact} />
         {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} variant={0} />}
@@ -156,40 +136,94 @@ export function MuseumRoom({
   );
 }
 
-function RoomShell({ theme }: { theme: RoomTheme }) {
+function RoomShell({
+  theme,
+  year,
+  onHover,
+  onSelect,
+}: {
+  theme: RoomTheme;
+  year?: MuseumYear;
+  onHover?: (year: MuseumYear | null) => void;
+  onSelect?: (year: MuseumYear) => void;
+}) {
   const wall = theme.walls;
   const floor = theme.floor;
   const half = SIZE / 2;
+  /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
+  const wallHeight = SIZE - 0.05;
+  const wallY = wallHeight / 2 + 0.025;
+  const hitHandlers =
+    year != null
+      ? {
+          userData: { museumYear: year },
+          onPointerOver: (event: { stopPropagation: () => void }) => {
+            event.stopPropagation();
+            document.body.style.cursor = "pointer";
+            onHover?.(year);
+          },
+          onPointerOut: (event: { stopPropagation: () => void }) => {
+            event.stopPropagation();
+            document.body.style.cursor = "auto";
+            onHover?.(null);
+          },
+          onClick: (event: { stopPropagation: () => void }) => {
+            event.stopPropagation();
+            onSelect?.(year);
+          },
+        }
+      : {};
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false} {...hitHandlers}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial
           color={floor}
-          roughness={theme.style === "modern" ? 0.25 : 0.5}
-          metalness={theme.style === "modern" ? 0.35 : 0.04}
-          emissive={theme.style === "classic" ? "#efe2c8" : "#000000"}
-          emissiveIntensity={theme.style === "classic" ? 0.18 : 0}
+          roughness={theme.style === "modern" ? 0.28 : 0.55}
+          metalness={theme.style === "modern" ? 0.28 : 0.03}
+          emissive={theme.style === "classic" ? "#efe2c8" : theme.style === "grand" ? "#c9a878" : "#9a9aa0"}
+          emissiveIntensity={theme.style === "modern" ? 0.08 : 0.16}
           flatShading
+          side={FrontSide}
+          polygonOffset
+          polygonOffsetFactor={1}
+          polygonOffsetUnits={1}
         />
       </mesh>
-      {/* Coloured walls only — no coplanar black boxes (z-fighting). */}
-      <mesh position={[0, half, -half]}>
-        <planeGeometry args={[SIZE, SIZE]} />
-        <meshStandardMaterial color={wall} roughness={0.62} flatShading />
+      {/* Back wall — faces into the room (+Z). Raised so the bottom clears the floor. */}
+      <mesh position={[0, wallY, -half + 0.01]} {...hitHandlers}>
+        <planeGeometry args={[SIZE, wallHeight]} />
+        <meshStandardMaterial
+          color={wall}
+          roughness={0.75}
+          metalness={0}
+          emissive={wall}
+          emissiveIntensity={0.22}
+          flatShading
+          side={FrontSide}
+        />
       </mesh>
-      <mesh position={[-half, half, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[SIZE, SIZE]} />
-        <meshStandardMaterial color={wall} roughness={0.62} flatShading />
+      {/* Left wall — faces into the room (+X). */}
+      <mesh position={[-half + 0.01, wallY, 0]} rotation={[0, Math.PI / 2, 0]} {...hitHandlers}>
+        <planeGeometry args={[SIZE, wallHeight]} />
+        <meshStandardMaterial
+          color={wall}
+          roughness={0.75}
+          metalness={0}
+          emissive={wall}
+          emissiveIntensity={0.22}
+          flatShading
+          side={FrontSide}
+        />
       </mesh>
-      <mesh position={[0, SIZE - 0.05, -half + 0.04]}>
-        <boxGeometry args={[SIZE, 0.08, 0.1]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.3} roughness={0.4} flatShading />
+      <mesh position={[0, SIZE - 0.06, -half + 0.05]}>
+        <boxGeometry args={[SIZE, 0.07, 0.08]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
       </mesh>
-      <mesh position={[-half + 0.04, SIZE - 0.05, 0]}>
-        <boxGeometry args={[0.1, 0.08, SIZE]} />
-        <meshStandardMaterial color={theme.trim} metalness={0.3} roughness={0.4} flatShading />
+      <mesh position={[-half + 0.05, SIZE - 0.06, 0]}>
+        <boxGeometry args={[0.08, 0.07, SIZE]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.4} roughness={0.35} flatShading />
       </mesh>
     </group>
   );
@@ -203,7 +237,6 @@ function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) 
       <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
       {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}
       <Chandelier theme={theme} position={[0.15, 2.5, 0.05]} />
-      {!compact && <Pedestal color="#c9a227" height={0.5} radius={0.09} position={[1.25, 0, -1.25]} />}
       <GlowBeam color={theme.glow} position={[0.15, 1.55, 0.05]} />
     </group>
   );
@@ -218,13 +251,6 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
       <Banner theme={theme} position={[-1.42, 0, -0.4]} />
       <Sconce theme={theme} position={[-1.48, 1.55, 0.9]} />
       <Sconce theme={theme} position={[-0.85, 1.55, -1.48]} />
-      {!compact && <Pedestal color="#15151a" height={0.32} radius={0.16} position={[1.05, 0, 1.05]} />}
-      {!compact && (
-        <mesh position={[1.05, 0.42, 1.05]}>
-          <torusGeometry args={[0.1, 0.035, 6, 10]} />
-          <meshStandardMaterial color="#f0ebe0" flatShading />
-        </mesh>
-      )}
       <GlowBeam color={theme.glow} position={[0.05, 1.45, -0.15]} />
     </group>
   );
@@ -238,10 +264,10 @@ function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean })
       <LightStrip color={theme.glow} position={[0, 1.55, -1.55]} rotation={[0, 0, Math.PI / 2]} length={2.2} />
       <GlassCase theme={theme} position={[1.0, 0, 0.1]} />
       {!compact && <GlassCase theme={theme} position={[-0.8, 0, 1.0]} />}
-      <Pedestal color="#111114" height={0.5} radius={0.2} position={[0.05, 0, -0.2]} />
-      <mesh position={[0.05, 0.72, -0.2]}>
+      <Pedestal color="#2a2a32" height={0.36} radius={0.14} position={[0.05, 0, -0.2]} />
+      <mesh position={[0.05, 0.54, -0.2]}>
         <sphereGeometry args={[0.18, 10, 8]} />
-        <meshStandardMaterial color="#d8dee8" metalness={0.85} roughness={0.2} emissive={theme.glow} emissiveIntensity={0.35} flatShading />
+        <meshStandardMaterial color="#e8eef5" metalness={0.55} roughness={0.22} emissive={theme.glow} emissiveIntensity={0.65} flatShading />
       </mesh>
       <mesh position={[-1.55, 1.05, -0.15]}>
         <boxGeometry args={[0.05, 1.9, 1.1]} />

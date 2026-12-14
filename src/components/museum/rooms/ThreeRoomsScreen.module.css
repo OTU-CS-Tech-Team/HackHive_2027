@@ -17,9 +17,9 @@
 
 .stage {
   position: relative;
-  width: min(100%, 1280px);
-  /* Fill available height instead of locking 16:9 empty bands */
-  height: min(calc(100svh - 64px), 900px);
+  width: min(100%, 1480px);
+  /* Fill available height — avoid locked 16:9 empty bands on desktop/tablet */
+  height: min(calc(100svh - 64px), 980px);
   max-height: calc(100svh - 64px);
   margin: 0 auto;
 }
@@ -58,7 +58,7 @@
 }
 
 .marqueeBottom {
-  bottom: clamp(40px, 5.5%, 56px);
+  bottom: clamp(12px, 2%, 22px);
 }
 
 .marqueeTrack {
@@ -95,7 +95,7 @@
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: clamp(52px, 7%, 72px);
+  bottom: clamp(44px, 5.5%, 58px);
   transform: translateX(-50%);
   margin: 0;
   width: min(90%, 320px);
@@ -152,8 +152,8 @@
   position: absolute;
   z-index: 4;
   right: clamp(12px, 2vw, 24px);
-  /* Sit above the bottom marquee */
-  bottom: clamp(52px, 7%, 68px);
+  /* Above the bottom marquee + hint so Credits never overlaps scrolling text */
+  bottom: clamp(64px, 8%, 84px);
 }
 
 .creditsButton {
@@ -243,16 +243,16 @@
   }
 
   .creditsWrap {
-    bottom: clamp(64px, 11%, 88px);
+    bottom: clamp(72px, 10%, 96px);
     right: 0.75rem;
   }
 
   .hint {
-    bottom: clamp(58px, 10%, 78px);
+    bottom: clamp(48px, 7%, 64px);
   }
 
   .marqueeBottom {
-    bottom: clamp(48px, 8%, 64px);
+    bottom: clamp(10px, 2%, 18px);
   }
 }
 

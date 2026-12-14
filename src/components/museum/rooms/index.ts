@@ -15,8 +15,8 @@
  * - `MUSEUM_YEAR_HREF` / `museumYearHref`
  * - `MUSEUM_MODEL_CREDITS`
  *
- * Selection uses one lazy R3F canvas (`frameloop="demand"`), mesh raycasts for
- * pointer hits, and keyboard links that do not overlap.
+ * Selection uses one lazy R3F canvas (`frameloop="demand"`), room-mesh raycasts
+ * for pointer hits, and keyboard-only focus links that do not overlap.
  */
 
 export { default as ThreeRoomsScreen } from "./ThreeRoomsScreen";

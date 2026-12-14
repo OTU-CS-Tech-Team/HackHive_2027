@@ -51,14 +51,15 @@ function pickPreviewProjects(projects: HackHiveProject[]): HackHiveProject[] {
 /** Lay a few preview paintings across the two visible walls. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {
   if (count <= 0) return [];
+  // Sit just in front of the thick wall inner faces (walls at ±1.6).
   const back: PaintingSlot[] = [
-    { position: [-0.75, 1.5, -1.55], rotation: [0, 0, 0], scale: theme.style === "modern" ? 0.9 : 1 },
-    { position: [0.45, 1.42, -1.55], rotation: [0, 0, 0], scale: 0.85 },
-    { position: [1.25, 1.38, -1.55], rotation: [0, 0, 0], scale: 0.75 },
+    { position: [-0.75, 1.5, -1.52], rotation: [0, 0, 0], scale: theme.style === "modern" ? 0.95 : 1.05 },
+    { position: [0.45, 1.42, -1.52], rotation: [0, 0, 0], scale: 0.9 },
+    { position: [1.25, 1.38, -1.52], rotation: [0, 0, 0], scale: 0.8 },
   ];
   const left: PaintingSlot[] = [
-    { position: [-1.55, 1.48, 0.85], rotation: [0, Math.PI / 2, 0], scale: 0.9 },
-    { position: [-1.55, 1.4, -0.2], rotation: [0, Math.PI / 2, 0], scale: 0.8 },
+    { position: [-1.52, 1.48, 0.85], rotation: [0, Math.PI / 2, 0], scale: 0.95 },
+    { position: [-1.52, 1.4, -0.2], rotation: [0, Math.PI / 2, 0], scale: 0.85 },
   ];
   if (theme.style === "grand") return [...left.slice(0, 1), ...back.slice(0, Math.max(0, count - 1))].slice(0, count);
   if (theme.style === "classic") return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);

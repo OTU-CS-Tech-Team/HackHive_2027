@@ -80,6 +80,7 @@ export type Recolor =
   | { kind: "warmGold" }
   | { kind: "bronze" }
   | { kind: "navy" }
+  | { kind: "marble" }
   | { kind: "rope"; mode: "brass-red" | "black" }
   | { kind: "bench"; color: string; trim?: string }
   | { kind: "plant"; pot: string; foliage: string };
@@ -87,7 +88,8 @@ export type Recolor =
 const GOLD = new Color("#c9a227");
 const WARM_GOLD = new Color("#e8c547");
 const BRONZE = new Color("#8a6a3a");
-const NAVY = new Color("#1e3a66");
+const NAVY = new Color("#1e3560");
+const MARBLE = new Color("#c4bba8");
 
 function applyMaterial(material: Material, mutate: (next: MeshStandardMaterial) => void): Material {
   const next = material.clone();
@@ -152,9 +154,18 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             } else {
               next.color.copy(NAVY);
               next.emissive.copy(NAVY);
-              next.emissiveIntensity = 0.12;
+              next.emissiveIntensity = 0.18;
               next.map = null;
             }
+          });
+        case "marble":
+          return applyMaterial(material, (next) => {
+            next.color.copy(MARBLE);
+            next.metalness = Math.min(next.metalness, 0.12);
+            next.roughness = Math.max(next.roughness, 0.55);
+            next.emissive.set("#d8d0c0");
+            next.emissiveIntensity = 0.08;
+            next.map = null;
           });
         case "rope":
           return applyMaterial(material, (next) => {

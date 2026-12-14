@@ -146,9 +146,8 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
           <group key={i} position={[Math.cos(a) * 0.28, -0.12, Math.sin(a) * 0.28]}>
             <mesh>
               <cylinderGeometry args={[0.05, 0.07, 0.12, 6]} />
-              <meshStandardMaterial {...mat(theme.accent, { emissive: theme.glow, emissiveIntensity: 0.7, roughness: 0.4 })} />
+              <meshStandardMaterial {...mat(theme.accent, { emissive: theme.glow, emissiveIntensity: 0.85, roughness: 0.4 })} />
             </mesh>
-            <pointLight color={theme.light} intensity={0.35} distance={3.5} decay={2} />
           </group>
         );
       })}
@@ -188,7 +187,7 @@ export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }
     <group position={position}>
       <mesh position={[0, 0.55, 0]}>
         <boxGeometry args={[0.55, 0.95, 0.04]} />
-        <meshStandardMaterial {...mat(theme.walls === "#1a2a4a" ? "#152238" : theme.walls)} />
+        <meshStandardMaterial {...mat(theme.style === "classic" ? "#1a3058" : theme.walls)} />
       </mesh>
       <mesh position={[0, 0.7, 0.025]}>
         <boxGeometry args={[0.18, 0.42, 0.02]} />
@@ -211,9 +210,8 @@ export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }
       </mesh>
       <mesh position={[0, -0.12, 0.06]}>
         <sphereGeometry args={[0.07, 6, 5]} />
-        <meshStandardMaterial {...mat(theme.accent, { emissive: theme.light, emissiveIntensity: 0.9, roughness: 0.35 })} />
+        <meshStandardMaterial {...mat(theme.accent, { emissive: theme.light, emissiveIntensity: 1.1, roughness: 0.35 })} />
       </mesh>
-      <pointLight color={theme.light} intensity={0.4} distance={2.8} decay={2} position={[0, -0.1, 0.15]} />
     </group>
   );
 }
@@ -230,30 +228,65 @@ export function LightStrip({ color, position, rotation, length = 1.6 }: { color:
 export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.05, 0]}>
-        <boxGeometry args={[0.55, 0.1, 0.4]} />
-        <meshStandardMaterial {...mat("#2a2a32", { metalness: 0.55, roughness: 0.35 })} />
+      <mesh position={[0, 0.04, 0]}>
+        <boxGeometry args={[0.42, 0.08, 0.32]} />
+        <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55, roughness: 0.35 })} />
       </mesh>
-      <mesh position={[0, 0.48, 0]}>
-        <boxGeometry args={[0.5, 0.78, 0.35]} />
+      {/* Thin glass panes — readable without reading as solid white pillars */}
+      <mesh position={[0, 0.4, 0.155]}>
+        <planeGeometry args={[0.38, 0.64]} />
         <meshStandardMaterial
-          color="#d8e8f5"
+          color="#dceaf5"
           transparent
-          opacity={0.32}
-          roughness={0.08}
-          metalness={0.15}
+          opacity={0.28}
+          roughness={0.05}
+          metalness={0.05}
           emissive={theme.glow}
-          emissiveIntensity={0.18}
-          flatShading
+          emissiveIntensity={0.22}
+          side={DoubleSide}
         />
       </mesh>
-      <mesh position={[0, 0.9, 0]}>
-        <boxGeometry args={[0.55, 0.05, 0.4]} />
-        <meshStandardMaterial {...mat("#2a2a32", { metalness: 0.55 })} />
+      <mesh position={[0, 0.4, -0.155]}>
+        <planeGeometry args={[0.38, 0.64]} />
+        <meshStandardMaterial
+          color="#dceaf5"
+          transparent
+          opacity={0.22}
+          roughness={0.05}
+          metalness={0.05}
+          emissive={theme.glow}
+          emissiveIntensity={0.18}
+          side={DoubleSide}
+        />
       </mesh>
-      <mesh position={[0, 0.38, 0]}>
-        <boxGeometry args={[0.14, 0.14, 0.14]} />
-        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.45 })} />
+      {([-0.19, 0.19] as const).map((x) => (
+        <mesh key={x} position={[x, 0.4, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.3, 0.64]} />
+          <meshStandardMaterial
+            color="#dceaf5"
+            transparent
+            opacity={0.25}
+            roughness={0.05}
+            metalness={0.05}
+            emissive={theme.glow}
+            emissiveIntensity={0.2}
+            side={DoubleSide}
+          />
+        </mesh>
+      ))}
+      {([-0.19, 0.19] as const).map((x) => (
+        <mesh key={`post-${x}`} position={[x, 0.4, 0]}>
+          <boxGeometry args={[0.018, 0.64, 0.018]} />
+          <meshStandardMaterial {...mat("#b8c4d0", { metalness: 0.45, roughness: 0.35, emissive: theme.glow, emissiveIntensity: 0.2 })} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.74, 0]}>
+        <boxGeometry args={[0.42, 0.04, 0.32]} />
+        <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55 })} />
+      </mesh>
+      <mesh position={[0, 0.28, 0]}>
+        <boxGeometry args={[0.1, 0.1, 0.1]} />
+        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.6 })} />
       </mesh>
     </group>
   );
@@ -370,42 +403,45 @@ export function FramedPainting({
   const texture = usePaintingTexture(painting, theme);
   const modern = theme.style === "modern";
   const frameColor = modern ? theme.trim : theme.accent;
-  const thickness = modern ? 0.04 : 0.08;
-  const depth = modern ? 0.045 : 0.07;
-  const w = 0.72 * scale;
-  const h = 0.9 * scale;
+  const thickness = modern ? 0.05 : 0.1;
+  const depth = modern ? 0.055 : 0.09;
+  const w = 0.78 * scale;
+  const h = 0.98 * scale;
 
   return (
     <group position={position} rotation={rotation}>
-      {/* Canvas / artwork */}
-      <mesh position={[0, 0, 0.01]}>
-        <planeGeometry args={[w * 0.88, h * 0.88]} />
+      {/* Mat board + artwork */}
+      <mesh position={[0, 0, 0.012]}>
+        <planeGeometry args={[w * 0.92, h * 0.92]} />
+        <meshStandardMaterial color={modern ? "#1c1c20" : "#f4efe4"} roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[0, 0, 0.02]}>
+        <planeGeometry args={[w * 0.82, h * 0.82]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
-      {/* Always-visible gold / bronze rails so paintings never look like bare cards */}
-      <mesh position={[0, h / 2 + thickness / 2, 0]}>
+      {/* Gold (2024/2025) or thin bronze (2026) frame rails */}
+      <mesh position={[0, h / 2 + thickness / 2, 0.01]}>
         <boxGeometry args={[w + thickness * 2, thickness, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.7, roughness: 0.28 })} />
       </mesh>
-      <mesh position={[0, -h / 2 - thickness / 2, 0]}>
+      <mesh position={[0, -h / 2 - thickness / 2, 0.01]}>
         <boxGeometry args={[w + thickness * 2, thickness, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.7, roughness: 0.28 })} />
       </mesh>
-      <mesh position={[-w / 2 - thickness / 2, 0, 0]}>
+      <mesh position={[-w / 2 - thickness / 2, 0, 0.01]}>
         <boxGeometry args={[thickness, h, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.7, roughness: 0.28 })} />
       </mesh>
-      <mesh position={[w / 2 + thickness / 2, 0, 0]}>
+      <mesh position={[w / 2 + thickness / 2, 0, 0.01]}>
         <boxGeometry args={[thickness, h, depth]} />
-        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.7, roughness: 0.28 })} />
       </mesh>
-      {/* Optional GLB frame overlay for extra detail */}
       {modern ? (
-        <GlbProp url="/museum/rooms/frame-2026.glb" targetHeight={h * 1.08} sitOnFloor={false} recolor={{ kind: "bronze" }} />
+        <GlbProp url="/museum/rooms/frame-2026.glb" targetHeight={h * 1.1} sitOnFloor={false} recolor={{ kind: "bronze" }} />
       ) : (
         <GlbProp
           url="/museum/rooms/frame-2024.glb"
-          targetHeight={h * 1.08}
+          targetHeight={h * 1.1}
           sitOnFloor={false}
           localRotation={[Math.PI / 2, 0, 0]}
           recolor={{ kind: "gold" }}
@@ -428,8 +464,8 @@ export function FakeReflection({ color, opacity = 0.08 }: { color: string; opaci
 export function GlowBeam({ color, position, rotation }: { color: string; position: Vec3; rotation?: Vec3 }) {
   return (
     <mesh position={position} rotation={rotation}>
-      <coneGeometry args={[0.35, 1.2, 6, 1, true]} />
-      <meshBasicMaterial color={color} transparent opacity={0.12} depthWrite={false} side={DoubleSide} />
+      <coneGeometry args={[0.32, 1.1, 8, 1, true]} />
+      <meshBasicMaterial color={color} transparent opacity={0.14} depthWrite={false} side={DoubleSide} />
     </mesh>
   );
 }
