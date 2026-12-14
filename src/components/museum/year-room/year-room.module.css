@@ -229,8 +229,8 @@
 }
 
 .frameInnerPortrait {
-  /* Match SVG opening rect (86,98,248,364) in 420×560 viewBox. */
-  inset: 17.5% 20.5% 17.5% 20.5%;
+  /* Match SVG opening rect (48,52,324,456) in 420×560 viewBox. */
+  inset: 9.3% 11.4%;
   background: #050403;
 }
 
@@ -255,8 +255,8 @@
 }
 
 .poster {
-  object-fit: cover;
-  object-position: center;
+  object-fit: cover !important;
+  object-position: center 30%;
   background: #0a0907;
 }
 

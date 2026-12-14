@@ -72,7 +72,7 @@ export function ProjectFrameShell({
     );
   }
 
-  // 2024 ornate carved gold portrait (Figma p20) — thin carved rim, picture fills opening.
+  // 2024 ornate carved gold portrait (Figma p20) — rectangular rim, picture fills opening.
   return (
     <div className={`${styles.frame} ${styles.framePortrait}`}>
       <svg className={styles.frameSvg} viewBox="0 0 420 560" aria-hidden="true" preserveAspectRatio="none">
@@ -84,42 +84,31 @@ export function ProjectFrameShell({
             <stop offset="78%" stopColor="#c9a227" />
             <stop offset="100%" stopColor="#f0d78c" />
           </linearGradient>
-          <linearGradient id="g2024edge" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="g2024shade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#fff3c0" />
+            <stop offset="50%" stopColor="#b8860b" />
             <stop offset="100%" stopColor="#6b4e12" />
           </linearGradient>
         </defs>
-        {/* Outer carved silhouette */}
-        <path
-          d="M52 64 C28 36 52 14 86 24 C128 8 176 18 210 12 C244 18 292 8 334 24 C368 14 392 36 368 64
-             C396 118 408 176 414 230 C408 284 396 342 368 396
-             C392 424 368 446 334 436 C292 452 244 442 210 448 C176 442 128 452 86 436
-             C52 446 28 424 52 396 C24 342 12 284 6 230 C12 176 24 118 52 64 Z"
-          fill="url(#g2024)"
-        />
-        {/* Inner carved lip */}
-        <path
-          d="M72 84 C56 62 72 44 98 52 C132 38 172 48 210 42 C248 48 288 38 322 52 C348 44 364 62 348 84
-             C372 128 382 176 388 230 C382 284 372 332 348 376
-             C364 398 348 416 322 408 C288 422 248 412 210 418 C172 412 132 422 98 408
-             C72 416 56 398 72 376 C48 332 38 284 32 230 C38 176 48 128 72 84 Z"
-          fill="url(#g2024edge)"
-          opacity="0.55"
-        />
-        {/* Opening — near-black mat edge only */}
-        <rect x="86" y="98" width="248" height="364" rx="2" fill="#0a0806" />
-        <rect x="90" y="102" width="240" height="356" rx="1" fill="none" stroke="#5a4210" strokeWidth="2" />
-        {/* Crests */}
-        <path d="M210 18 C230 34 248 30 258 48 C232 44 210 58 190 48 C200 30 190 34 210 18 Z" fill="#f3df9a" />
-        <path d="M210 542 C230 526 248 530 258 512 C232 516 210 502 190 512 C200 530 190 526 210 542 Z" fill="#f3df9a" />
+        {/* Outer carved rectangle with soft corner flourishes */}
+        <rect x="10" y="10" width="400" height="540" rx="18" fill="url(#g2024)" />
+        <rect x="22" y="22" width="376" height="516" rx="12" fill="url(#g2024shade)" opacity="0.55" />
+        <rect x="34" y="34" width="352" height="492" rx="8" fill="url(#g2024)" />
+        {/* Picture opening — fills almost to the carved rim */}
+        <rect x="48" y="52" width="324" height="456" rx="4" fill="#050403" />
+        <rect x="52" y="56" width="316" height="448" rx="2" fill="none" stroke="#5a4210" strokeWidth="2" />
+        {/* Corner bosses */}
         {[
-          [78, 96],
-          [342, 96],
-          [78, 464],
-          [342, 464],
+          [48, 52],
+          [372, 52],
+          [48, 508],
+          [372, 508],
         ].map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r="9" fill="#f0d78c" stroke="#8a6914" strokeWidth="1.5" />
+          <circle key={i} cx={x} cy={y} r="11" fill="#f0d78c" stroke="#8a6914" strokeWidth="1.5" />
         ))}
+        {/* Crests */}
+        <path d="M210 6 C228 20 242 16 252 30 C232 28 210 40 190 30 C200 16 192 20 210 6 Z" fill="#f3df9a" />
+        <path d="M210 554 C228 540 242 544 252 530 C232 532 210 520 190 530 C200 544 192 540 210 554 Z" fill="#f3df9a" />
       </svg>
       <div className={`${styles.frameInner} ${styles.frameInnerPortrait}`}>{children}</div>
     </div>
