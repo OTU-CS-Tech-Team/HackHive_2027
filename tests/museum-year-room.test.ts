@@ -116,8 +116,8 @@ describe("computeCameraFit", () => {
       for (const size of viewports) {
         const aspect = size.width / size.height;
         // Full-cube framing must always clear the room (phone wall-focus is a closer default).
-        const fit = computeCameraFit(aspect, { marginNdc: 0.08 });
-        expect(roomCornersFitViewport(fit, aspect, 0.08), `${year} ${size.width}x${size.height}`).toBe(
+        const fit = computeCameraFit(aspect, { marginNdc: 0.12 });
+        expect(roomCornersFitViewport(fit, aspect, 0.12), `${year} ${size.width}x${size.height}`).toBe(
           true,
         );
         expect(fit.maxDistance).toBeGreaterThan(fit.minDistance);
@@ -131,12 +131,12 @@ describe("computeCameraFit", () => {
     const phoneWall = computePhoneWallFocus(390 / 844);
     expect(phone.target[0]).toBeCloseTo(phoneWall.target[0], 5);
     expect(desktop.position[0]).toBeGreaterThan(phone.position[0]);
-    expect(roomCornersFitViewport(desktop, 1440 / 900, 0.08)).toBe(true);
+    expect(roomCornersFitViewport(desktop, 1440 / 900, 0.12)).toBe(true);
   });
 
   it("exposes fitForViewportSize helper", () => {
     const fit = fitForViewportSize({ width: 1280, height: 720 });
-    expect(roomCornersFitViewport(fit, 1280 / 720, 0.08)).toBe(true);
+    expect(roomCornersFitViewport(fit, 1280 / 720, 0.12)).toBe(true);
   });
 });
 

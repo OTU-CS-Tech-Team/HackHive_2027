@@ -65,7 +65,7 @@ export function projectWorldToNdc(
 export function roomCornersFitViewport(
   fit: Pick<CameraFit, "position" | "target" | "fov">,
   aspect: number,
-  marginNdc = 0.08,
+  marginNdc = 0.12,
 ): boolean {
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   const viewProjection = buildViewProjection(fit.position, fit.target, fit.fov, safeAspect);
@@ -114,7 +114,8 @@ export function computeCameraFit(
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   const fov = fovForAspect(safeAspect);
   const heightFactor = heightFactorForAspect(safeAspect);
-  const marginNdc = opts?.marginNdc ?? 0.08;
+  // ~12% NDC inset so wall ends and the front corner keep comfortable padding.
+  const marginNdc = opts?.marginNdc ?? 0.12;
   const target = opts?.target ?? ([...ROOM_CENTER] as [number, number, number]);
 
   let lo = 4;
@@ -149,12 +150,12 @@ export function computeCameraFit(
  */
 export function computePhoneWallFocus(aspect: number): CameraFit {
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
-  const full = computeCameraFit(safeAspect, { marginNdc: 0.08 });
+  const full = computeCameraFit(safeAspect, { marginNdc: 0.12 });
 
   // Mid left-wall gallery — paintings face +X into the room.
-  const target: [number, number, number] = [0.35, 2.15, ROOM_SIZE * 0.5];
-  const standOff = Math.min(ROOM_SIZE * 0.42, 4.4);
-  const camY = 2.55;
+  const target: [number, number, number] = [0.25, 2.2, ROOM_SIZE * 0.5];
+  const standOff = Math.min(ROOM_SIZE * 0.38, 3.9);
+  const camY = 2.45;
   const position: [number, number, number] = [standOff, camY, ROOM_SIZE * 0.5];
   const dx = position[0] - target[0];
   const dy = position[1] - target[1];
