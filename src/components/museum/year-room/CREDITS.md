@@ -1,24 +1,39 @@
 # Year-room 3D asset credits
 
-The rooms in this folder are built from procedural Three.js primitives so they
-stay self-contained and easy to merge with the overview room template. If you
-swap in the free GLB props below, keep these credits.
+GLB props live in `/public/museum/props/` and are loaded by `PropModel.tsx`.
 
-| Asset | Source | Licence |
+## Shipped models (tevy.dev, CC0 1.0)
+
+All of these are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) — no attribution required, listed for provenance.
+
+| File | Model | Source |
 | --- | --- | --- |
-| Trophy | https://poly.pizza/m/fLy8KmmD1t | CC0 |
-| Round pedestal | https://poly.pizza/m/n8ZvVFcJhl | CC0 |
-| Chandelier | https://poly.pizza/m/RPLTkXHOOM | CC0 |
-| Arch | https://poly.pizza/m/UNjhI7hudt | CC0 |
-| Painting frame | https://poly.pizza/m/Pi6oReAizt | CC0 |
-| Brass rope barrier | https://tevy.dev/models/brass-rope-barrier | CC0 |
-| Bust | https://poly.pizza/m/eLjY6Zwl4uw | CC-BY |
-| Wall sconce | https://poly.pizza/m/iLXKjr9t4A | CC-BY |
-| Wall banner | https://poly.pizza/m/dQjx8fBjIl | CC0 |
-| Quaternius Modular Dungeons Pack | https://poly.pizza/bundle/Modular-Dungeons-Pack-HaFPqhAp3w | CC0 |
-| Bench | https://poly.pizza/m/UFhTqUnoUn | CC0 |
-| Plants | https://poly.pizza/m/bfLOqIV5uP · https://poly.pizza/m/IBLX2Jz90O | CC0 |
-| Glass vitrine | https://sketchfab.com/3d-models/vitrine-3b6fecfd43584f97b9eee104b85aa20c | CC-BY |
-| Ceiling spotlights | https://sketchfab.com/3d-models/ceiling-spotlights-1e5cc9339c35467aa2d37c34627cb665 | CC-BY |
+| `rope.glb` | Brass Rope Barrier | https://tevy.dev/models/brass-rope-barrier |
+| `sconce.glb` | Brass Wall Sconce | https://tevy.dev/models/brass-wall-sconce |
+| `trophy.glb` | Gold Cup Trophy | https://tevy.dev/models/gold-cup-trophy |
+| `bench.glb` | Gallery Bench | https://tevy.dev/models/gallery-bench |
+| `glass_case.glb` | Glass Table Display Case | https://tevy.dev/models/glass-table-display-case |
+| `glass_tall.glb` | Tall Glass Display Case | https://tevy.dev/models/tall-glass-display-case |
+| `banner.glb` | Crimson Hanging Banner | https://tevy.dev/models/crimson-hanging-banner |
+| `plant.glb` | Potted Aspidistra | https://tevy.dev/models/potted-aspidistra |
+| `plant2.glb` | Snake Plant in Concrete Pot | https://tevy.dev/models/snake-plant-in-concrete-pot |
+| `plinth.glb` | White Display Plinth | https://tevy.dev/models/white-display-plinth |
+| `bust.glb` | Marble Torso Sculpture | https://tevy.dev/models/marble-torso-sculpture |
+| `lamp.glb` | Dome Pendant Lamp | https://tevy.dev/models/dome-pendant-lamp |
+| `sculpture.glb` | Bronze Ribbon Sculpture | https://tevy.dev/models/bronze-ribbon-sculpture |
+| `doorway.glb` | Gallery Doorway Wall | https://tevy.dev/models/gallery-doorway-wall |
+| `arch.glb` | Great Hall Arched Doorway | https://tevy.dev/models/great-hall-arched-doorway |
 
-CC-BY assets require attribution to their creators when used as models.
+## Procedural stand-ins
+
+Walls, floors, light strips, track spot fixtures, and the armillary rings are built in code (Three.js primitives / canvas textures).
+
+## Painting posters
+
+Local YouTube `hqdefault` copies live in `/public/museum/thumbs/<youtubeId>.jpg`. The `/api/museum-thumb/[id]` route remains as a CORS-safe fallback.
+
+## Poly.pizza originals (not fetched)
+
+The brief also listed Poly.pizza / Sketchfab assets. Poly.pizza downloads require an API key from this environment, so tevy.dev CC0 equivalents were used instead (no CC-BY attribution required for the shipped set). Original references remain useful if someone swaps assets later:
+
+Trophy, pedestal, chandelier, arch, painting frame, bust, sconce, banner, Modular Dungeons Pack, bench, plants (poly.pizza); brass rope barrier (tevy); vitrine + ceiling spotlights (Sketchfab CC-BY).

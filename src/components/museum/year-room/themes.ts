@@ -19,6 +19,8 @@ export type YearTheme = {
   detailBox: string;
   frameStyle: "ornate-portrait" | "ornate-landscape" | "thin-bronze";
   lightStyle: "warm-points" | "spot-tracks" | "glow-strips";
+  ambient: number;
+  sun: number;
 };
 
 export const ARCHIVE_ROUTE_YEARS = [2024, 2025, 2026] as const;
@@ -32,35 +34,37 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
   2024: {
     year: 2024,
     label: "2024 HackHive",
-    background: "radial-gradient(ellipse at 50% 35%, #2a2428 0%, #121014 48%, #050505 100%)",
-    wall: "#5c1a24",
-    wallAccent: "#3d1018",
-    floor: "#1a1614",
-    floorVein: "#c9a227",
+    background: "radial-gradient(ellipse at 50% 42%, #3a3034 0%, #161218 52%, #050505 100%)",
+    wall: "#7a2c38",
+    wallAccent: "#541e28",
+    floor: "#5a4e42",
+    floorVein: "#f0d78c",
     frame: "#d4af37",
     metal: "#c9a45c",
     rope: "#8b1e2d",
-    fabric: "#4a1520",
-    trim: "#b8860b",
-    emissive: "#ffcc80",
+    fabric: "#5a1c28",
+    trim: "#c9a227",
+    emissive: "#ffd7a0",
     projectBg: "#0c0c0e",
     nameBox: "#c8c8c8",
     detailBox: "#2a2a2e",
     frameStyle: "ornate-portrait",
     lightStyle: "warm-points",
+    ambient: 1.15,
+    sun: 2.2,
   },
   2025: {
     year: 2025,
     label: "2025 HackHive",
-    background: "radial-gradient(ellipse at 50% 35%, #1e2433 0%, #10131c 48%, #050508 100%)",
-    wall: "#1a2744",
-    wallAccent: "#121b30",
-    floor: "#d9c9a8",
-    floorVein: "#c4b08a",
+    background: "radial-gradient(ellipse at 50% 42%, #2a3348 0%, #121722 52%, #050508 100%)",
+    wall: "#1e2f52",
+    wallAccent: "#152238",
+    floor: "#e2d2b4",
+    floorVein: "#cbb892",
     frame: "#c9a227",
     metal: "#b8953a",
     rope: "#1a1a1a",
-    fabric: "#152038",
+    fabric: "#1a2a4a",
     trim: "#d4af37",
     emissive: "#ffe0a3",
     projectBg: "#0b0f18",
@@ -68,28 +72,36 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
     detailBox: "#152038",
     frameStyle: "ornate-landscape",
     lightStyle: "spot-tracks",
+    ambient: 0.75,
+    sun: 1.5,
   },
   2026: {
     year: 2026,
     label: "2026 HackHive",
-    background: "radial-gradient(ellipse at 50% 35%, #1c1c1c 0%, #0c0c0c 48%, #000 100%)",
-    wall: "#141414",
-    wallAccent: "#0a0a0a",
-    floor: "#2b2b2b",
-    floorVein: "#3a3a3a",
+    background: "radial-gradient(ellipse at 50% 42%, #2a2a2a 0%, #121212 52%, #000 100%)",
+    wall: "#2a2a2a",
+    wallAccent: "#1a1a1a",
+    floor: "#5a5a5a",
+    floorVein: "#7a7a7a",
     frame: "#a67c52",
     metal: "#8a6844",
     rope: "#333333",
     fabric: "#1a1a1a",
-    trim: "#a67c52",
+    trim: "#c9a078",
     emissive: "#ffcc80",
     projectBg: "#000000",
     nameBox: "#cfcfcf",
     detailBox: "#2e2e2e",
     frameStyle: "thin-bronze",
     lightStyle: "glow-strips",
+    ambient: 0.95,
+    sun: 1.85,
   },
 };
 
-export const ROOM_SIZE = 8;
-export const WALL_HEIGHT = 4.2;
+/** Edge length of the isometric cube room. */
+export const ROOM_SIZE = 7.2;
+export const WALL_HEIGHT = 3.8;
+
+/** World-space look target (room center). */
+export const ROOM_CENTER: [number, number, number] = [ROOM_SIZE / 2, 1.15, ROOM_SIZE / 2];

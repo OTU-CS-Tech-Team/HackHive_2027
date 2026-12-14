@@ -4,7 +4,7 @@ import { Component, type ReactNode, useMemo, useState, useSyncExternalStore } fr
 import { Canvas } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import RoomScene from "./RoomScene";
-import { ROOM_SIZE, type YearTheme } from "./themes";
+import { ROOM_CENTER, ROOM_SIZE, type YearTheme } from "./themes";
 import styles from "./year-room.module.css";
 
 type YearRoomCanvasProps = {
@@ -85,6 +85,11 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
     );
   }
 
+  // Pull the camera far enough that the whole isometric cube sits inside the frame
+  // with empty gradient around it (desktop and phone). Stay within OrbitRig maxDistance.
+  const distance = lite ? ROOM_SIZE * 2.15 : ROOM_SIZE * 2.05;
+  const height = lite ? ROOM_SIZE * 1.55 : ROOM_SIZE * 1.45;
+
   return (
     <div className={styles.canvasWrap}>
       <SceneBoundary onFail={() => setFailed(true)}>
@@ -94,15 +99,14 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
           gl={{ antialias: !lite, powerPreference: lite ? "low-power" : "high-performance", alpha: true }}
           shadows={!lite}
           camera={{
-            fov: lite ? 42 : 36,
+            fov: lite ? 42 : 34,
             near: 0.1,
-            far: 60,
-            position: lite
-              ? [ROOM_SIZE * 1.55, ROOM_SIZE * 1.05, ROOM_SIZE * 1.55]
-              : [ROOM_SIZE * 1.35, ROOM_SIZE * 0.95, ROOM_SIZE * 1.35],
+            far: 100,
+            position: [ROOM_CENTER[0] + distance, height, ROOM_CENTER[2] + distance],
           }}
-          onCreated={({ camera }) => {
-            camera.lookAt(ROOM_SIZE * 0.42, 1.4, ROOM_SIZE * 0.42);
+          onCreated={({ camera, gl }) => {
+            gl.setClearColor(0x000000, 0);
+            camera.lookAt(...ROOM_CENTER);
           }}
         >
           <RoomScene

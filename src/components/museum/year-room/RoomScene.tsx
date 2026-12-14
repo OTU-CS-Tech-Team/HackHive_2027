@@ -9,7 +9,7 @@ import OrbitRig from "./OrbitRig";
 import ProjectPainting from "./ProjectPainting";
 import RoomProps from "./RoomProps";
 import RoomShell from "./RoomShell";
-import { ROOM_SIZE, type YearTheme } from "./themes";
+import type { YearTheme } from "./themes";
 
 type RoomSceneProps = {
   theme: YearTheme;
@@ -35,24 +35,16 @@ export default function RoomScene({
 
   useFrame(({ clock }) => {
     if (!room.current || reducedMotion) return;
-    const t = clock.elapsedTime;
-    room.current.position.y = Math.sin(t * 0.45) * 0.03;
+    room.current.position.y = Math.sin(clock.elapsedTime * 0.4) * 0.025;
   });
 
   return (
     <>
-      <color attach="background" args={["#000000"]} />
-      <fog attach="fog" args={["#050505", 16, 28]} />
-      <ambientLight intensity={theme.year === 2026 ? 0.35 : 0.45} />
-      <directionalLight
-        position={[ROOM_SIZE * 1.2, WALL_LIGHT, ROOM_SIZE * 1.1]}
-        intensity={theme.year === 2025 ? 1.4 : 1.1}
-        color="#fff1d6"
-        castShadow={!lite}
-        shadow-mapSize-width={lite ? 512 : 1024}
-        shadow-mapSize-height={lite ? 512 : 1024}
-      />
-      <hemisphereLight args={["#ffe8c8", "#1a1210", 0.35]} />
+      <fog attach="fog" args={["#070707", 28, 48]} />
+      <ambientLight intensity={theme.ambient} />
+      <directionalLight position={[10, 12, 8]} intensity={theme.sun} color="#fff4e0" castShadow={!lite} />
+      <directionalLight position={[-4, 6, 10]} intensity={0.55} color="#cfe3ff" />
+      <hemisphereLight args={["#ffe8c8", "#1a1210", 0.55]} />
 
       <group ref={room}>
         <RoomShell theme={theme} lite={lite} />
@@ -69,10 +61,7 @@ export default function RoomScene({
         ))}
       </group>
 
-      {/* Reduced motion only kills the idle float; orbit/zoom stay available on demand. */}
-      <OrbitRig enabled />
+      <OrbitRig enabled compact={lite} />
     </>
   );
 }
-
-const WALL_LIGHT = 8;
