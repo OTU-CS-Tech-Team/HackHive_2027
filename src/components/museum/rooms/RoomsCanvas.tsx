@@ -41,15 +41,14 @@ export type RoomsCanvasProps = {
 /** Slack for hover lift / outline — rooms themselves tile flush (no floor discs). */
 const ROOM_PAD = 0.12;
 /**
- * Landscape / square: fraction of the usable canvas filled by the painted hex
- * hull on the limiting axis.
+ * Landscape / square: painted hex hull fills ~80–85% of the limiting axis.
  */
-const CLUSTER_FILL = 0.92;
+const CLUSTER_FILL = 0.83;
 /**
- * Portrait: fit by width with ~6% margin each side (cluster spans ~88% of canvas
- * width). Height letterboxes so phones never clip left/right.
+ * Portrait: fit by width at the same ~80–85% band (margins on 390 / 360 too).
+ * Height letterboxes so phones never clip left/right.
  */
-const PORTRAIT_WIDTH_FILL = 0.88;
+const PORTRAIT_WIDTH_FILL = 0.83;
 /** Nudge frustum midY so the painted hull centres in portrait (negative = lift). */
 const MID_Y_NUDGE = -0.02;
 
