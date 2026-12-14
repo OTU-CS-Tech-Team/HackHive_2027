@@ -24,7 +24,7 @@ async function MuseumOpeningFromParams({
 export default function HackHiveArchivePage({ searchParams }: PageProps) {
   return (
     <main>
-      {/* Dev-only ?menu=spotlight|tickets concepts; Suspense keeps the route prerenderable. */}
+      {/* Dev-only ?menu=spotlight|tickets|hive concepts; Suspense keeps the route prerenderable. */}
       <Suspense fallback={<MuseumOpening />}>
         <MuseumOpeningFromParams searchParams={searchParams} />
       </Suspense>

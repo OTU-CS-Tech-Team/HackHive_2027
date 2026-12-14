@@ -12,11 +12,11 @@ export const MUSEUM_MENU: readonly MuseumMenuItem[] = [
   { label: "HackHive 2024", href: "/hackhive/archive#year-2024", targetId: "year-2024", year: "2024" },
 ] as const;
 
-export type MuseumMenuConcept = "spotlight" | "tickets" | "signpost";
+export type MuseumMenuConcept = "spotlight" | "tickets" | "hive" | "signpost";
 
 export function resolveMuseumMenuConcept(raw: string | string[] | undefined): MuseumMenuConcept {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === "spotlight" || value === "tickets") return value;
+  if (value === "spotlight" || value === "tickets" || value === "hive") return value;
   return "signpost";
 }
 

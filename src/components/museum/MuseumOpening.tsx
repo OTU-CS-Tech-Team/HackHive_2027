@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Cormorant_Garamond } from "next/font/google";
 import AdmissionTicketsMenu from "./AdmissionTicketsMenu";
 import ExhibitSpotlightMenu from "./ExhibitSpotlightMenu";
+import HoneycombHiveMenu from "./HoneycombHiveMenu";
 import {
   MUSEUM_MENU,
   isModifiedClick,
@@ -118,6 +119,8 @@ export default function MuseumOpening({ menuConcept }: Props) {
               return <ExhibitSpotlightMenu reducedMotion={reducedMotion} />;
             case "tickets":
               return <AdmissionTicketsMenu reducedMotion={reducedMotion} />;
+            case "hive":
+              return <HoneycombHiveMenu reducedMotion={reducedMotion} />;
             case "signpost":
               return (
                 <nav
