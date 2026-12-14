@@ -83,6 +83,17 @@ export default function MuseumOpening() {
               href={item.href}
               className={styles.plaque}
               onClick={(event) => {
+                // Let Cmd/Ctrl/Shift/Alt or non-primary clicks use the browser default
+                // (new tab/window). Only plain left-clicks get the in-page smooth scroll.
+                if (
+                  event.metaKey
+                  || event.ctrlKey
+                  || event.shiftKey
+                  || event.altKey
+                  || event.button !== 0
+                ) {
+                  return;
+                }
                 const target = document.getElementById(item.targetId);
                 if (!target) return;
                 event.preventDefault();
