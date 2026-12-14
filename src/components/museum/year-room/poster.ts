@@ -30,6 +30,8 @@ export function posterCandidates(project: Pick<HackHiveProject, "thumbnail" | "y
 
 /**
  * UV repeat/offset so a source image covers a target plane aspect (object-fit: cover).
+ * Horizontal crops stay centred; vertical crops bias slightly toward the top so
+ * poster titles (Rosetta, STUDY smarter TOGETHER, etc.) stay in frame.
  */
 export function coverUv(
   imageWidth: number,
@@ -45,7 +47,10 @@ export function coverUv(
     return { repeatX, repeatY: 1, offsetX: (1 - repeatX) / 2, offsetY: 0 };
   }
   const repeatY = imageAspect / planeAspect;
-  return { repeatX: 1, repeatY, offsetX: 0, offsetY: (1 - repeatY) / 2 };
+  const leftover = 1 - repeatY;
+  // 0 = top-aligned, 0.5 = centred. Bias toward the top (~28%).
+  const offsetY = leftover * 0.28;
+  return { repeatX: 1, repeatY, offsetX: 0, offsetY };
 }
 
 /**
