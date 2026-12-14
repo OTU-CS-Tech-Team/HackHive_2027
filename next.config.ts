@@ -8,6 +8,20 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "development" && {
     experimental: { serverActions: { allowedOrigins: ["*.trycloudflare.com"] } },
   }),
+  // Museum media filenames are not content-hashed, so cache for a day and refresh in the background.
+  async headers() {
+    return [
+      {
+        source: "/museum/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+    ];
+  },
   outputFileTracingIncludes: {
     "/apply": ["./src/lib/indemnification/template.pdf"],
     // The judge, mentor and volunteer submit actions fill the same form from their own routes.

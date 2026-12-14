@@ -1,4 +1,5 @@
 import HackHiveMuseum from '@/components/museum/HackHiveMuseum';
+import MuseumOpening from '@/components/museum/MuseumOpening';
 import { getArchiveCollections } from '@/data/hackhive';
 
 export const metadata = {
@@ -8,8 +9,11 @@ export const metadata = {
 
 export default function HackHiveArchivePage() {
   return (
-    <main className="pt-16">
-      <HackHiveMuseum collections={getArchiveCollections()} />
+    <main>
+      <MuseumOpening />
+      <div id="hackhive-museum">
+        <HackHiveMuseum collections={getArchiveCollections()} />
+      </div>
     </main>
   );
 }
