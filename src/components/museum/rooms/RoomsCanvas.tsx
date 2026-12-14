@@ -41,14 +41,14 @@ export type RoomsCanvasProps = {
 /** Top-only hover headroom: LIFT (0.20) + outline halo radius (0.06) in world +Y. */
 const HOVER_TOP_PAD = 0.26;
 /**
- * Landscape / square: resting painted hex hull fills ~86% of .canvasArea
- * (~83% of the usable area between top marquee and bottom hint).
+ * Landscape / square: resting painted hex hull fills ~90% of .canvasArea
+ * (~88–90% of the usable area between top marquee and bottom hint).
  */
-const CLUSTER_FILL = 0.86;
+const CLUSTER_FILL = 0.9;
 /**
- * Portrait: fit by width at ~87% for crisp phone readability with clean side margins.
+ * Portrait: fit by width at ~90% (~5% margin on each side on tablet & phone).
  */
-const PORTRAIT_WIDTH_FILL = 0.87;
+const PORTRAIT_WIDTH_FILL = 0.9;
 /** Neutral vertical center inside .canvasArea so top & bottom margins balance. */
 const MID_Y_NUDGE = 0;
 

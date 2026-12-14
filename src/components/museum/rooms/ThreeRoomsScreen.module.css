@@ -1,8 +1,8 @@
 .screen {
   --museum-lime: #d1e933;
   --museum-ink: #0a0a0c;
-  --museum-chrome-top: clamp(36px, 4.8%, 48px);
-  --museum-chrome-bottom: clamp(66px, 8.5%, 82px);
+  --museum-chrome-top: clamp(28px, 3.6%, 36px);
+  --museum-chrome-bottom: clamp(56px, 7.2%, 70px);
   position: relative;
   z-index: 2;
   isolation: isolate;
@@ -19,9 +19,8 @@
 
 .stage {
   position: relative;
-  width: min(100%, 1480px);
-  height: min(calc(100svh - 64px), 980px);
-  max-height: calc(100svh - 64px);
+  width: min(100%, 1600px);
+  height: calc(100svh - 64px);
   margin: 0 auto;
 }
 
