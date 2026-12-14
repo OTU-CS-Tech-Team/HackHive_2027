@@ -4,13 +4,17 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { ArchiveCollection } from "@/data/hackhive";
-import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
 import { museumYearHref } from "./museumNav";
 import { computeRoomHexPercents, hexClipPath } from "./roomHexMath";
 import { ROOM_ORDER, ROOM_THEMES, ROOM_WORLD, type MuseumYear } from "./roomThemes";
 import styles from "./ThreeRoomsScreen.module.css";
 
 const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
+  ssr: false,
+  loading: () => null,
+});
+
+const CreditsDialog = dynamic(() => import("./CreditsDialog"), {
   ssr: false,
   loading: () => null,
 });
@@ -133,35 +137,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
           >
             Credits
           </button>
-          {creditsOpen ? (
-            <div id={creditsId} className={styles.creditsDialog} role="region" aria-label="Model credits">
-              <h2>Model credits</h2>
-              <ul className={styles.creditsList}>
-                {MUSEUM_MODEL_CREDITS.map((credit) => (
-                  <li key={`${credit.name}-${credit.author}`}>
-                    <strong>{credit.name}</strong>
-                    {" — "}
-                    {credit.author}
-                    {credit.sourceUrl ? (
-                      <>
-                        {" · "}
-                        <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer">
-                          source
-                        </a>
-                      </>
-                    ) : null}
-                    <span className={styles.creditsMeta}>
-                      {credit.licence}
-                      {" · "}
-                      {credit.status === "shipped" ? "shipped GLB" : "coded stand-in"}
-                      {credit.licence.toLowerCase().includes("cc-by") ? " · attribution required" : ""}
-                      {credit.notes ? ` · ${credit.notes}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          {creditsOpen ? <CreditsDialog id={creditsId} /> : null}
         </div>
       </div>
     </section>

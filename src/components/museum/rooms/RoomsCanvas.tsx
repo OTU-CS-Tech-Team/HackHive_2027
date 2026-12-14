@@ -3,9 +3,9 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Box3, OrthographicCamera, Vector3 } from "three";
+import { Box3, OrthographicCamera, Vector3, type WebGLRenderer } from "three";
 import type { ArchiveCollection } from "@/data/hackhive";
-import { preloadGLTF } from "./gltf";
+import { acquireGLTFScope, preloadGLTF } from "./gltf";
 import { museumYearHref } from "./museumNav";
 import { MuseumRoom, ROOM_SIZE } from "./MuseumRoom";
 import { selectionPaintingsForYear } from "./paintings";
@@ -14,7 +14,8 @@ import { ROOM_ORDER, ROOM_THEMES, ROOM_WORLD, type MuseumYear } from "./roomThem
 
 export { ROOM_WORLD };
 
-const PRELOAD_URLS = [
+/** Only GLBs actually rendered on the selection screen (plant-3 is unused here). */
+const SHARED_PRELOAD_URLS = [
   "/museum/rooms/brass-rope-barrier.glb",
   "/museum/rooms/trophy.glb",
   "/museum/rooms/pedestal.glb",
@@ -24,11 +25,11 @@ const PRELOAD_URLS = [
   "/museum/rooms/bust.glb",
   "/museum/rooms/sconce.glb",
   "/museum/rooms/bench-1.glb",
-  "/museum/rooms/plant-1.glb",
   "/museum/rooms/plant-2.glb",
-  "/museum/rooms/plant-3.glb",
   "/museum/rooms/spotlight-2026.glb",
 ];
+
+const DESKTOP_ONLY_PRELOAD_URLS = ["/museum/rooms/plant-1.glb"];
 
 export type RoomsCanvasProps = {
   collections: ArchiveCollection[];
@@ -90,8 +91,19 @@ export default function RoomsCanvas({
 }: RoomsCanvasProps) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<WebGLRenderer | null>(null);
   const [visible, setVisible] = useState(true);
-  const dpr = compact ? ([1, 1.25] as [number, number]) : ([1, 1.6] as [number, number]);
+  // Cap DPR at <= 1.5 across mobile/tablets and desktop (compact phones <= 1.25).
+  const dpr = compact ? ([1, 1.25] as [number, number]) : ([1, 1.5] as [number, number]);
+
+  useEffect(() => {
+    const releaseGLTF = acquireGLTFScope();
+    return () => {
+      releaseGLTF();
+      rendererRef.current?.renderLists.dispose();
+      rendererRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const node = wrapRef.current;
@@ -116,19 +128,43 @@ export default function RoomsCanvas({
     <div ref={wrapRef} className={className} style={{ width: "100%", height: "100%" }}>
       <Canvas
         dpr={dpr}
+        shadows={false}
         gl={{ antialias: !compact, alpha: true, powerPreference: "high-performance" }}
         orthographic
         camera={{ position: [10, 10, 10], near: 0.1, far: 80, zoom: 48 }}
         frameloop={visible ? "demand" : "never"}
         style={{ width: "100%", height: "100%", touchAction: "none" }}
         onCreated={({ gl, camera, invalidate }) => {
+          rendererRef.current = gl;
+          gl.shadowMap.enabled = false;
           gl.setClearColor(0x000000, 0);
+          if (typeof window !== "undefined" && window.location.search.includes("perf=1")) {
+            (window as unknown as Record<string, unknown>).__museumRendererInfo = () => ({
+              render: { ...gl.info.render },
+              memory: { ...gl.info.memory },
+              programs: gl.info.programs?.length ?? 0,
+              dpr: gl.getPixelRatio(),
+              shadowMapEnabled: gl.shadowMap.enabled,
+            });
+          }
           // Placeholder until FitCamera replaces this with exact (+1,+1,+1) framing.
           camera.position.set(10, 10, 10);
           camera.lookAt(0, 0, 0);
           camera.updateProjectionMatrix();
           invalidate();
-          for (const url of PRELOAD_URLS) void preloadGLTF(url).then(() => invalidate());
+          const urls = compact ? SHARED_PRELOAD_URLS : [...SHARED_PRELOAD_URLS, ...DESKTOP_ONLY_PRELOAD_URLS];
+          let scheduled = false;
+          const scheduleInvalidate = () => {
+            if (scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(() => {
+              scheduled = false;
+              invalidate();
+            });
+          };
+          for (const url of urls) {
+            void preloadGLTF(url).then(scheduleInvalidate, () => {});
+          }
         }}
         onPointerMissed={() => onHoverYear(null)}
       >
@@ -161,17 +197,11 @@ export default function RoomsCanvas({
 
 function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) {
   const { invalidate } = useThree();
+  const prev = useRef<MuseumYear | null>(hoveredYear);
   useEffect(() => {
+    if (prev.current === hoveredYear) return;
+    prev.current = hoveredYear;
     invalidate();
-    let frames = 0;
-    let id = 0;
-    const tick = () => {
-      invalidate();
-      frames += 1;
-      if (frames < 24) id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
   }, [hoveredYear, invalidate]);
   return null;
 }
