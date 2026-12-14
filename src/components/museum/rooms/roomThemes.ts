@@ -91,29 +91,28 @@ export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
  * Each room’s silhouette is a pointy-top hex of width `2·ROOM_CUBE` and
  * height `ROOM_CUBE·(2+√2)`.
  *
- * Grid pitch `P` is slightly larger than the room so silhouettes are complete
- * separate hex cells that nearly touch (hairline gap — no depth nesting):
- *   - Row 1: 2024 left, 2026 right — Δsx = hex width of the *cell* grid.
- *   - Row 2: 2025 centred under the shared seam (Δsx = hex width / 2).
- *   - Row pitch = `P·(1+√2)` (iso-cube face-adjacent step; the analogue of
+ * Grid pitch equals the room size so silhouettes **touch** (zero gap, zero
+ * interior overlap) — a tight honeycomb:
+ *   - Row 1: 2024 left, 2026 right — shared vertical edge (Δsx = hex width).
+ *   - Row 2: 2025 centred under that edge (Δsx = hex width / 2).
+ *   - Row pitch = `P·(1+√2)` (iso-cube face-adjacent step; analogue of
  *     regular-hex `0.75 × hex height`).
  *
  * All three share one view-depth (`x+y+z`), so no room is in front of another.
- * Silhouette masks have zero interior overlap.
  */
 export const ROOM_CUBE = 3.2;
-/** Honeycomb cell pitch (> ROOM_CUBE) so each cutaway is its own hex cell. */
-export const ROOM_HEX_PITCH = ROOM_CUBE / 0.9;
+/** Honeycomb cell pitch — equals `ROOM_CUBE` for flush shared edges. */
+export const ROOM_HEX_PITCH = ROOM_CUBE;
 const P = ROOM_HEX_PITCH;
 
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  /** Back-left cell. */
+  /** Back-left — right vertical edge is the shared seam. */
   2024: { position: [-P / 2, 0, P / 2], scale: 1 },
-  /** Back-right cell — shares the vertical seam with 2024 on the cell grid. */
+  /** Back-right — left vertical edge is the same shared seam. */
   2026: { position: [P / 2, 0, -P / 2], scale: 1 },
   /**
-   * Front cell — SE neighbour in xz, sunk by P for equal view-depth.
-   * Sits in the V under the shared seam; upper slanted edges face 2024 / 2026.
+   * Front — SE neighbour in xz, sunk by P for equal view-depth.
+   * Upper slanted edges sit flush on 2024’s lower-right and 2026’s lower-left.
    */
   2025: { position: [P / 2, -P, P / 2], scale: 1 },
 };

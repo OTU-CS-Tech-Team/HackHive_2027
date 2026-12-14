@@ -94,7 +94,7 @@ describe("museum room helpers", () => {
     const b = ROOM_WORLD[2026].position;
     const c = ROOM_WORLD[2025].position;
     const P = ROOM_HEX_PITCH;
-    expect(P).toBeGreaterThan(ROOM_CUBE);
+    expect(P).toBe(ROOM_CUBE);
     // Same screen row for 2024/2026 (iso: x+z constant); 2025 one honeycomb step south.
     expect(a[0] + a[2]).toBeCloseTo(b[0] + b[2], 5);
     expect(c[0] + c[2]).toBeCloseTo(a[0] + a[2] + P, 5);
@@ -105,19 +105,18 @@ describe("museum room helpers", () => {
     expect(a[0] + a[1] + a[2]).toBeCloseTo(b[0] + b[1] + b[2], 5);
     expect(c[0] + c[1] + c[2]).toBeCloseTo(a[0] + a[1] + a[2], 5);
     expect(c[1]).toBeCloseTo(-P, 5);
-    // Screen-space honeycomb: Δsx = cell hex width; 2025 at half-width.
-    const cellHexW = 2 * P;
+    // Screen-space honeycomb: Δsx = hex width; 2025 at half-width.
+    const hexW = 2 * P;
     const c24 = projectIsoXYZ(a[0], a[1], a[2]);
     const c26 = projectIsoXYZ(b[0], b[1], b[2]);
     const c25 = projectIsoXYZ(c[0], c[1], c[2]);
-    expect(c26.x - c24.x).toBeCloseTo(cellHexW, 5);
+    expect(c26.x - c24.x).toBeCloseTo(hexW, 5);
     expect(c25.x).toBeCloseTo((c24.x + c26.x) / 2, 5);
     expect(c24.y - c25.y).toBeCloseTo(P * (1 + Math.SQRT2), 5);
   });
 
-  it("keeps raw room silhouette hexes without interior overlap", () => {
-    // Unclipped cube silhouettes (before Voronoi) — equal view-depth + cell pitch
-    // larger than room size ⇒ complete separate hex cells (hairline gap, no nesting).
+  it("keeps raw room silhouette hexes touching without interior overlap", () => {
+    // Flush equal-depth honeycomb: silhouettes share edges, no interior overlap.
     const polys = Object.fromEntries(
       ROOM_ORDER.map((year) => {
         const [ox, oy, oz] = ROOM_WORLD[year].position;
@@ -127,6 +126,16 @@ describe("museum room helpers", () => {
         return [year, pts];
       }),
     ) as Record<(typeof ROOM_ORDER)[number], { x: number; y: number }[]>;
+    // 2024 right edge x === 2026 left edge x (same vertical seam).
+    const maxX24 = Math.max(...polys[2024].map((p) => p.x));
+    const minX26 = Math.min(...polys[2026].map((p) => p.x));
+    expect(maxX24).toBeCloseTo(minX26, 5);
+    expect(maxX24).toBeCloseTo(0, 5);
+    // 2025 top vertex meets the bottom of that shared edge.
+    const top25 = polys[2025].reduce((best, p) => (p.y > best.y ? p : best));
+    expect(top25.x).toBeCloseTo(0, 5);
+    expect(top25.y).toBeCloseTo(0, 5);
+
     const all = ROOM_ORDER.flatMap((year) => polys[year]);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -175,8 +184,7 @@ describe("museum room helpers", () => {
       expect(pointInHexPercent(centroid, hexes[year])).toBe(true);
     }
 
-    // Seam probes: walk centroid→centroid, find the last hit of A / first hit of B
-    // (hairline gaps between cells are allowed — probes sit just inside each hex).
+    // Seam probes: walk centroid→centroid across flush shared edges.
     const delta = 0.55;
     const centroid = (year: (typeof ROOM_ORDER)[number]) => {
       const pts = hexes[year];
@@ -192,30 +200,25 @@ describe("museum room helpers", () => {
       bLabel: (typeof ROOM_ORDER)[number],
       b: { x: number; y: number },
     ) => {
-      let lastA = 0;
-      let firstB = 1;
-      for (let i = 0; i <= 40; i += 1) {
-        const t = i / 40;
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 20; i += 1) {
+        const t = (lo + hi) / 2;
         const year = yearAtStillPercent(
           { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
           hexes,
         );
-        if (year === aLabel) lastA = t;
-        if (year === bLabel && firstB === 1) firstB = t;
+        if (year === aLabel) lo = t;
+        else hi = t;
       }
-      expect(lastA).toBeGreaterThan(0.05);
-      expect(firstB).toBeLessThan(0.95);
+      const seamT = (lo + hi) / 2;
       const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const ux = (b.x - a.x) / len;
       const uy = (b.y - a.y) / len;
-      const aEdge = { x: a.x + (b.x - a.x) * lastA, y: a.y + (b.y - a.y) * lastA };
-      const bEdge = { x: a.x + (b.x - a.x) * firstB, y: a.y + (b.y - a.y) * firstB };
-      expect(yearAtStillPercent({ x: aEdge.x - ux * delta, y: aEdge.y - uy * delta }, hexes)).toBe(
-        aLabel,
-      );
-      expect(yearAtStillPercent({ x: bEdge.x + ux * delta, y: bEdge.y + uy * delta }, hexes)).toBe(
-        bLabel,
-      );
+      const sx = a.x + ux * len * seamT;
+      const sy = a.y + uy * len * seamT;
+      expect(yearAtStillPercent({ x: sx - ux * delta, y: sy - uy * delta }, hexes)).toBe(aLabel);
+      expect(yearAtStillPercent({ x: sx + ux * delta, y: sy + uy * delta }, hexes)).toBe(bLabel);
     };
     seamProbe(2024, c24, 2026, c26);
     seamProbe(2024, c24, 2025, c25);
