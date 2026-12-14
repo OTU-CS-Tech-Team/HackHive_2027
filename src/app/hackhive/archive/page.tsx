@@ -1,4 +1,3 @@
-import HackHiveMuseum from '@/components/museum/HackHiveMuseum';
 import ThreeRoomsScreen from '@/components/museum/rooms/ThreeRoomsScreen';
 import { getArchiveCollections } from '@/data/hackhive';
 
@@ -13,7 +12,6 @@ export default function HackHiveArchivePage() {
     <main className="pt-16">
       {/* Opening / hero frame mounts above this in a separate PR. */}
       <ThreeRoomsScreen collections={collections} />
-      <HackHiveMuseum collections={collections} />
     </main>
   );
 }
