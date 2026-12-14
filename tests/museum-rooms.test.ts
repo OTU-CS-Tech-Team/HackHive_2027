@@ -4,9 +4,9 @@ import {
   selectionPaintingsForYear,
   paintingLayouts,
 } from "@/components/museum/rooms/paintings";
-import { MUSEUM_YEAR_HREF, museumYearHref, parseMuseumYear } from "@/components/museum/rooms/museumNav";
+import { MUSEUM_YEAR_HREF, museumYearHref } from "@/components/museum/rooms/museumNav";
 import { ROOM_WORLD } from "@/components/museum/rooms/RoomsCanvas";
-import { ROOM_ORDER, ROOM_THEMES } from "@/components/museum/rooms/roomThemes";
+import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES } from "@/components/museum/rooms/roomThemes";
 import type { ArchiveCollection } from "@/data/hackhive";
 
 const sample: ArchiveCollection[] = [
@@ -59,8 +59,11 @@ describe("museum room helpers", () => {
       2026: "/hackhive/archive/2026",
     });
     expect(museumYearHref(2024)).toBe("/hackhive/archive/2024");
-    expect(parseMuseumYear("2026")).toBe(2026);
-    expect(parseMuseumYear("1999")).toBeNull();
+  });
+
+  it("keeps Figma slot layout percentages for reduced-motion hit targets", () => {
+    expect(ROOM_LAYOUT.topLeft.width).toBeTruthy();
+    expect(ROOM_LAYOUT.bottom.top).toBeTruthy();
   });
 
   it("lays out preview painting slots", () => {

@@ -16,6 +16,16 @@ export type PaintingSlot = {
   scale: number;
 };
 
+/** Local painting thumbs under /public/museum/paintings (no YouTube hotlinks). */
+const LOCAL_PAINTING_THUMBS: Record<string, string> = {
+  pantrypal: "/museum/paintings/pantrypal.jpg",
+  ecosort: "/museum/paintings/ecosort.jpg",
+  "trash-it": "/museum/paintings/trash-it.jpg",
+  "nexus-ai": "/museum/paintings/nexus-ai.jpg",
+  rotify: "/museum/paintings/rotify.jpg",
+  rosetta: "/museum/paintings/rosetta.jpg",
+};
+
 /** Year banner plus up to three projects — selection-screen preview only. */
 export function selectionPaintingsForYear(collections: ArchiveCollection[], year: MuseumYear): RoomPainting[] {
   const collection = collections.find((entry) => entry.year === year);
@@ -38,7 +48,8 @@ export const paintingsForYear = selectionPaintingsForYear;
 
 export function projectPaintingImage(project: HackHiveProject): string | undefined {
   if (project.thumbnail) return project.thumbnail;
-  if (project.youtubeId) return `https://img.youtube.com/vi/${project.youtubeId}/hqdefault.jpg`;
+  const local = LOCAL_PAINTING_THUMBS[project.id];
+  if (local) return local;
   return undefined;
 }
 
@@ -51,7 +62,6 @@ function pickPreviewProjects(projects: HackHiveProject[]): HackHiveProject[] {
 /** Lay a few preview paintings across the two visible walls. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {
   if (count <= 0) return [];
-  // Sit just in front of the thick wall inner faces (walls at ±1.6).
   const back: PaintingSlot[] = [
     { position: [-0.75, 1.5, -1.52], rotation: [0, 0, 0], scale: theme.style === "modern" ? 0.95 : 1.05 },
     { position: [0.45, 1.42, -1.52], rotation: [0, 0, 0], scale: 0.9 },

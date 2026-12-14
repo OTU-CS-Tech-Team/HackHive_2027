@@ -132,31 +132,14 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
   );
 }
 
+/** Coded arch — the Poly Pizza GLB reads as a column at this angle; keep GLB in credits/assets. */
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
-  return (
-    <GlbProp
-      url={ASSETS.arch}
-      position={position}
-      rotation={rotation}
-      targetHeight={1.85}
-      targetWidth={1.3}
-      recolor={{ kind: "gold" }}
-      fallback={<CodedArch theme={theme} position={position} rotation={rotation} />}
-    />
-  );
+  return <CodedArch theme={theme} position={position} rotation={rotation} />;
 }
 
 export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  return (
-    <GlbProp
-      url={ASSETS.banner}
-      position={position}
-      targetHeight={1.0}
-      targetWidth={0.55}
-      recolor={{ kind: "navy" }}
-      fallback={<CodedBanner theme={theme} position={position} />}
-    />
-  );
+  // Coded navy banners read clearly; GLB kept shipped for credits / year-room reuse.
+  return <CodedBanner theme={theme} position={position} />;
 }
 
 export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {

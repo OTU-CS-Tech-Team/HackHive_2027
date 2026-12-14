@@ -1,6 +1,8 @@
 .screen {
   --museum-lime: #d1e933;
   --museum-ink: #0a0a0c;
+  --museum-chrome-top: clamp(56px, 7.5%, 72px);
+  --museum-chrome-bottom: clamp(82px, 11.5%, 110px);
   position: relative;
   z-index: 2;
   isolation: isolate;
@@ -18,25 +20,96 @@
 .stage {
   position: relative;
   width: min(100%, 1480px);
-  /* Fill available height — avoid locked 16:9 empty bands on desktop/tablet */
   height: min(calc(100svh - 64px), 980px);
   max-height: calc(100svh - 64px);
   margin: 0 auto;
 }
 
-.canvas,
-.still {
+/* Live canvas + still share an inset that clears header (pt-16) + marquees */
+.canvasArea {
+  position: absolute;
+  top: var(--museum-chrome-top);
+  right: 0;
+  bottom: var(--museum-chrome-bottom);
+  left: 0;
+  z-index: 1;
+}
+
+.canvas {
   position: absolute !important;
   inset: 0;
   width: 100% !important;
   height: 100% !important;
-  object-fit: contain;
   pointer-events: auto;
 }
 
-.still {
+.stillScene {
+  position: absolute;
+  inset: 0;
+}
+
+.stillImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   pointer-events: none;
   display: block;
+  user-select: none;
+}
+
+.stillNav {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.stillHit {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: transparent;
+  background: transparent;
+}
+
+.stillHit:focus-visible {
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 3px;
+  background: #d1e93314;
+}
+
+.stillHitLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.stillHit:focus-visible .stillHitLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  clip-path: none;
+  overflow: visible;
+  color: var(--museum-lime);
+  background: #000c;
+  border: 1px solid var(--museum-lime);
+  border-radius: 999px;
+  font-size: 12px;
 }
 
 .marquee {
@@ -54,11 +127,11 @@
 }
 
 .marqueeTop {
-  top: clamp(8px, 1.6%, 18px);
+  top: clamp(8px, 1.4%, 16px);
 }
 
 .marqueeBottom {
-  bottom: clamp(12px, 2%, 22px);
+  bottom: clamp(10px, 1.8%, 18px);
 }
 
 .marqueeTrack {
@@ -95,7 +168,7 @@
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: clamp(44px, 5.5%, 58px);
+  bottom: clamp(40px, 5%, 56px);
   transform: translateX(-50%);
   margin: 0;
   width: min(90%, 320px);
@@ -107,7 +180,6 @@
   pointer-events: none;
 }
 
-/* Keyboard / SR links — visually hidden until focused so they never overlap art */
 .keyboardNav {
   position: absolute;
   z-index: 5;
@@ -152,8 +224,7 @@
   position: absolute;
   z-index: 4;
   right: clamp(12px, 2vw, 24px);
-  /* Above the bottom marquee + hint so Credits never overlaps scrolling text */
-  bottom: clamp(64px, 8%, 84px);
+  bottom: clamp(56px, 7.5%, 78px);
 }
 
 .creditsButton {
@@ -226,6 +297,11 @@
 }
 
 @media (max-width: 900px) {
+  .screen {
+    --museum-chrome-top: clamp(40px, 6%, 56px);
+    --museum-chrome-bottom: clamp(84px, 12%, 110px);
+  }
+
   .stage {
     width: 100%;
     height: calc(100svh - 64px);
@@ -243,21 +319,26 @@
   }
 
   .creditsWrap {
-    bottom: clamp(72px, 10%, 96px);
+    bottom: clamp(68px, 10%, 92px);
     right: 0.75rem;
   }
 
   .hint {
-    bottom: clamp(48px, 7%, 64px);
+    bottom: clamp(44px, 6.5%, 60px);
   }
 
   .marqueeBottom {
-    bottom: clamp(10px, 2%, 18px);
+    bottom: clamp(8px, 1.5%, 14px);
   }
 }
 
 @media (max-width: 720px) and (orientation: portrait) {
+  .screen {
+    --museum-chrome-top: 44px;
+    --museum-chrome-bottom: 96px;
+  }
+
   .marqueeTop {
-    top: 0.45rem;
+    top: 0.4rem;
   }
 }

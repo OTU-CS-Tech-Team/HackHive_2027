@@ -158,44 +158,58 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[-0.55, 0.7, 0]}>
-        <boxGeometry args={[0.18, 1.4, 0.12]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.35, roughness: 0.4 })} />
+      {/* Slim posts + wide opening — reads as a doorway arch, not a column */}
+      <mesh position={[-0.72, 0.8, 0]}>
+        <boxGeometry args={[0.14, 1.6, 0.16]} />
+        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5, roughness: 0.32 })} />
       </mesh>
-      <mesh position={[0.55, 0.7, 0]}>
-        <boxGeometry args={[0.18, 1.4, 0.12]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.35, roughness: 0.4 })} />
+      <mesh position={[0.72, 0.8, 0]}>
+        <boxGeometry args={[0.14, 1.6, 0.16]} />
+        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5, roughness: 0.32 })} />
       </mesh>
-      <mesh position={[0, 1.45, 0]}>
-        <boxGeometry args={[1.28, 0.18, 0.14]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.4, roughness: 0.35 })} />
+      <mesh position={[0, 1.68, 0]}>
+        <boxGeometry args={[1.58, 0.16, 0.18]} />
+        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.55, roughness: 0.3 })} />
       </mesh>
-      <mesh position={[0, 1.05, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <torusGeometry args={[0.55, 0.09, 6, 12, Math.PI]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.4, roughness: 0.35 })} />
+      <mesh position={[0, 1.28, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[0.72, 0.09, 8, 18, Math.PI]} />
+        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.55, roughness: 0.3 })} />
       </mesh>
+      {/* Dark void through the opening */}
       <mesh position={[0, 0.85, -0.02]}>
-        <planeGeometry args={[0.9, 1.5]} />
-        <meshStandardMaterial color="#2a0c12" emissive={theme.glow} emissiveIntensity={0.15} side={DoubleSide} />
+        <planeGeometry args={[1.2, 1.55]} />
+        <meshStandardMaterial color="#12060a" emissive={theme.glow} emissiveIntensity={0.08} side={DoubleSide} />
       </mesh>
     </group>
   );
 }
 
 export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+  const cloth = "#3a6bb5";
   return (
     <group position={position}>
-      <mesh position={[0, 0.55, 0]}>
-        <boxGeometry args={[0.55, 0.95, 0.04]} />
-        <meshStandardMaterial {...mat(theme.style === "classic" ? "#1a3058" : theme.walls)} />
+      <mesh position={[0, 0.72, 0.04]}>
+        <boxGeometry args={[0.72, 1.4, 0.05]} />
+        <meshStandardMaterial
+          color={cloth}
+          emissive="#4a7fd0"
+          emissiveIntensity={0.7}
+          roughness={0.45}
+          metalness={0.05}
+          flatShading
+        />
       </mesh>
-      <mesh position={[0, 0.7, 0.025]}>
-        <boxGeometry args={[0.18, 0.42, 0.02]} />
-        <meshStandardMaterial {...mat("#f0ebe0")} />
+      <mesh position={[0, 0.9, 0.07]}>
+        <boxGeometry args={[0.26, 0.55, 0.02]} />
+        <meshStandardMaterial {...mat("#f5efe4")} />
       </mesh>
-      <mesh position={[0, 1.05, 0]}>
-        <boxGeometry args={[0.6, 0.06, 0.06]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5 })} />
+      <mesh position={[0, 1.42, 0.02]}>
+        <boxGeometry args={[0.78, 0.09, 0.09]} />
+        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.6 })} />
+      </mesh>
+      <mesh position={[0, 0.05, 0.04]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.32, 0.32, 0.04]} />
+        <meshStandardMaterial color={cloth} emissive="#4a7fd0" emissiveIntensity={0.55} flatShading />
       </mesh>
     </group>
   );
@@ -228,65 +242,42 @@ export function LightStrip({ color, position, rotation, length = 1.6 }: { color:
 export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.04, 0]}>
-        <boxGeometry args={[0.42, 0.08, 0.32]} />
+      <mesh position={[0, 0.05, 0]}>
+        <boxGeometry args={[0.48, 0.1, 0.36]} />
         <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55, roughness: 0.35 })} />
       </mesh>
-      {/* Thin glass panes — readable without reading as solid white pillars */}
-      <mesh position={[0, 0.4, 0.155]}>
-        <planeGeometry args={[0.38, 0.64]} />
+      {/* Frosted glass body — bright enough to read against black walls */}
+      <mesh position={[0, 0.48, 0]}>
+        <boxGeometry args={[0.44, 0.76, 0.32]} />
         <meshStandardMaterial
-          color="#dceaf5"
+          color="#f0f7fc"
           transparent
-          opacity={0.28}
-          roughness={0.05}
-          metalness={0.05}
+          opacity={0.48}
+          roughness={0.06}
+          metalness={0.06}
           emissive={theme.glow}
-          emissiveIntensity={0.22}
-          side={DoubleSide}
+          emissiveIntensity={0.45}
+          flatShading
         />
       </mesh>
-      <mesh position={[0, 0.4, -0.155]}>
-        <planeGeometry args={[0.38, 0.64]} />
-        <meshStandardMaterial
-          color="#dceaf5"
-          transparent
-          opacity={0.22}
-          roughness={0.05}
-          metalness={0.05}
-          emissive={theme.glow}
-          emissiveIntensity={0.18}
-          side={DoubleSide}
-        />
-      </mesh>
-      {([-0.19, 0.19] as const).map((x) => (
-        <mesh key={x} position={[x, 0.4, 0]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[0.3, 0.64]} />
-          <meshStandardMaterial
-            color="#dceaf5"
-            transparent
-            opacity={0.25}
-            roughness={0.05}
-            metalness={0.05}
-            emissive={theme.glow}
-            emissiveIntensity={0.2}
-            side={DoubleSide}
-          />
+      {([-0.22, 0.22] as const).map((x) => (
+        <mesh key={`post-${x}`} position={[x, 0.48, 0]}>
+          <boxGeometry args={[0.025, 0.76, 0.025]} />
+          <meshStandardMaterial {...mat("#d0d8e0", { metalness: 0.5, roughness: 0.3, emissive: theme.glow, emissiveIntensity: 0.35 })} />
         </mesh>
       ))}
-      {([-0.19, 0.19] as const).map((x) => (
-        <mesh key={`post-${x}`} position={[x, 0.4, 0]}>
-          <boxGeometry args={[0.018, 0.64, 0.018]} />
-          <meshStandardMaterial {...mat("#b8c4d0", { metalness: 0.45, roughness: 0.35, emissive: theme.glow, emissiveIntensity: 0.2 })} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.74, 0]}>
-        <boxGeometry args={[0.42, 0.04, 0.32]} />
+      <mesh position={[0, 0.88, 0]}>
+        <boxGeometry args={[0.48, 0.05, 0.36]} />
         <meshStandardMaterial {...mat("#3a3a44", { metalness: 0.55 })} />
       </mesh>
-      <mesh position={[0, 0.28, 0]}>
-        <boxGeometry args={[0.1, 0.1, 0.1]} />
-        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.6 })} />
+      {/* Neon rim on the lid */}
+      <mesh position={[0, 0.92, 0]}>
+        <boxGeometry args={[0.5, 0.02, 0.38]} />
+        <meshStandardMaterial color={theme.glow} emissive={theme.glow} emissiveIntensity={1.4} flatShading />
+      </mesh>
+      <mesh position={[0, 0.32, 0]}>
+        <boxGeometry args={[0.12, 0.12, 0.12]} />
+        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.7 })} />
       </mesh>
     </group>
   );

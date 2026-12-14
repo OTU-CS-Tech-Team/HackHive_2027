@@ -3,11 +3,11 @@
 import { Canvas, useThree } from "@react-three/fiber";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { OrthographicCamera } from "three";
+import { Box3, OrthographicCamera, Vector3 } from "three";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { preloadGLTF } from "./gltf";
 import { museumYearHref } from "./museumNav";
-import { MuseumRoom } from "./MuseumRoom";
+import { MuseumRoom, ROOM_SIZE } from "./MuseumRoom";
 import { selectionPaintingsForYear } from "./paintings";
 import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
 
@@ -38,16 +38,32 @@ export type RoomsCanvasProps = {
 };
 
 /**
- * Equal-scale tight cluster matching Figma 23:4 inverted triangle.
- * Same scale for every room so 2025 is not larger than its siblings.
+ * Equal-scale inverted triangle (Figma 23:4).
+ * Spacing keeps walls from intersecting while the cluster still reads as joined.
  */
 export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]; scale: number }> = {
-  // Inverted triangle (Figma 23:4). Equal scale; spacing keeps walls from intersecting
-  // while floor glows still read as one joined cluster.
-  2024: { position: [-2.35, 1.25, -0.55], scale: 1 },
-  2026: { position: [2.35, 1.25, -0.55], scale: 1 },
-  2025: { position: [0, -1.55, 1.35], scale: 1 },
+  // Compensate isometric (+x,+y,+z) skew so 2024/2026 share a screen row (Figma inverted triangle).
+  2024: { position: [-2.9, 1.0, -1.1], scale: 1 },
+  2026: { position: [2.9, 1.9, -1.1], scale: 1 },
+  2025: { position: [0, -2.25, 1.9], scale: 1 },
 };
+
+const HALF = ROOM_SIZE / 2;
+/** World-space padding around each room cube for glow discs / lift. */
+const ROOM_PAD = 0.55;
+const FRUSTUM_PAD = 1.2;
+
+/** Axis-aligned world bounds of the three-room cluster. */
+export function clusterWorldBox(): Box3 {
+  const box = new Box3();
+  for (const year of ROOM_ORDER) {
+    const { position: p, scale } = ROOM_WORLD[year];
+    const extent = (HALF + ROOM_PAD) * scale;
+    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.15, p[2] - extent));
+    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.35, p[2] + extent));
+  }
+  return box;
+}
 
 /** Single WebGL canvas hosting all three rooms on the selection screen. */
 export default function RoomsCanvas({
@@ -92,16 +108,15 @@ export default function RoomsCanvas({
         style={{ width: "100%", height: "100%", touchAction: "none" }}
         onCreated={({ gl, camera, invalidate }) => {
           gl.setClearColor(0x000000, 0);
-          camera.lookAt(0, 0.2, 0.2);
+          camera.lookAt(0, 0.15, 0.25);
           camera.updateProjectionMatrix();
           invalidate();
           for (const url of PRELOAD_URLS) void preloadGLTF(url).then(() => invalidate());
         }}
         onPointerMissed={() => onHoverYear(null)}
       >
-        <FitCamera compact={compact} />
+        <FitCamera />
         <InvalidateOnHover hoveredYear={hoveredYear} />
-        {/* Few shared lights — room glow is emissive discs, not 15 point lights */}
         <ambientLight intensity={1.05} color="#fff6ea" />
         <directionalLight position={[5, 12, 6]} intensity={1.55} color="#fffaf0" />
         <hemisphereLight args={["#d4e0f2", "#3a2418", 0.65]} />
@@ -131,7 +146,6 @@ function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) 
   const { invalidate } = useThree();
   useEffect(() => {
     invalidate();
-    // Keep invalidating briefly while lift lerps
     let frames = 0;
     let id = 0;
     const tick = () => {
@@ -145,23 +159,67 @@ function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) 
   return null;
 }
 
-/** Frame the whole equal-scale cluster for the current aspect ratio. */
-function FitCamera({ compact }: { compact: boolean }) {
+/**
+ * Fit an orthographic camera so the cluster AABB is fully visible in BOTH
+ * width and height for the current canvas aspect (fixes phone/tablet cropping).
+ */
+function FitCamera() {
   const { size, set, invalidate } = useThree();
 
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(size.height, 1);
-    // Ortho frustum sized to the spaced cluster + marquee/chrome margin.
-    const viewHeight = compact ? 10.2 : aspect < 0.85 ? 10.6 : aspect < 1.15 ? 9.6 : 8.6;
-    const halfH = viewHeight / 2;
-    const halfW = (viewHeight * aspect) / 2;
-    const next = new OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 80);
-    next.position.set(10.2, 9.9, 10.2);
-    next.lookAt(0, 0.05, 0.2);
-    next.updateProjectionMatrix();
-    set({ camera: next });
+    const world = clusterWorldBox();
+    const center = new Vector3();
+    world.getCenter(center);
+
+    const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    cam.position.set(center.x + 10.4, center.y + 10.1, center.z + 10.4);
+    cam.lookAt(center.x, center.y + 0.05, center.z + 0.1);
+    cam.updateMatrixWorld(true);
+
+    const inv = cam.matrixWorldInverse;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const corners = [
+      new Vector3(world.min.x, world.min.y, world.min.z),
+      new Vector3(world.min.x, world.min.y, world.max.z),
+      new Vector3(world.min.x, world.max.y, world.min.z),
+      new Vector3(world.min.x, world.max.y, world.max.z),
+      new Vector3(world.max.x, world.min.y, world.min.z),
+      new Vector3(world.max.x, world.min.y, world.max.z),
+      new Vector3(world.max.x, world.max.y, world.min.z),
+      new Vector3(world.max.x, world.max.y, world.max.z),
+    ];
+    for (const corner of corners) {
+      const v = corner.applyMatrix4(inv);
+      minX = Math.min(minX, v.x);
+      maxX = Math.max(maxX, v.x);
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+
+    const contentW = Math.max(maxX - minX, 0.01) * FRUSTUM_PAD;
+    const contentH = Math.max(maxY - minY, 0.01) * FRUSTUM_PAD;
+    let halfW = contentW / 2;
+    let halfH = contentH / 2;
+    if (halfW / halfH < aspect) {
+      halfW = halfH * aspect;
+    } else {
+      halfH = halfW / aspect;
+    }
+
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    cam.left = midX - halfW;
+    cam.right = midX + halfW;
+    cam.top = midY + halfH;
+    cam.bottom = midY - halfH;
+    cam.updateProjectionMatrix();
+    set({ camera: cam });
     invalidate();
-  }, [size.width, size.height, compact, set, invalidate]);
+  }, [size.width, size.height, set, invalidate]);
 
   return null;
 }

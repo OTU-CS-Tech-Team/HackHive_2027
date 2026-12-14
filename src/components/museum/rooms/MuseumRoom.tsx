@@ -48,7 +48,9 @@ export type MuseumRoomProps = {
   onSelect?: (year: MuseumYear) => void;
 };
 
-const SIZE = 3.2;
+/** World units for one cutaway cube — shared with selection-camera framing. */
+export const ROOM_SIZE = 3.2;
+const SIZE = ROOM_SIZE;
 const LIFT = 0.2;
 
 /**
@@ -70,7 +72,7 @@ export function MuseumRoom({
   const liftAmount = useRef(0);
   const { invalidate } = useThree();
   const slots = useMemo(() => paintingLayouts(theme, paintings.length), [theme, paintings.length]);
-  const glowBase = theme.style === "modern" ? 0.42 : theme.style === "grand" ? 0.48 : 0.36;
+  const glowBase = theme.style === "modern" ? 0.4 : theme.style === "grand" ? 0.18 : 0.34;
 
   useFrame((_, delta) => {
     const target = lifted ? LIFT : 0;
@@ -90,10 +92,25 @@ export function MuseumRoom({
   return (
     <group position={position} scale={scale}>
       <group ref={liftRef}>
-        {/* Floor glow disc — gold / navy / silver-white per room */}
-        <mesh position={[0, 0.018, 0.2]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
-          <circleGeometry args={[2.15, 32]} />
-          <meshBasicMaterial color={theme.glow} transparent opacity={glowIntensity} depthWrite={false} />
+        {/* Solid circular platform (Figma 23:4) + soft theme glow */}
+        <mesh position={[0, -0.04, 0.15]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[2.45, 40]} />
+          <meshStandardMaterial
+            color={theme.style === "grand" ? "#141210" : theme.style === "classic" ? "#152038" : "#2e2e34"}
+            roughness={0.6}
+            metalness={0.12}
+            flatShading
+          />
+        </mesh>
+        {/* Keep 2024 marble readable — gold wash only as a small hover/accent disc */}
+        <mesh position={[0, 0.02, 0.15]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
+          <circleGeometry args={[theme.style === "grand" ? 0.95 : 1.85, 32]} />
+          <meshBasicMaterial
+            color={theme.glow}
+            transparent
+            opacity={theme.style === "grand" ? glowIntensity * 0.55 : glowIntensity}
+            depthWrite={false}
+          />
         </mesh>
 
         <RoomShell
@@ -102,10 +119,12 @@ export function MuseumRoom({
           onHover={onHover}
           onSelect={onSelect}
         />
-        <FakeReflection
-          color={theme.style === "grand" ? "#8a6030" : theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
-          opacity={theme.style === "modern" ? 0.2 : 0.12}
-        />
+        {theme.style !== "grand" ? (
+          <FakeReflection
+            color={theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
+            opacity={theme.style === "modern" ? 0.2 : 0.12}
+          />
+        ) : null}
 
         <Bench theme={theme} compact={compact} />
         {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} variant={0} />}
@@ -180,10 +199,10 @@ function RoomShell({
         <planeGeometry args={[SIZE, SIZE]} />
         <meshStandardMaterial
           color={floor}
-          roughness={theme.style === "modern" ? 0.28 : 0.55}
-          metalness={theme.style === "modern" ? 0.28 : 0.03}
-          emissive={theme.style === "classic" ? "#efe2c8" : theme.style === "grand" ? "#c9a878" : "#9a9aa0"}
-          emissiveIntensity={theme.style === "modern" ? 0.08 : 0.16}
+          roughness={theme.style === "modern" ? 0.28 : theme.style === "grand" ? 0.72 : 0.55}
+          metalness={theme.style === "modern" ? 0.28 : theme.style === "grand" ? 0.18 : 0.03}
+          emissive={theme.style === "classic" ? "#efe2c8" : theme.style === "grand" ? "#1a1816" : "#9a9aa0"}
+          emissiveIntensity={theme.style === "modern" ? 0.08 : theme.style === "grand" ? 0.04 : 0.16}
           flatShading
           side={FrontSide}
           polygonOffset
@@ -232,7 +251,7 @@ function RoomShell({
 function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      <Arch theme={theme} position={[-1.45, 0, 0.2]} rotation={[0, Math.PI / 2, 0]} />
+      <Arch theme={theme} position={[-1.38, 0, 0.05]} rotation={[0, Math.PI / 2, 0]} />
       <Trophy theme={theme} position={[0.1, 0, -0.1]} />
       <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
       {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}
@@ -247,8 +266,9 @@ function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }
     <group>
       <Bust theme={theme} position={[0.05, 0, -0.15]} />
       <RopeBarrier theme={theme} position={[0.05, 0, 0.5]} scale={0.75} />
-      {!compact && <Banner theme={theme} position={[-1.42, 0, 0.5]} />}
-      <Banner theme={theme} position={[-1.42, 0, -0.4]} />
+      {!compact && <Banner theme={theme} position={[-1.4, 0.05, 0.55]} />}
+      <Banner theme={theme} position={[-1.4, 0.05, -0.35]} />
+      {!compact && <Banner theme={theme} position={[0.55, 0.05, -1.4]} />}
       <Sconce theme={theme} position={[-1.48, 1.55, 0.9]} />
       <Sconce theme={theme} position={[-0.85, 1.55, -1.48]} />
       <GlowBeam color={theme.glow} position={[0.05, 1.45, -0.15]} />

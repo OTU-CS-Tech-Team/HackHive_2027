@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
 import { museumYearHref } from "./museumNav";
-import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
+import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
 import styles from "./ThreeRoomsScreen.module.css";
 
 const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
@@ -22,7 +22,7 @@ export type ThreeRoomsScreenProps = {
 
 /**
  * Year-selection screen: three dollhouse rooms on a blank stage.
- * Pointer hits use room-mesh raycasts; keyboard uses a non-overlapping link list.
+ * Live canvas uses mesh raycasts; reduced-motion uses a clean still + room hit links.
  */
 export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps) {
   const reducedMotion = useReducedMotion();
@@ -37,6 +37,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
       className={styles.screen}
       aria-label="HackHive Museum room selection"
       data-reduced-motion={reducedMotion ? "true" : "false"}
+      suppressHydrationWarning
     >
       <div className={styles.stage}>
         <div className={`${styles.marquee} ${styles.marqueeTop}`} aria-hidden="true">
@@ -47,39 +48,70 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
           </div>
         </div>
 
-        {reducedMotion ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className={styles.still}
-            src="/museum/rooms/stills/three-rooms.webp"
-            alt="HackHive Museum rooms for 2024, 2025, and 2026"
-            width={1440}
-            height={810}
-          />
-        ) : (
-          <RoomsCanvas
-            collections={collections}
-            hoveredYear={hovered}
-            onHoverYear={setHovered}
-            compact={compact}
-            className={styles.canvas}
-          />
-        )}
+        {/* Canvas / still sit in an inset that clears header + marquees */}
+        <div className={styles.canvasArea}>
+          {reducedMotion ? (
+            <div className={styles.stillScene}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className={styles.stillImage}
+                src="/museum/rooms/stills/three-rooms.webp"
+                alt=""
+                width={1440}
+                height={810}
+                decoding="async"
+              />
+              <nav className={styles.stillNav} aria-label="Choose a HackHive year room">
+                {ROOM_ORDER.map((year) => {
+                  const layout = ROOM_LAYOUT[ROOM_THEMES[year].slot];
+                  return (
+                    <Link
+                      key={year}
+                      href={museumYearHref(year)}
+                      className={styles.stillHit}
+                      style={{
+                        left: layout.left,
+                        top: layout.top,
+                        width: layout.width,
+                        height: layout.height,
+                      }}
+                      onFocus={() => setHovered(year)}
+                      onBlur={() => setHovered((current) => (current === year ? null : current))}
+                      onMouseEnter={() => setHovered(year)}
+                      onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
+                    >
+                      <span className={styles.stillHitLabel}>{ROOM_THEMES[year].label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          ) : (
+            <RoomsCanvas
+              collections={collections}
+              hoveredYear={hovered}
+              onHoverYear={setHovered}
+              compact={compact}
+              className={styles.canvas}
+            />
+          )}
+        </div>
 
-        {/* Keyboard / SR navigation — visually hidden, no overlapping hit boxes */}
-        <nav className={styles.keyboardNav} aria-label="Choose a HackHive year room">
-          {ROOM_ORDER.map((year) => (
-            <Link
-              key={year}
-              href={museumYearHref(year)}
-              className={styles.keyboardLink}
-              onFocus={() => setHovered(year)}
-              onBlur={() => setHovered((current) => (current === year ? null : current))}
-            >
-              {ROOM_THEMES[year].label}
-            </Link>
-          ))}
-        </nav>
+        {!reducedMotion ? (
+          <nav className={styles.keyboardNav} aria-label="Choose a HackHive year room">
+            {ROOM_ORDER.map((year) => (
+              <Link
+                key={year}
+                href={museumYearHref(year)}
+                className={styles.keyboardLink}
+                onFocus={() => setHovered(year)}
+                onBlur={() => setHovered((current) => (current === year ? null : current))}
+              >
+                {ROOM_THEMES[year].label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
 
         <p className={styles.hint}>Choose a room to explore our HackHives</p>
 
