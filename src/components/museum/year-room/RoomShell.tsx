@@ -179,22 +179,21 @@ function WallPanel({
     );
   }
 
-  // 2026 — thin vertical mouldings only (tall dark panels read as "ghost" rectangles).
+  // 2026 — low wainscot + thin chair-rail only (no tall panels; those read as ghosts).
   return (
     <group>
-      {[0.34, 0.66].map((t) => (
-        <mesh
-          key={t}
-          position={
-            isLeft
-              ? [0.085, WALL_HEIGHT * 0.5, ROOM_SIZE * t]
-              : [ROOM_SIZE * t, WALL_HEIGHT * 0.5, 0.085]
-          }
-        >
-          <boxGeometry args={isLeft ? [0.025, WALL_HEIGHT * 0.72, 0.04] : [0.04, WALL_HEIGHT * 0.72, 0.025]} />
-          <meshStandardMaterial color={theme.trim} metalness={0.45} roughness={0.4} />
-        </mesh>
-      ))}
+      <mesh position={isLeft ? [0.08, 0.1, ROOM_SIZE / 2] : [ROOM_SIZE / 2, 0.1, 0.08]}>
+        <boxGeometry args={isLeft ? [0.05, 0.2, ROOM_SIZE * 0.96] : [ROOM_SIZE * 0.96, 0.2, 0.05]} />
+        <meshStandardMaterial color={theme.wallAccent} roughness={0.72} />
+      </mesh>
+      <mesh position={isLeft ? [0.09, 0.22, ROOM_SIZE / 2] : [ROOM_SIZE / 2, 0.22, 0.09]}>
+        <boxGeometry args={isLeft ? [0.04, 0.045, ROOM_SIZE * 0.96] : [ROOM_SIZE * 0.96, 0.045, 0.04]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.5} roughness={0.38} />
+      </mesh>
+      <mesh position={isLeft ? [0.085, WALL_HEIGHT * 0.72, ROOM_SIZE / 2] : [ROOM_SIZE / 2, WALL_HEIGHT * 0.72, 0.085]}>
+        <boxGeometry args={isLeft ? [0.03, 0.035, ROOM_SIZE * 0.9] : [ROOM_SIZE * 0.9, 0.035, 0.03]} />
+        <meshStandardMaterial color={theme.trim} metalness={0.55} roughness={0.36} />
+      </mesh>
     </group>
   );
 }

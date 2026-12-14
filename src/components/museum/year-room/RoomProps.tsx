@@ -217,9 +217,17 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {theme.year === 2024 && (
         <>
           {!lite && (
-            <group position={[ROOM_SIZE * 0.82, 0, 1.2]}>
+            <group position={[ROOM_SIZE * 0.82, 0, 1.35]}>
               <Pedestal height={0.9} width={0.48} marble="#efe8dc" />
-              <PropModel src={PROP.bust} position={[0, 0.92, 0]} scale={0.75} />
+              {/* Tint kills the white backplane some bust GLBs ship with. */}
+              <PropModel
+                src={PROP.bust}
+                position={[0, 0.92, 0]}
+                scale={0.72}
+                color="#d8d0c4"
+                metalness={0.12}
+                roughness={0.55}
+              />
             </group>
           )}
           <WallSconce position={[0.12, WALL_HEIGHT * 0.48, ROOM_SIZE * 0.62]} rotation={[0, Math.PI / 2, 0]} />

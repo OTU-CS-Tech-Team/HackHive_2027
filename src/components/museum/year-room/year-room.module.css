@@ -261,8 +261,9 @@
 }
 
 .poster {
-  object-fit: cover !important;
-  object-position: center;
+  display: block;
+  object-fit: cover;
+  object-position: center center;
   background: #0a0907;
 }
 

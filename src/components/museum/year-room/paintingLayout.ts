@@ -36,8 +36,9 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const width = baseW * scale;
   const height = baseH * scale;
   const gap = count >= 4 ? 0.22 : 0.32;
-  const inset = 0.075;
-  const y = WALL_HEIGHT * 0.52;
+  // Sit just outside the wall box face (~0.07) so frames read flush, not floating.
+  const inset = 0.09;
+  const y = WALL_HEIGHT * 0.54;
 
   // Even margins on both ends so each wall centres its row.
   const marginNearCorner = ROOM_SIZE * 0.14;

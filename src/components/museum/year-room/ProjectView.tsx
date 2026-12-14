@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
@@ -134,16 +133,14 @@ function ProjectPosterMedia({
   return (
     <>
       {resolved && !broken ? (
-        <Image
+        // Native img: Next/Image fill can leave letterboxing when object-fit races layout.
+        // eslint-disable-next-line @next/next/no-img-element -- museum posters must crop-cover the frame
+        <img
           key={resolved}
           className={styles.poster}
           src={resolved}
           alt=""
-          fill
-          unoptimized
-          sizes="(max-width: 860px) 92vw, 720px"
-          priority
-          style={{ objectFit: "cover", objectPosition: "center" }}
+          decoding="async"
           onError={() => setBroken(true)}
         />
       ) : showFallback ? (
