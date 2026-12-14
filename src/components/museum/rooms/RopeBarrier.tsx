@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { Clone, tintObject, useGLTF } from "./gltf";
+import { useEffect, useMemo } from "react";
+import { Clone, disposeObjectMaterials, recolorObject, useGLTF } from "./gltf";
 import type { RoomTheme } from "./roomThemes";
 
 const ROPE_URL = "/museum/rooms/brass-rope-barrier.glb";
@@ -18,8 +18,14 @@ export function RopeBarrier({ theme, position = [0, 0, 0.35], rotation = [0, 0, 
   const scene = useGLTF(ROPE_URL);
   const tinted = useMemo(() => {
     if (!scene) return null;
-    return tintObject(scene, theme.rope === "black" ? "black" : "brass-red");
+    return recolorObject(scene, { kind: "rope", mode: theme.rope === "black" ? "black" : "brass-red" });
   }, [scene, theme.rope]);
+
+  useEffect(() => {
+    return () => {
+      if (tinted) disposeObjectMaterials(tinted);
+    };
+  }, [tinted]);
 
   if (!tinted) {
     return <CodedRopeFallback theme={theme} position={position} rotation={rotation} scale={scale} />;

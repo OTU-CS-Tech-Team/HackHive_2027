@@ -9,20 +9,19 @@
  *
  * ## Public API for the year-room teammate
  * - `MuseumRoom` — cutaway dollhouse (`theme`, `paintings`, `lifted?`, `compact?`,
- *   `interactivePaintings?`, `onPaintingSelect?`, `position` / `scale`, `children`)
- * - `ROOM_THEMES` / `ROOM_ORDER` / `ROOM_LAYOUT` — per-year colours + Figma slots
- * - `selectionPaintingsForYear` / `paintingsForYear` — banner + 2–3 preview projects
- * - `ROOM_WORLD` + `useRoomCameraTarget(year)` — world pose + suggested camera
- *   framing to extend with orbit in the year-route PR
+ *   `position` / `scale`, `year?`, hover/select handlers, `children`)
+ * - `ROOM_THEMES` / `ROOM_ORDER` / `ROOM_LAYOUT` / `ROOM_WORLD`
+ * - `selectionPaintingsForYear` / `paintingsForYear`
  * - `MUSEUM_YEAR_HREF` / `museumYearHref`
  * - `MUSEUM_MODEL_CREDITS`
  *
- * Selection screen keeps rooms still (hover lift only) on one lazy R3F canvas.
+ * Selection uses one lazy R3F canvas (`frameloop="demand"`), mesh raycasts for
+ * pointer hits, and keyboard links that do not overlap.
  */
 
 export { default as ThreeRoomsScreen } from "./ThreeRoomsScreen";
 export { MuseumRoom, type MuseumRoomProps } from "./MuseumRoom";
-export { default as RoomsCanvas, ROOM_WORLD, useRoomCameraTarget, useCompactRooms } from "./RoomsCanvas";
+export { default as RoomsCanvas, ROOM_WORLD } from "./RoomsCanvas";
 export {
   paintingsForYear,
   selectionPaintingsForYear,
@@ -35,7 +34,6 @@ export {
   ROOM_THEMES,
   ROOM_ORDER,
   ROOM_LAYOUT,
-  ACCENT_LIME,
   type MuseumYear,
   type RoomTheme,
 } from "./roomThemes";

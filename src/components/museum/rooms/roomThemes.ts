@@ -78,5 +78,3 @@ export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string;
 };
 
 export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];
-
-export const ACCENT_LIME = "#d1e933";

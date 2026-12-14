@@ -1,7 +1,7 @@
 export type ModelCredit = {
   name: string;
   author: string;
-  sourceUrl: string;
+  sourceUrl?: string;
   licence: string;
   /** How the asset appears in this build. */
   status: "shipped" | "coded-fallback";
@@ -121,9 +121,7 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
   {
     name: "Glass cases + neon light strips (2026)",
     author: "HackHive (coded)",
-    sourceUrl: "https://poly.pizza/m/YohOCmn0hO",
     licence: "n/a — coded stand-in",
     status: "coded-fallback",
-    notes: "Sketchfab vitrines/ceiling spots need login — kept coded as requested.",
   },
 ];

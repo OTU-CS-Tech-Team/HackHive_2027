@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
-import { GlbProp, useGLTF } from "./gltf";
+import { GlbProp } from "./gltf";
 import type { RoomPainting } from "./paintings";
 import type { RoomTheme } from "./roomThemes";
 
@@ -227,71 +227,33 @@ export function LightStrip({ color, position, rotation, length = 1.6 }: { color:
   );
 }
 
-export function TrackLights({ theme, compact }: { theme: RoomTheme; compact?: boolean }) {
-  const count = compact ? 2 : 3;
-  return (
-    <group position={[0.2, 1.95, 0.2]}>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.02, 0.02, 2.2, 5]} />
-        <meshStandardMaterial {...mat("#2a2a30", { metalness: 0.6 })} />
-      </mesh>
-      {Array.from({ length: count }, (_, i) => {
-        const x = -0.7 + (i / Math.max(count - 1, 1)) * 1.4;
-        return (
-          <group key={i} position={[x, -0.08, 0]} rotation={[0.55, 0, 0]}>
-            <mesh>
-              <cylinderGeometry args={[0.05, 0.07, 0.14, 6]} />
-              <meshStandardMaterial {...mat("#3a3a42", { metalness: 0.5 })} />
-            </mesh>
-            <mesh position={[0, -0.08, 0]}>
-              <sphereGeometry args={[0.035, 5, 4]} />
-              <meshStandardMaterial {...mat(theme.light, { emissive: theme.glow, emissiveIntensity: 1 })} />
-            </mesh>
-            <spotLight color={theme.light} intensity={1.1} distance={5} angle={0.45} penumbra={0.5} position={[0, -0.1, 0]} />
-          </group>
-        );
-      })}
-    </group>
-  );
-}
-
 export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
       <mesh position={[0, 0.05, 0]}>
         <boxGeometry args={[0.55, 0.1, 0.4]} />
-        <meshStandardMaterial {...mat("#1a1a1e", { metalness: 0.4 })} />
+        <meshStandardMaterial {...mat("#2a2a32", { metalness: 0.55, roughness: 0.35 })} />
       </mesh>
-      <mesh position={[0, 0.45, 0]}>
-        <boxGeometry args={[0.5, 0.7, 0.35]} />
-        <meshStandardMaterial color="#c8d8e8" transparent opacity={0.18} roughness={0.1} metalness={0.1} flatShading />
+      <mesh position={[0, 0.48, 0]}>
+        <boxGeometry args={[0.5, 0.78, 0.35]} />
+        <meshStandardMaterial
+          color="#d8e8f5"
+          transparent
+          opacity={0.32}
+          roughness={0.08}
+          metalness={0.15}
+          emissive={theme.glow}
+          emissiveIntensity={0.18}
+          flatShading
+        />
       </mesh>
-      <mesh position={[0, 0.82, 0]}>
+      <mesh position={[0, 0.9, 0]}>
         <boxGeometry args={[0.55, 0.05, 0.4]} />
-        <meshStandardMaterial {...mat("#1a1a1e", { metalness: 0.45 })} />
+        <meshStandardMaterial {...mat("#2a2a32", { metalness: 0.55 })} />
       </mesh>
-      <mesh position={[0, 0.35, 0]}>
-        <boxGeometry args={[0.12, 0.12, 0.12]} />
-        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.2 })} />
-      </mesh>
-    </group>
-  );
-}
-
-export function Column({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 1, 0]}>
-        <cylinderGeometry args={[0.12, 0.14, 2, 8]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.25, roughness: 0.45 })} />
-      </mesh>
-      <mesh position={[0, 2.05, 0]}>
-        <boxGeometry args={[0.34, 0.12, 0.34]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.3 })} />
-      </mesh>
-      <mesh position={[0, 0.05, 0]}>
-        <boxGeometry args={[0.32, 0.1, 0.32]} />
-        <meshStandardMaterial {...mat(theme.trim, { metalness: 0.3 })} />
+      <mesh position={[0, 0.38, 0]}>
+        <boxGeometry args={[0.14, 0.14, 0.14]} />
+        <meshStandardMaterial {...mat(theme.accent, { metalness: 0.7, emissive: theme.glow, emissiveIntensity: 0.45 })} />
       </mesh>
     </group>
   );
@@ -354,21 +316,31 @@ function usePaintingTexture(painting: RoomPainting, theme: RoomTheme): Texture |
   useEffect(() => {
     if (typeof document === "undefined") return;
     let cancelled = false;
+    let owned: Texture | null = null;
     const fallback = () => {
-      if (!cancelled) setTexture(paintingTexture(painting, theme));
+      if (cancelled) return;
+      owned = paintingTexture(painting, theme);
+      setTexture(owned);
     };
     if (!painting.thumbnail) {
       fallback();
-      return;
+      return () => {
+        cancelled = true;
+        owned?.dispose();
+      };
     }
     const loader = new TextureLoader();
     loader.setCrossOrigin("anonymous");
     loader.load(
       painting.thumbnail,
       (map) => {
-        if (cancelled) return;
+        if (cancelled) {
+          map.dispose();
+          return;
+        }
         map.colorSpace = SRGBColorSpace;
         map.needsUpdate = true;
+        owned = map;
         setTexture(map);
       },
       undefined,
@@ -376,6 +348,7 @@ function usePaintingTexture(painting: RoomPainting, theme: RoomTheme): Texture |
     );
     return () => {
       cancelled = true;
+      owned?.dispose();
     };
   }, [painting, theme]);
   return texture;
@@ -387,83 +360,56 @@ export function FramedPainting({
   position,
   rotation,
   scale = 1,
-  interactive = false,
-  onSelect,
 }: {
   theme: RoomTheme;
   painting: RoomPainting;
   position: Vec3;
   rotation?: Vec3;
   scale?: number;
-  interactive?: boolean;
-  onSelect?: (painting: RoomPainting) => void;
 }) {
   const texture = usePaintingTexture(painting, theme);
-  const pointer = useRef<{ x: number; y: number } | null>(null);
   const modern = theme.style === "modern";
-  const frameUrl = modern ? "/museum/rooms/frame-2026.glb" : "/museum/rooms/frame-2024.glb";
-  const frameReady = Boolean(useGLTF(frameUrl));
   const frameColor = modern ? theme.trim : theme.accent;
-  const thickness = modern ? 0.03 : 0.07;
-  const w = 0.55 * scale;
-  const h = 0.7 * scale;
-  const selectable = interactive && painting.kind === "project" && Boolean(onSelect);
+  const thickness = modern ? 0.04 : 0.08;
+  const depth = modern ? 0.045 : 0.07;
+  const w = 0.72 * scale;
+  const h = 0.9 * scale;
 
   return (
-    <group
-      position={position}
-      rotation={rotation}
-      onPointerOver={selectable ? (event) => { event.stopPropagation(); document.body.style.cursor = "pointer"; } : undefined}
-      onPointerOut={selectable ? () => { document.body.style.cursor = "auto"; } : undefined}
-      onPointerDown={selectable ? (event) => {
-        event.stopPropagation();
-        pointer.current = { x: event.clientX, y: event.clientY };
-      } : undefined}
-      onPointerUp={selectable ? (event) => {
-        event.stopPropagation();
-        const start = pointer.current;
-        pointer.current = null;
-        if (!start) return;
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-        if (dx * dx + dy * dy < 36) onSelect?.(painting);
-      } : undefined}
-    >
-      <mesh position={[0, 0, 0.002]}>
-        <planeGeometry args={[w * (frameReady ? 0.82 : 0.92), h * (frameReady ? 0.82 : 0.92)]} />
+    <group position={position} rotation={rotation}>
+      {/* Canvas / artwork */}
+      <mesh position={[0, 0, 0.01]}>
+        <planeGeometry args={[w * 0.88, h * 0.88]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
-      {frameReady ? (
-        modern ? (
-          <GlbProp url={frameUrl} targetHeight={h * 1.12} sitOnFloor={false} recolor={{ kind: "bronze" }} />
-        ) : (
-          <GlbProp
-            url={frameUrl}
-            targetHeight={h * 1.12}
-            sitOnFloor={false}
-            localRotation={[Math.PI / 2, 0, 0]}
-            recolor={{ kind: "gold" }}
-          />
-        )
+      {/* Always-visible gold / bronze rails so paintings never look like bare cards */}
+      <mesh position={[0, h / 2 + thickness / 2, 0]}>
+        <boxGeometry args={[w + thickness * 2, thickness, depth]} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+      </mesh>
+      <mesh position={[0, -h / 2 - thickness / 2, 0]}>
+        <boxGeometry args={[w + thickness * 2, thickness, depth]} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+      </mesh>
+      <mesh position={[-w / 2 - thickness / 2, 0, 0]}>
+        <boxGeometry args={[thickness, h, depth]} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+      </mesh>
+      <mesh position={[w / 2 + thickness / 2, 0, 0]}>
+        <boxGeometry args={[thickness, h, depth]} />
+        <meshStandardMaterial {...mat(frameColor, { metalness: 0.65, roughness: 0.3 })} />
+      </mesh>
+      {/* Optional GLB frame overlay for extra detail */}
+      {modern ? (
+        <GlbProp url="/museum/rooms/frame-2026.glb" targetHeight={h * 1.08} sitOnFloor={false} recolor={{ kind: "bronze" }} />
       ) : (
-        <>
-          <mesh position={[0, h / 2 + thickness / 2, 0]}>
-            <boxGeometry args={[w + thickness * 2, thickness, 0.04]} />
-            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-          </mesh>
-          <mesh position={[0, -h / 2 - thickness / 2, 0]}>
-            <boxGeometry args={[w + thickness * 2, thickness, 0.04]} />
-            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-          </mesh>
-          <mesh position={[-w / 2 - thickness / 2, 0, 0]}>
-            <boxGeometry args={[thickness, h, 0.04]} />
-            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-          </mesh>
-          <mesh position={[w / 2 + thickness / 2, 0, 0]}>
-            <boxGeometry args={[thickness, h, 0.04]} />
-            <meshStandardMaterial {...mat(frameColor, { metalness: 0.55, roughness: 0.35 })} />
-          </mesh>
-        </>
+        <GlbProp
+          url="/museum/rooms/frame-2024.glb"
+          targetHeight={h * 1.08}
+          sitOnFloor={false}
+          localRotation={[Math.PI / 2, 0, 0]}
+          recolor={{ kind: "gold" }}
+        />
       )}
     </group>
   );

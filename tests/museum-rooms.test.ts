@@ -5,6 +5,7 @@ import {
   paintingLayouts,
 } from "@/components/museum/rooms/paintings";
 import { MUSEUM_YEAR_HREF, museumYearHref, parseMuseumYear } from "@/components/museum/rooms/museumNav";
+import { ROOM_WORLD } from "@/components/museum/rooms/RoomsCanvas";
 import { ROOM_ORDER, ROOM_THEMES } from "@/components/museum/rooms/roomThemes";
 import type { ArchiveCollection } from "@/data/hackhive";
 
@@ -64,5 +65,11 @@ describe("museum room helpers", () => {
 
   it("lays out preview painting slots", () => {
     expect(paintingLayouts(ROOM_THEMES[2024], 4).length).toBeLessThanOrEqual(4);
+  });
+
+  it("keeps all three rooms at the same world scale", () => {
+    expect(ROOM_WORLD[2024].scale).toBe(1);
+    expect(ROOM_WORLD[2025].scale).toBe(1);
+    expect(ROOM_WORLD[2026].scale).toBe(1);
   });
 });

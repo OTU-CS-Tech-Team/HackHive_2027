@@ -26,8 +26,6 @@ const ASSETS = {
   pedestal: "/museum/rooms/pedestal.glb",
   chandelier: "/museum/rooms/chandelier.glb",
   arch: "/museum/rooms/arch.glb",
-  frame2024: "/museum/rooms/frame-2024.glb",
-  frame2026: "/museum/rooms/frame-2026.glb",
   bust: "/museum/rooms/bust.glb",
   sconce: "/museum/rooms/sconce.glb",
   banner: "/museum/rooms/banner.glb",
@@ -44,8 +42,8 @@ export function Bench({ theme, position = [0, 0, 1.15], compact }: { theme: Room
     <GlbProp
       url={ASSETS.bench}
       position={position}
-      targetHeight={compact ? 0.38 : 0.42}
-      targetWidth={compact ? 1.15 : 1.55}
+      targetHeight={compact ? 0.36 : 0.4}
+      targetWidth={compact ? 1.1 : 1.4}
       recolor={recolor}
       fallback={<CodedBench theme={theme} position={position} compact={compact} />}
     />
@@ -59,32 +57,30 @@ export function Plant({ theme, position, variant = 0 }: { theme: RoomTheme; posi
     <GlbProp
       url={url}
       position={position}
-      targetHeight={0.55}
+      targetHeight={0.5}
       recolor={recolor}
       fallback={<CodedPlant theme={theme} position={position} />}
     />
   );
 }
 
+/** Quaternius pedestal — keep marble materials; fit to a small museum plinth. */
 export function PedestalModel({
   position = [0, 0, 0],
-  targetHeight = 0.7,
-  targetWidth,
-  color = "#1a1a1e",
+  targetHeight = 0.55,
+  targetWidth = 0.42,
 }: {
   position?: Vec3;
   targetHeight?: number;
   targetWidth?: number;
-  color?: string;
 }) {
   return (
     <GlbProp
       url={ASSETS.pedestal}
       position={position}
       targetHeight={targetHeight}
-      targetWidth={targetWidth ?? targetHeight * 0.85}
-      recolor={{ kind: "bench", color }}
-      fallback={<CodedPedestal color={color} height={targetHeight} position={position} />}
+      targetWidth={targetWidth}
+      fallback={<CodedPedestal color="#a19b89" height={targetHeight} radius={targetWidth * 0.45} position={position} />}
     />
   );
 }
@@ -92,13 +88,12 @@ export function PedestalModel({
 export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
-      <PedestalModel targetHeight={0.42} targetWidth={0.38} color="#1a1a1e" />
+      <PedestalModel targetHeight={0.48} targetWidth={0.36} />
       <GlbProp
         url={ASSETS.trophy}
-        position={[0, 0.42, 0]}
-        targetHeight={0.38}
-        recolor={{ kind: "gold" }}
-        fallback={<CodedTrophy theme={theme} position={[0, -0.42, 0]} />}
+        position={[0, 0.48, 0]}
+        targetHeight={0.4}
+        fallback={<CodedTrophy theme={theme} position={[0, -0.48, 0]} />}
       />
     </group>
   );
@@ -107,12 +102,12 @@ export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }
 export function Bust({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
-      <PedestalModel targetHeight={0.55} targetWidth={0.34} color="#15151a" />
+      <PedestalModel targetHeight={0.52} targetWidth={0.34} />
       <GlbProp
         url={ASSETS.bust}
-        position={[0, 0.55, 0]}
-        targetHeight={0.48}
-        fallback={<CodedBust theme={theme} position={[0, -0.55, 0]} />}
+        position={[0, 0.52, 0]}
+        targetHeight={0.5}
+        fallback={<CodedBust theme={theme} position={[0, -0.52, 0]} />}
       />
     </group>
   );
@@ -123,7 +118,7 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
     <GlbProp
       url={ASSETS.chandelier}
       position={position}
-      targetHeight={0.42}
+      targetHeight={0.4}
       sitOnFloor={false}
       recolor={{ kind: "warmGold" }}
       fallback={<CodedChandelier theme={theme} position={position} />}
@@ -132,13 +127,13 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
 }
 
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
-  // Source arch is tiny (~26cm); scale up to a doorway that fits the cube.
   return (
     <GlbProp
       url={ASSETS.arch}
       position={position}
       rotation={rotation}
-      targetHeight={2.05}
+      targetHeight={1.85}
+      targetWidth={1.3}
       recolor={{ kind: "gold" }}
       fallback={<CodedArch theme={theme} position={position} rotation={rotation} />}
     />
@@ -150,7 +145,8 @@ export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }
     <GlbProp
       url={ASSETS.banner}
       position={position}
-      targetHeight={1.15}
+      targetHeight={1.0}
+      targetWidth={0.55}
       recolor={{ kind: "navy" }}
       fallback={<CodedBanner theme={theme} position={position} />}
     />
@@ -159,59 +155,48 @@ export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }
 
 export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
-    <group position={position}>
-      <GlbProp
-        url={ASSETS.sconce}
-        targetHeight={0.28}
-        sitOnFloor={false}
-        recolor={{ kind: "gold" }}
-        fallback={<CodedSconce theme={theme} position={[0, 0, 0]} />}
-      />
-      <pointLight color={theme.light} intensity={0.35} distance={2.6} decay={2} position={[0, -0.05, 0.12]} />
-    </group>
+    <GlbProp
+      url={ASSETS.sconce}
+      position={position}
+      targetHeight={0.26}
+      sitOnFloor={false}
+      recolor={{ kind: "gold" }}
+      fallback={<CodedSconce theme={theme} position={position} />}
+    />
   );
 }
 
-/** 2026 track of spotlight-2026 GLBs along a rail. */
-export function TrackLights({ theme, compact }: { theme: RoomTheme; compact?: boolean }) {
+/** 2026 track lights — emissive fixtures, no live spotLights (avoids bleed). */
+export function TrackLights({ compact }: { theme: RoomTheme; compact?: boolean }) {
   const count = compact ? 2 : 3;
   return (
-    <group position={[0.15, 2.35, 0.15]}>
-      <mesh rotation={[0, 0, Math.PI / 2]} position={[0, 0.02, 0]}>
-        <cylinderGeometry args={[0.016, 0.016, 1.9, 5]} />
+    <group position={[0.1, 2.4, 0.1]}>
+      <mesh rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.014, 0.014, 1.7, 5]} />
         <meshStandardMaterial color="#2a2a30" metalness={0.6} roughness={0.4} flatShading />
       </mesh>
       {Array.from({ length: count }, (_, i) => {
-        const x = -0.55 + (i / Math.max(count - 1, 1)) * 1.1;
+        const x = -0.5 + (i / Math.max(count - 1, 1)) * 1.0;
         return (
-          <group key={i} position={[x, 0, 0]} rotation={[0.85, 0, 0]}>
+          <group key={i} position={[x, 0, 0]} rotation={[0.9, 0, 0]}>
             <GlbProp
               url={ASSETS.spotlight}
-              targetHeight={0.22}
+              targetHeight={0.2}
               sitOnFloor={false}
               fallback={
                 <mesh>
-                  <cylinderGeometry args={[0.04, 0.055, 0.12, 6]} />
-                  <meshStandardMaterial color="#3a3a42" metalness={0.5} flatShading />
+                  <cylinderGeometry args={[0.035, 0.05, 0.1, 6]} />
+                  <meshStandardMaterial color="#3a3a42" emissive="#e8eef5" emissiveIntensity={0.4} flatShading />
                 </mesh>
               }
             />
-            <spotLight
-              color={theme.light}
-              intensity={0.95}
-              distance={4.5}
-              angle={0.4}
-              penumbra={0.55}
-              position={[0, -0.12, 0.04]}
-            />
+            <mesh position={[0, -0.12, 0.02]}>
+              <sphereGeometry args={[0.04, 6, 5]} />
+              <meshStandardMaterial color="#f4f7fb" emissive="#e8eef5" emissiveIntensity={1.2} flatShading />
+            </mesh>
           </group>
         );
       })}
     </group>
   );
 }
-
-export const FRAME_URLS = {
-  gold: ASSETS.frame2024,
-  bronze: ASSETS.frame2026,
-} as const;

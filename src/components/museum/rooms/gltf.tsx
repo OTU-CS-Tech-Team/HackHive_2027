@@ -30,10 +30,9 @@ export function preloadGLTF(url: string): Promise<Group> {
   if (inflight) return inflight;
   const loader = createLoader();
   const job = loader.loadAsync(url).then((gltf) => {
-    const root = gltf.scene;
-    cache.set(url, root);
+    cache.set(url, gltf.scene);
     pending.delete(url);
-    return root;
+    return gltf.scene;
   });
   pending.set(url, job);
   return job;
@@ -68,7 +67,12 @@ export function Clone({
   rotation?: [number, number, number];
   scale?: number | [number, number, number];
 }) {
-  return <primitive object={object} position={position} rotation={rotation} scale={scale} />;
+  // Wrap in a group so R3F does not overwrite object.scale set by fitObject.
+  return (
+    <group position={position} rotation={rotation} scale={scale}>
+      <primitive object={object} />
+    </group>
+  );
 }
 
 export type Recolor =
@@ -83,12 +87,21 @@ export type Recolor =
 const GOLD = new Color("#c9a227");
 const WARM_GOLD = new Color("#e8c547");
 const BRONZE = new Color("#8a6a3a");
-const NAVY = new Color("#152238");
+const NAVY = new Color("#1e3a66");
 
 function applyMaterial(material: Material, mutate: (next: MeshStandardMaterial) => void): Material {
   const next = material.clone();
   if (next instanceof MeshStandardMaterial) mutate(next);
   return next;
+}
+
+/** Dispose materials cloned onto a prepared prop tree. */
+export function disposeObjectMaterials(root: Object3D) {
+  root.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) material?.dispose?.();
+  });
 }
 
 export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
@@ -104,7 +117,6 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             next.color.copy(GOLD);
             next.metalness = Math.max(next.metalness, 0.55);
             next.roughness = Math.min(next.roughness, 0.4);
-            next.map = null;
           });
         case "warmGold":
           return applyMaterial(material, (next) => {
@@ -118,32 +130,31 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             if (isShade) {
               next.color.copy(WARM_GOLD);
               next.emissive.copy(WARM_GOLD);
-              next.emissiveIntensity = 0.55;
+              next.emissiveIntensity = 0.65;
             } else {
               next.color.copy(GOLD);
               next.metalness = Math.max(next.metalness, 0.6);
             }
-            next.map = null;
           });
         case "bronze":
           return applyMaterial(material, (next) => {
             next.color.copy(BRONZE);
             next.metalness = Math.max(next.metalness, 0.5);
             next.roughness = Math.min(next.roughness, 0.45);
-            next.map = null;
           });
         case "navy":
           return applyMaterial(material, (next) => {
-            const isMetal = name.includes("metal") || name.includes("wood") || next.metalness > 0.5;
-            if (isMetal && name.includes("wood")) {
+            if (name.includes("wood")) {
               next.color.set("#705147");
-            } else if (isMetal && name.includes("metal")) {
+            } else if (name.includes("metal")) {
               next.color.copy(GOLD);
               next.metalness = 0.7;
             } else {
               next.color.copy(NAVY);
+              next.emissive.copy(NAVY);
+              next.emissiveIntensity = 0.12;
+              next.map = null;
             }
-            next.map = null;
           });
         case "rope":
           return applyMaterial(material, (next) => {
@@ -163,7 +174,6 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             } else {
               next.color.set(recolor.color);
             }
-            next.map = null;
           });
         case "plant":
           return applyMaterial(material, (next) => {
@@ -174,7 +184,6 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
               name.includes("bush") ||
               (next.color.g > next.color.r && next.color.g > next.color.b);
             next.color.set(isFoliage ? recolor.foliage : recolor.pot);
-            next.map = null;
           });
         default: {
           const _exhaustive: never = recolor;
@@ -189,12 +198,10 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
   return clone;
 }
 
-/** Legacy rope tint helper. */
-export function tintObject(root: Object3D, mode: "brass-red" | "black"): Object3D {
-  return recolorObject(root, { kind: "rope", mode });
-}
-
-/** Fit a model so its longest axis matches `size`, sitting on y=0 by default. */
+/**
+ * Normalize a model to an absolute world height/width from its bounding box.
+ * Resets root scale before measuring so nested authoring scales stay consistent.
+ */
 export function fitObject(
   root: Object3D,
   {
@@ -204,18 +211,28 @@ export function fitObject(
   }: { targetHeight?: number; targetWidth?: number; sitOnFloor?: boolean },
 ): Object3D {
   const clone = root.clone(true);
+  clone.scale.set(1, 1, 1);
+  clone.position.set(0, 0, 0);
   clone.updateMatrixWorld(true);
+
   const box = new Box3().setFromObject(clone);
   const size = new Vector3();
   box.getSize(size);
-  let scale = 1;
-  if (targetHeight && size.y > 1e-4) scale = targetHeight / size.y;
-  if (targetWidth && size.x > 1e-4) {
-    const widthScale = targetWidth / Math.max(size.x, size.z);
-    scale = targetHeight ? Math.min(scale, widthScale) : widthScale;
+  if (!Number.isFinite(size.x) || !Number.isFinite(size.y) || size.y < 1e-6) {
+    return clone;
   }
-  clone.scale.multiplyScalar(scale);
+
+  let factor = 1;
+  if (targetHeight) factor = targetHeight / size.y;
+  if (targetWidth) {
+    const span = Math.max(size.x, size.z, 1e-6);
+    const widthFactor = targetWidth / span;
+    factor = targetHeight ? Math.min(factor, widthFactor) : widthFactor;
+  }
+
+  clone.scale.setScalar(factor);
   clone.updateMatrixWorld(true);
+
   if (sitOnFloor) {
     const fitted = new Box3().setFromObject(clone);
     clone.position.y -= fitted.min.y;
@@ -232,14 +249,10 @@ type GlbPropProps = {
   targetWidth?: number;
   sitOnFloor?: boolean;
   recolor?: Recolor;
-  /** Extra local transform after fit (e.g. frame upright rotation baked in). */
   localRotation?: [number, number, number];
   fallback?: ReactNode;
 };
 
-/**
- * Load → optional recolor → optional fit → render. Falls back while loading / on error.
- */
 export function GlbProp({
   url,
   position = [0, 0, 0],
@@ -257,21 +270,24 @@ export function GlbProp({
   const rotationKey = localRotation ? localRotation.join(",") : "";
   const prepared = useMemo(() => {
     if (!scene) return null;
-    let root: Object3D = scene;
+    let root: Object3D = scene.clone(true);
     if (localRotation) {
-      root = scene.clone(true);
       root.rotation.set(...localRotation);
       root.updateMatrixWorld(true);
     }
     if (recolor) root = recolorObject(root, recolor);
-    else root = root.clone(true);
     if (targetHeight != null || targetWidth != null) {
       root = fitObject(root, { targetHeight, targetWidth, sitOnFloor });
     }
     return root;
-    // recolorKey / rotationKey stand in for object/array identity
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, recolorKey, targetHeight, targetWidth, sitOnFloor, rotationKey]);
+
+  useEffect(() => {
+    return () => {
+      if (prepared) disposeObjectMaterials(prepared);
+    };
+  }, [prepared]);
 
   if (!prepared) return <>{fallback}</>;
   return <Clone object={prepared} position={position} rotation={rotation} scale={scale} />;

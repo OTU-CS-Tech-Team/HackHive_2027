@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
 import { museumYearHref } from "./museumNav";
-import { ROOM_LAYOUT, ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
+import { ROOM_ORDER, ROOM_THEMES, type MuseumYear } from "./roomThemes";
 import styles from "./ThreeRoomsScreen.module.css";
 
 const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
@@ -16,19 +16,13 @@ const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
 
 const MARQUEE = Array.from({ length: 16 }, () => "Hackhive Museum");
 
-const HIT_CLASS: Record<(typeof ROOM_THEMES)[MuseumYear]["slot"], string> = {
-  topLeft: styles.hitTopLeft,
-  topRight: styles.hitTopRight,
-  bottom: styles.hitBottom,
-};
-
 export type ThreeRoomsScreenProps = {
   collections: ArchiveCollection[];
 };
 
 /**
  * Year-selection screen: three dollhouse rooms on a blank stage.
- * Cube links go to `/hackhive/archive/{year}` (routes land in a separate PR).
+ * Pointer hits use room-mesh raycasts; keyboard uses a non-overlapping link list.
  */
 export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps) {
   const reducedMotion = useReducedMotion();
@@ -54,34 +48,37 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
         </div>
 
         {reducedMotion ? (
-          <StaticRooms />
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className={styles.still}
+            src="/museum/rooms/stills/three-rooms.webp"
+            alt="HackHive Museum rooms for 2024, 2025, and 2026"
+            width={1440}
+            height={810}
+          />
         ) : (
           <RoomsCanvas
             collections={collections}
             hoveredYear={hovered}
+            onHoverYear={setHovered}
             compact={compact}
-            reducedMotion={reducedMotion}
             className={styles.canvas}
           />
         )}
 
-        <nav className={styles.hits} aria-label="Choose a HackHive year room">
-          {ROOM_ORDER.map((year) => {
-            const theme = ROOM_THEMES[year];
-            return (
-              <Link
-                key={year}
-                href={museumYearHref(year)}
-                className={`${styles.hit} ${HIT_CLASS[theme.slot]}`}
-                onMouseEnter={() => setHovered(year)}
-                onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
-                onFocus={() => setHovered(year)}
-                onBlur={() => setHovered((current) => (current === year ? null : current))}
-              >
-                <span className={styles.hitLabel}>{theme.label}</span>
-              </Link>
-            );
-          })}
+        {/* Keyboard / SR navigation — visually hidden, no overlapping hit boxes */}
+        <nav className={styles.keyboardNav} aria-label="Choose a HackHive year room">
+          {ROOM_ORDER.map((year) => (
+            <Link
+              key={year}
+              href={museumYearHref(year)}
+              className={styles.keyboardLink}
+              onFocus={() => setHovered(year)}
+              onBlur={() => setHovered((current) => (current === year ? null : current))}
+            >
+              {ROOM_THEMES[year].label}
+            </Link>
+          ))}
         </nav>
 
         <p className={styles.hint}>Choose a room to explore our HackHives</p>
@@ -109,14 +106,18 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
               <h2>Model credits</h2>
               <ul className={styles.creditsList}>
                 {MUSEUM_MODEL_CREDITS.map((credit) => (
-                  <li key={`${credit.name}-${credit.sourceUrl}`}>
+                  <li key={`${credit.name}-${credit.author}`}>
                     <strong>{credit.name}</strong>
                     {" — "}
                     {credit.author}
-                    {" · "}
-                    <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      source
-                    </a>
+                    {credit.sourceUrl ? (
+                      <>
+                        {" · "}
+                        <a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer">
+                          source
+                        </a>
+                      </>
+                    ) : null}
                     <span className={styles.creditsMeta}>
                       {credit.licence}
                       {" · "}
@@ -132,35 +133,6 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
         </div>
       </div>
     </section>
-  );
-}
-
-function StaticRooms() {
-  return (
-    <div className={styles.staticRooms} aria-hidden="true">
-      {ROOM_ORDER.map((year) => {
-        const theme = ROOM_THEMES[year];
-        const box = ROOM_LAYOUT[theme.slot];
-        return (
-          <div
-            key={year}
-            className={styles.staticRoom}
-            style={{
-              left: box.left,
-              top: box.top,
-              width: box.width,
-              height: box.height,
-              ["--room-wall" as string]: theme.walls,
-              ["--room-floor" as string]: theme.floor,
-              ["--room-glow" as string]: theme.glow,
-            }}
-          >
-            <div className={styles.staticFloor} />
-            <p className={styles.staticYear}>{year}</p>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
