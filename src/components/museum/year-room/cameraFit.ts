@@ -17,17 +17,17 @@ export type CameraFit = {
  */
 export function computeCameraFit(aspect: number, opts?: { margin?: number }): CameraFit {
   // Tighter margin so hero paintings read large; phones still clear the cube edges.
-  const margin = opts?.margin ?? (aspect < 0.85 ? 1.26 : aspect < 1.1 ? 1.18 : 1.1);
+  const margin = opts?.margin ?? (aspect < 0.85 ? 1.24 : aspect < 1.1 ? 1.14 : 1.04);
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   // Wider FOV on portrait so distance stays reasonable while clearing side edges.
-  const fov = safeAspect < 0.85 ? 48 : safeAspect < 1.1 ? 40 : 36;
+  const fov = safeAspect < 0.85 ? 48 : safeAspect < 1.1 ? 40 : 38;
   const vFov = (fov * Math.PI) / 180;
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
 
   // Bounding extents of the diorama silhouette from the 45° view.
   // Weight wall height over floor diagonal so a longer gallery doesn't push the camera so far that paintings shrink on screen.
-  const halfFloorDiag = ROOM_SIZE * Math.SQRT1_2 * 0.9;
-  const verticalExtent = Math.max(WALL_HEIGHT * 0.78, ROOM_SIZE * 0.34);
+  const halfFloorDiag = ROOM_SIZE * Math.SQRT1_2 * 0.84;
+  const verticalExtent = Math.max(WALL_HEIGHT * 0.82, ROOM_SIZE * 0.3);
 
   const distForHeight = (verticalExtent * margin) / Math.tan(vFov / 2);
   const distForWidth = (halfFloorDiag * margin) / Math.tan(hFov / 2);

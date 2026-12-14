@@ -302,8 +302,9 @@ type ProjectPaintingProps = {
 
 function PictureLight({ width, height, color }: { width: number; height: number; color: string }) {
   const barW = Math.min(width * 0.62, 0.72);
-  const poolW = Math.min(width * 0.92, width + 0.08);
-  const poolH = Math.min(height * 0.95, height + 0.05);
+  // Keep the wash inside the frame — not spilling onto empty wall above.
+  const poolW = width * 0.88;
+  const poolH = height * 0.86;
   return (
     <group>
       {/* Fixture body */}
@@ -316,22 +317,22 @@ function PictureLight({ width, height, color }: { width: number; height: number;
         <meshStandardMaterial color="#fff4d4" emissive="#ffe7b0" emissiveIntensity={0.55} roughness={0.4} />
       </mesh>
       {/* Soft fake light pool washing down the painting (unlit, no real lights). */}
-      <mesh position={[0, -poolH * 0.42, 0.055]} renderOrder={2}>
+      <mesh position={[0, -poolH * 0.55, 0.058]} renderOrder={2}>
         <planeGeometry args={[poolW, poolH]} />
         <meshBasicMaterial
           color="#ffe9c0"
           transparent
-          opacity={0.2}
+          opacity={0.24}
           toneMapped={false}
           depthWrite={false}
         />
       </mesh>
-      <mesh position={[0, -poolH * 0.18, 0.056]} renderOrder={2}>
-        <planeGeometry args={[poolW * 0.72, poolH * 0.45]} />
+      <mesh position={[0, -poolH * 0.28, 0.059]} renderOrder={2}>
+        <planeGeometry args={[poolW * 0.7, poolH * 0.4]} />
         <meshBasicMaterial
           color="#fff6e0"
           transparent
-          opacity={0.12}
+          opacity={0.14}
           toneMapped={false}
           depthWrite={false}
         />
