@@ -161,10 +161,10 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             fov: fit.fov,
             near: 0.1,
             far: 200,
-            position: fit.position,
           }}
           onCreated={({ camera, gl, invalidate }) => {
             gl.setClearColor(0x000000, 0);
+            // Pose is owned by CameraFraming + OrbitRig — avoid fighting Canvas camera props.
             camera.position.set(...fit.position);
             camera.fov = fit.fov;
             camera.updateProjectionMatrix();
