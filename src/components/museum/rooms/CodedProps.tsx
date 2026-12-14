@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CanvasTexture, DoubleSide, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import { GlbProp } from "./gltf";
 import type { RoomPainting } from "./paintings";
@@ -157,18 +157,18 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
 
 /** Symmetric round arch: two columns + semicircular crown (against a wall). */
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
-  const radius = 0.52;
-  const tube = 0.078;
-  const columnH = 1.12;
+  const radius = 0.38;
+  const tube = 0.064;
+  const columnH = 0.98;
   const trim = mat(theme.trim, { metalness: 0.55, roughness: 0.28 });
   return (
     <group position={position} rotation={rotation}>
       <mesh position={[-radius, 0.045, 0.02]}>
-        <cylinderGeometry args={[tube * 1.45, tube * 1.45, 0.09, 12]} />
+        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.09, 14]} />
         <meshStandardMaterial {...trim} />
       </mesh>
       <mesh position={[radius, 0.045, 0.02]}>
-        <cylinderGeometry args={[tube * 1.45, tube * 1.45, 0.09, 12]} />
+        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.09, 14]} />
         <meshStandardMaterial {...trim} />
       </mesh>
       <mesh position={[-radius, columnH / 2, 0.02]}>
@@ -179,56 +179,79 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
         <cylinderGeometry args={[tube, tube, columnH, 14]} />
         <meshStandardMaterial {...trim} />
       </mesh>
-      {/* Half-torus in XY: upper semicircle joining both columns. */}
       <mesh position={[0, columnH, 0.02]} rotation={[0, 0, 0]}>
         <torusGeometry args={[radius, tube, 14, 36, Math.PI]} />
         <meshStandardMaterial {...trim} />
       </mesh>
-      <mesh position={[0, columnH * 0.5, -0.02]}>
-        <planeGeometry args={[radius * 1.5, columnH * 0.9]} />
-        <meshStandardMaterial color="#12060a" emissive={theme.glow} emissiveIntensity={0.05} side={DoubleSide} />
+      <mesh position={[0, columnH * 0.52, -0.02]}>
+        <planeGeometry args={[radius * 1.82, columnH * 0.96]} />
+        <meshStandardMaterial color="#18080e" emissive={theme.glow} emissiveIntensity={0.08} side={DoubleSide} />
       </mesh>
     </group>
   );
 }
 
-export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  /** Navy fabric — darker than `theme.walls` so it still reads on the classic room. */
-  const cloth = theme.style === "classic" ? "#1b2a4a" : "#1b2a4a";
-  const trim = "#e8e0d0";
+export function Banner({
+  theme,
+  position,
+  rotation,
+}: {
+  theme: RoomTheme;
+  position: Vec3;
+  rotation?: Vec3;
+}) {
+  const cloth = "#122140";
+  const trim = "#e8dfc8";
+  const gold = theme.accent;
   return (
-    <group position={position}>
-      <mesh position={[0, 0.72, 0.04]}>
-        <boxGeometry args={[0.72, 1.4, 0.05]} />
+    <group position={position} rotation={rotation}>
+      {/* Main banner fabric mounted cleanly against the wall */}
+      <mesh position={[0, 0.62, 0.03]}>
+        <boxGeometry args={[0.48, 1.18, 0.035]} />
         <meshStandardMaterial
           color={cloth}
           emissive={cloth}
-          emissiveIntensity={0.12}
+          emissiveIntensity={0.18}
           roughness={0.72}
           metalness={0.04}
           flatShading
         />
       </mesh>
-      <mesh position={[0, 0.9, 0.07]}>
-        <boxGeometry args={[0.26, 0.55, 0.02]} />
-        <meshStandardMaterial {...mat(trim)} />
+      {/* Gold & cream top dowel bar */}
+      <mesh position={[0, 1.24, 0.035]}>
+        <boxGeometry args={[0.58, 0.08, 0.07]} />
+        <meshStandardMaterial {...mat(gold, { metalness: 0.5, roughness: 0.35 })} />
       </mesh>
-      <mesh position={[0, 1.42, 0.02]}>
-        <boxGeometry args={[0.78, 0.09, 0.09]} />
-        <meshStandardMaterial {...mat(trim, { metalness: 0.35, roughness: 0.45 })} />
+      {/* Crisp vertical cream side borders */}
+      <mesh position={[-0.22, 0.62, 0.045]}>
+        <boxGeometry args={[0.035, 1.18, 0.025]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.2, roughness: 0.5 })} />
       </mesh>
-      {/* Side rails + tip so the banner silhouette reads against the wall */}
-      <mesh position={[-0.34, 0.72, 0.05]}>
-        <boxGeometry args={[0.04, 1.4, 0.04]} />
-        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
+      <mesh position={[0.22, 0.62, 0.045]}>
+        <boxGeometry args={[0.035, 1.18, 0.025]} />
+        <meshStandardMaterial {...mat(trim, { metalness: 0.2, roughness: 0.5 })} />
       </mesh>
-      <mesh position={[0.34, 0.72, 0.05]}>
-        <boxGeometry args={[0.04, 1.4, 0.04]} />
-        <meshStandardMaterial {...mat(trim, { metalness: 0.25, roughness: 0.5 })} />
+      {/* Bold high-contrast crest emblem + gold accent rules (readable at 360px) */}
+      <mesh position={[0, 0.98, 0.055]}>
+        <boxGeometry args={[0.32, 0.055, 0.015]} />
+        <meshStandardMaterial {...mat(gold, { metalness: 0.45, roughness: 0.35 })} />
       </mesh>
-      <mesh position={[0, 0.05, 0.04]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.32, 0.32, 0.04]} />
-        <meshStandardMaterial color={cloth} emissive={cloth} emissiveIntensity={0.1} roughness={0.72} flatShading />
+      <mesh position={[0, 0.66, 0.055]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.22, 0.22, 0.018]} />
+        <meshStandardMaterial {...mat(trim, { emissive: trim, emissiveIntensity: 0.2 })} />
+      </mesh>
+      <mesh position={[0, 0.66, 0.065]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.11, 0.11, 0.015]} />
+        <meshStandardMaterial {...mat(gold, { metalness: 0.55, roughness: 0.3 })} />
+      </mesh>
+      <mesh position={[0, 0.32, 0.055]}>
+        <boxGeometry args={[0.28, 0.045, 0.015]} />
+        <meshStandardMaterial {...mat(gold, { metalness: 0.45, roughness: 0.35 })} />
+      </mesh>
+      {/* Pointed pennant tail */}
+      <mesh position={[0, 0.04, 0.03]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.26, 0.26, 0.03]} />
+        <meshStandardMaterial color={cloth} emissive={cloth} emissiveIntensity={0.14} roughness={0.72} flatShading />
       </mesh>
     </group>
   );
@@ -461,12 +484,32 @@ export function FramedPainting({
   );
 }
 
-/** Soft fake floor sheen — a translucent plane, not a real reflection. */
-export function FakeReflection({ color, opacity = 0.08 }: { color: string; opacity?: number }) {
+function createRadialSheenTexture(): CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.55, "rgba(255,255,255,0.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Soft feathered floor sheen confined strictly inside the 3.2×3.2 room floor. */
+export function FakeReflection({ color, opacity = 0.14 }: { color: string; opacity?: number }) {
+  const map = useMemo(() => createRadialSheenTexture(), []);
+  useEffect(() => () => map?.dispose(), [map]);
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0.35]}>
-      <circleGeometry args={[1.55, 24]} />
-      <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0.05]}>
+      <planeGeometry args={[2.5, 2.5]} />
+      <meshBasicMaterial color={color} map={map} transparent opacity={opacity} depthWrite={false} />
     </mesh>
   );
 }

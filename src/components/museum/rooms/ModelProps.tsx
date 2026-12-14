@@ -67,12 +67,14 @@ export function Plant({ theme, position, variant = 0 }: { theme: RoomTheme; posi
 /** Quaternius pedestal — keep marble look; fit to a small museum plinth. */
 export function PedestalModel({
   position = [0, 0, 0],
-  targetHeight = 0.42,
-  targetWidth = 0.3,
+  targetHeight = 0.48,
+  targetWidth = 0.36,
+  recolor = { kind: "marble" } as Recolor,
 }: {
   position?: Vec3;
   targetHeight?: number;
   targetWidth?: number;
+  recolor?: Recolor;
 }) {
   return (
     <GlbProp
@@ -80,22 +82,22 @@ export function PedestalModel({
       position={position}
       targetHeight={targetHeight}
       targetWidth={targetWidth}
-      recolor={{ kind: "marble" }}
+      recolor={recolor}
       fallback={<CodedPedestal color="#b7ae9a" height={targetHeight} radius={targetWidth * 0.45} position={position} />}
     />
   );
 }
 
 export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const pedestalH = 0.38;
+  const pedestalH = 0.48;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={pedestalH} targetWidth={0.28} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.36} />
       <GlbProp
         url={ASSETS.trophy}
-        position={[0, pedestalH, 0]}
-        targetHeight={0.58}
-        targetWidth={0.32}
+        position={[0, pedestalH - 0.01, 0]}
+        targetHeight={0.72}
+        targetWidth={0.44}
         recolor={{ kind: "gold" }}
         fallback={<CodedTrophy theme={theme} position={[0, -pedestalH, 0]} />}
       />
@@ -104,15 +106,15 @@ export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }
 }
 
 export function Bust({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const pedestalH = 0.4;
+  const pedestalH = 0.52;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={pedestalH} targetWidth={0.26} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.38} recolor={{ kind: "navy" }} />
       <GlbProp
         url={ASSETS.bust}
-        position={[0, pedestalH, 0]}
-        targetHeight={0.55}
-        targetWidth={0.3}
+        position={[0, pedestalH - 0.01, 0]}
+        targetHeight={0.68}
+        targetWidth={0.4}
         fallback={<CodedBust theme={theme} position={[0, -pedestalH, 0]} />}
       />
     </group>
@@ -124,7 +126,7 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
     <GlbProp
       url={ASSETS.chandelier}
       position={position}
-      targetHeight={0.4}
+      targetHeight={0.56}
       sitOnFloor={false}
       recolor={{ kind: "warmGold" }}
       fallback={<CodedChandelier theme={theme} position={position} />}
@@ -137,21 +139,38 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   return <CodedArch theme={theme} position={position} rotation={rotation} />;
 }
 
-export function Banner({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+export function Banner({
+  theme,
+  position,
+  rotation,
+}: {
+  theme: RoomTheme;
+  position: Vec3;
+  rotation?: Vec3;
+}) {
   // Coded navy banners read clearly; GLB kept shipped for credits / year-room reuse.
-  return <CodedBanner theme={theme} position={position} />;
+  return <CodedBanner theme={theme} position={position} rotation={rotation} />;
 }
 
-export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
+export function Sconce({
+  theme,
+  position,
+  rotation,
+}: {
+  theme: RoomTheme;
+  position: Vec3;
+  rotation?: Vec3;
+}) {
   return (
-    <GlbProp
-      url={ASSETS.sconce}
-      position={position}
-      targetHeight={0.26}
-      sitOnFloor={false}
-      recolor={{ kind: "gold" }}
-      fallback={<CodedSconce theme={theme} position={position} />}
-    />
+    <group position={position} rotation={rotation}>
+      <GlbProp
+        url={ASSETS.sconce}
+        targetHeight={0.3}
+        sitOnFloor={false}
+        recolor={{ kind: "warmGold" }}
+        fallback={<CodedSconce theme={theme} position={[0, 0, 0]} />}
+      />
+    </group>
   );
 }
 
@@ -159,29 +178,29 @@ export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }
 export function TrackLights({ compact }: { theme: RoomTheme; compact?: boolean }) {
   const count = compact ? 2 : 3;
   return (
-    <group position={[0.1, 2.4, 0.1]}>
+    <group position={[-0.82, 2.94, -0.82]} rotation={[0, Math.PI / 4, 0]}>
       <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.014, 0.014, 1.7, 5]} />
-        <meshStandardMaterial color="#2a2a30" metalness={0.6} roughness={0.4} flatShading />
+        <cylinderGeometry args={[0.022, 0.022, 1.55, 8]} />
+        <meshStandardMaterial color="#a8b0be" emissive="#d8e2f0" emissiveIntensity={0.22} metalness={0.55} roughness={0.28} flatShading />
       </mesh>
       {Array.from({ length: count }, (_, i) => {
-        const x = -0.5 + (i / Math.max(count - 1, 1)) * 1.0;
+        const x = -0.48 + (i / Math.max(count - 1, 1)) * 0.96;
         return (
-          <group key={i} position={[x, 0, 0]} rotation={[0.9, 0, 0]}>
+          <group key={i} position={[x, -0.05, 0]} rotation={[0.55, 0, 0]}>
             <GlbProp
               url={ASSETS.spotlight}
-              targetHeight={0.2}
+              targetHeight={0.22}
               sitOnFloor={false}
               fallback={
                 <mesh>
-                  <cylinderGeometry args={[0.035, 0.05, 0.1, 6]} />
-                  <meshStandardMaterial color="#3a3a42" emissive="#e8eef5" emissiveIntensity={0.4} flatShading />
+                  <cylinderGeometry args={[0.045, 0.06, 0.12, 8]} />
+                  <meshStandardMaterial color="#96a0b0" emissive="#e8eef5" emissiveIntensity={0.35} flatShading />
                 </mesh>
               }
             />
-            <mesh position={[0, -0.12, 0.02]}>
-              <sphereGeometry args={[0.04, 6, 5]} />
-              <meshStandardMaterial color="#f4f7fb" emissive="#e8eef5" emissiveIntensity={1.2} flatShading />
+            <mesh position={[0, -0.11, 0.02]}>
+              <sphereGeometry args={[0.05, 8, 6]} />
+              <meshStandardMaterial color="#f8fbff" emissive="#eef4ff" emissiveIntensity={1.6} flatShading />
             </mesh>
           </group>
         );

@@ -19,8 +19,6 @@ export type PaintingSlot = {
 /** Local painting thumbs under /public/museum/paintings (no YouTube hotlinks). */
 const LOCAL_PAINTING_THUMBS: Record<string, string> = {
   pantrypal: "/museum/paintings/pantrypal.jpg",
-  ecosort: "/museum/paintings/ecosort.jpg",
-  "trash-it": "/museum/paintings/trash-it.jpg",
   "nexus-ai": "/museum/paintings/nexus-ai.jpg",
   rotify: "/museum/paintings/rotify.jpg",
   rosetta: "/museum/paintings/rosetta.jpg",
@@ -59,19 +57,32 @@ function pickPreviewProjects(projects: HackHiveProject[]): HackHiveProject[] {
   return pool.slice(0, 3);
 }
 
-/** Lay a few preview paintings across the two visible walls. */
+/** Lay preview paintings cleanly across the two visible walls without prop overlap. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {
   if (count <= 0) return [];
-  const back: PaintingSlot[] = [
-    { position: [-0.75, 1.5, -1.52], rotation: [0, 0, 0], scale: theme.style === "modern" ? 0.95 : 1.05 },
-    { position: [0.45, 1.42, -1.52], rotation: [0, 0, 0], scale: 0.9 },
-    { position: [1.25, 1.38, -1.52], rotation: [0, 0, 0], scale: 0.8 },
+  if (theme.style === "grand") {
+    const slots: PaintingSlot[] = [
+      { position: [-1.52, 1.6, 0.72], rotation: [0, Math.PI / 2, 0], scale: 1.02 },
+      { position: [-1.52, 1.6, -0.62], rotation: [0, Math.PI / 2, 0], scale: 0.94 },
+      { position: [-1.05, 1.62, -1.52], rotation: [0, 0, 0], scale: 0.86 },
+      { position: [1.05, 1.62, -1.52], rotation: [0, 0, 0], scale: 0.86 },
+    ];
+    return slots.slice(0, count);
+  }
+  if (theme.style === "classic") {
+    const slots: PaintingSlot[] = [
+      { position: [-0.88, 1.6, -1.52], rotation: [0, 0, 0], scale: 0.98 },
+      { position: [0.88, 1.6, -1.52], rotation: [0, 0, 0], scale: 0.92 },
+      { position: [-1.52, 1.6, 0.88], rotation: [0, Math.PI / 2, 0], scale: 0.92 },
+      { position: [-1.52, 1.6, -0.88], rotation: [0, Math.PI / 2, 0], scale: 0.92 },
+    ];
+    return slots.slice(0, count);
+  }
+  const slots: PaintingSlot[] = [
+    { position: [-0.74, 1.6, -1.52], rotation: [0, 0, 0], scale: 1.02 },
+    { position: [0.74, 1.6, -1.52], rotation: [0, 0, 0], scale: 0.96 },
+    { position: [-1.52, 1.6, 0.74], rotation: [0, Math.PI / 2, 0], scale: 0.96 },
+    { position: [-1.52, 1.6, -0.74], rotation: [0, Math.PI / 2, 0], scale: 0.96 },
   ];
-  const left: PaintingSlot[] = [
-    { position: [-1.52, 1.48, 0.85], rotation: [0, Math.PI / 2, 0], scale: 0.95 },
-    { position: [-1.52, 1.4, -0.2], rotation: [0, Math.PI / 2, 0], scale: 0.85 },
-  ];
-  if (theme.style === "grand") return [...left.slice(0, 1), ...back.slice(0, Math.max(0, count - 1))].slice(0, count);
-  if (theme.style === "classic") return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);
-  return [...back.slice(0, 2), ...left.slice(0, Math.max(0, count - 2))].slice(0, count);
+  return slots.slice(0, count);
 }

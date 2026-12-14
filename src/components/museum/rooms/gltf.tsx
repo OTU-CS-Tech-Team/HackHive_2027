@@ -132,10 +132,13 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
             if (isShade) {
               next.color.copy(WARM_GOLD);
               next.emissive.copy(WARM_GOLD);
-              next.emissiveIntensity = 0.65;
+              next.emissiveIntensity = 0.95;
             } else {
-              next.color.copy(GOLD);
-              next.metalness = Math.max(next.metalness, 0.6);
+              next.color.copy(WARM_GOLD);
+              next.emissive.copy(GOLD);
+              next.emissiveIntensity = 0.28;
+              next.metalness = 0.45;
+              next.roughness = 0.35;
             }
           });
         case "bronze":
@@ -181,9 +184,13 @@ export function recolorObject(root: Object3D, recolor: Recolor): Object3D {
           return applyMaterial(material, (next) => {
             if (name.includes("metal") || name.includes("leg") || name.includes("trim")) {
               next.color.set(recolor.trim ?? "#c9a227");
-              next.metalness = 0.55;
+              next.emissive.set(recolor.trim ?? "#c9a227");
+              next.emissiveIntensity = 0.14;
+              next.metalness = 0.45;
             } else {
               next.color.set(recolor.color);
+              next.emissive.set(recolor.color);
+              next.emissiveIntensity = 0.16;
             }
           });
         case "plant":
@@ -244,9 +251,15 @@ export function fitObject(
   clone.scale.setScalar(factor);
   clone.updateMatrixWorld(true);
 
+  const fitted = new Box3().setFromObject(clone);
+  const fittedCenter = new Vector3();
+  fitted.getCenter(fittedCenter);
+  clone.position.x -= fittedCenter.x;
+  clone.position.z -= fittedCenter.z;
   if (sitOnFloor) {
-    const fitted = new Box3().setFromObject(clone);
     clone.position.y -= fitted.min.y;
+  } else {
+    clone.position.y -= fittedCenter.y;
   }
   return clone;
 }

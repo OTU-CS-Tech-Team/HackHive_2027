@@ -101,16 +101,20 @@ export function MuseumRoom({
         ) : null}
         {/* Thin cube outline — hex silhouette for honeycomb tiling (no floor discs). */}
         <RoomCubeOutline accent={lifted ? theme.glow : "#070708"} glow={lifted ? glowIntensity : 0} />
-        {theme.style !== "grand" ? (
-          <FakeReflection
-            color={theme.style === "modern" ? "#d8dee8" : "#fff4e0"}
-            opacity={theme.style === "modern" ? 0.2 : 0.12}
-          />
-        ) : null}
+        <FakeReflection
+          color={
+            theme.style === "modern"
+              ? "#e4ebf5"
+              : theme.style === "grand"
+                ? "#e0b84a"
+                : "#fff4e0"
+          }
+          opacity={theme.style === "modern" ? 0.18 : theme.style === "grand" ? 0.12 : 0.16}
+        />
 
-        <Bench theme={theme} compact={compact} />
-        {!compact && <Plant theme={theme} position={[-1.25, 0, 1.35]} variant={0} />}
-        <Plant theme={theme} position={[1.3, 0, -0.85]} variant={1} />
+        <Bench theme={theme} position={[0, 0, 1.18]} compact={compact} />
+        {!compact && <Plant theme={theme} position={[-1.25, 0, 1.3]} variant={0} />}
+        <Plant theme={theme} position={[1.28, 0, -0.92]} variant={1} />
 
         {paintings.map((painting, index) => {
           const slot = slots[index];
@@ -301,16 +305,15 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
   );
 }
 
-function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
+function GrandProps({ theme }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      {/* Against the back wall (−Z); inset so both columns clear the corners */}
-      <Arch theme={theme} position={[0, 0, -1.35]} />
-      <Trophy theme={theme} position={[0.1, 0, -0.1]} />
-      <RopeBarrier theme={theme} position={[0.1, 0, 0.55]} scale={0.7} />
-      {!compact && <RopeBarrier theme={theme} position={[0.1, 0, -0.8]} rotation={[0, Math.PI / 2, 0]} scale={0.5} />}
-      <Chandelier theme={theme} position={[0.15, 2.5, 0.05]} />
-      <GlowBeam color={theme.glow} position={[0.15, 1.55, 0.05]} />
+      {/* Centered on back wall (−Z) between the two flanking paintings */}
+      <Arch theme={theme} position={[0, 0, -1.46]} />
+      <Trophy theme={theme} position={[0.05, 0, -0.05]} />
+      <RopeBarrier theme={theme} position={[0.05, 0, 0.58]} scale={0.72} />
+      <Chandelier theme={theme} position={[-0.66, 2.96, -0.66]} />
+      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.05]} />
     </group>
   );
 }
@@ -318,14 +321,14 @@ function GrandProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) 
 function ClassicProps({ theme, compact }: { theme: RoomTheme; compact: boolean }) {
   return (
     <group>
-      <Bust theme={theme} position={[0.05, 0, -0.15]} />
-      <RopeBarrier theme={theme} position={[0.05, 0, 0.5]} scale={0.75} />
-      {!compact && <Banner theme={theme} position={[-1.4, 0.05, 0.55]} />}
-      <Banner theme={theme} position={[-1.4, 0.05, -0.35]} />
-      {!compact && <Banner theme={theme} position={[0.55, 0.05, -1.4]} />}
-      <Sconce theme={theme} position={[-1.48, 1.55, 0.9]} />
-      <Sconce theme={theme} position={[-0.85, 1.55, -1.48]} />
-      <GlowBeam color={theme.glow} position={[0.05, 1.45, -0.15]} />
+      <Bust theme={theme} position={[0.05, 0, -0.08]} />
+      <RopeBarrier theme={theme} position={[0.05, 0, 0.56]} scale={0.72} />
+      {/* Flush wall banners centered cleanly in the bays between each wall's paintings */}
+      <Banner theme={theme} position={[-1.53, 0.86, 0]} rotation={[0, Math.PI / 2, 0]} />
+      <Banner theme={theme} position={[0, 0.86, -1.53]} rotation={[0, 0, 0]} />
+      {!compact && <Sconce theme={theme} position={[-1.5, 2.38, 0]} rotation={[0, Math.PI / 2, 0]} />}
+      {!compact && <Sconce theme={theme} position={[0, 2.38, -1.5]} rotation={[0, 0, 0]} />}
+      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.08]} />
     </group>
   );
 }
@@ -334,20 +337,17 @@ function ModernProps({ theme, compact }: { theme: RoomTheme; compact: boolean })
   return (
     <group>
       <TrackLights theme={theme} compact={compact} />
-      <LightStrip color={theme.glow} position={[-1.55, 1.55, 0]} length={2.2} />
-      <LightStrip color={theme.glow} position={[0, 1.55, -1.55]} rotation={[0, 0, Math.PI / 2]} length={2.2} />
-      <GlassCase theme={theme} position={[1.0, 0, 0.1]} />
-      {!compact && <GlassCase theme={theme} position={[-0.8, 0, 1.0]} />}
-      <Pedestal color="#2a2a32" height={0.36} radius={0.14} position={[0.05, 0, -0.2]} />
-      <mesh position={[0.05, 0.54, -0.2]}>
-        <sphereGeometry args={[0.18, 10, 8]} />
-        <meshStandardMaterial color="#e8eef5" metalness={0.55} roughness={0.22} emissive={theme.glow} emissiveIntensity={0.65} flatShading />
+      {/* Architectural upper-wall gallery valance light strips — clear of all paintings */}
+      <LightStrip color={theme.glow} position={[-1.54, 2.58, 0]} rotation={[Math.PI / 2, 0, 0]} length={2.55} />
+      <LightStrip color={theme.glow} position={[0, 2.58, -1.54]} rotation={[0, 0, Math.PI / 2]} length={2.55} />
+      <GlassCase theme={theme} position={[0.98, 0, -0.05]} />
+      {!compact && <GlassCase theme={theme} position={[-0.98, 0, -0.05]} />}
+      <Pedestal color="#262830" height={0.48} radius={0.18} position={[0.05, 0, -0.08]} />
+      <mesh position={[0.05, 0.72, -0.08]}>
+        <sphereGeometry args={[0.23, 18, 14]} />
+        <meshStandardMaterial color="#eef3fa" metalness={0.48} roughness={0.2} emissive={theme.glow} emissiveIntensity={0.62} />
       </mesh>
-      <mesh position={[-1.55, 1.05, -0.15]}>
-        <boxGeometry args={[0.05, 1.9, 1.1]} />
-        <meshStandardMaterial color="#0a0a0c" emissive={theme.glow} emissiveIntensity={0.2} flatShading />
-      </mesh>
-      <GlowBeam color={theme.glow} position={[0.05, 1.4, -0.2]} />
+      <GlowBeam color={theme.glow} position={[0.05, 1.55, -0.08]} />
     </group>
   );
 }
