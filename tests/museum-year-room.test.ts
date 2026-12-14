@@ -209,8 +209,8 @@ describe("paintingSlotsFor", () => {
   it("never lets wall props intersect paintings or plaques at any year or project count", () => {
     const years: ArchiveYear[] = [2024, 2025, 2026];
     for (const year of years) {
-      // 2024 keeps wainscot sconces; later years reserve no wall props.
-      if (year === 2024) expect(wallPropBands(year).length).toBeGreaterThan(0);
+      // 2024 sconces + 2026 light portal reserve wall bands; 2025 has none.
+      if (year === 2024 || year === 2026) expect(wallPropBands(year).length).toBeGreaterThan(0);
       else expect(wallPropBands(year)).toEqual([]);
 
       for (let count = 1; count <= 10; count++) {

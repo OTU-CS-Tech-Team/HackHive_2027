@@ -1,5 +1,5 @@
 import type { HackHiveProject } from "@/types/hackhive";
-import { paintingMarginNearCorner, type WallSide } from "./wallOccupancy";
+import { paintingMarginFar, paintingMarginNear, type WallSide } from "./wallOccupancy";
 import {
   GALLERY_Y_MAX,
   GALLERY_Y_MIN,
@@ -47,10 +47,8 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   let width = landscape ? height * 1.52 : height * 0.8;
 
   const gapTarget = count >= 5 ? 0.3 : count === 4 ? 0.34 : 0.4;
-  const marginNearCorner = paintingMarginNearCorner();
-  const marginFar = ROOM_SIZE * 0.1;
-  const start = marginNearCorner;
-  const end = ROOM_SIZE - marginFar;
+  const start = paintingMarginNear(year, wall);
+  const end = ROOM_SIZE - paintingMarginFar(year, wall);
   const span = Math.max(0.5, end - start);
 
   // Prefer the target gap; never shrink below MIN_FRAME_GAP so frames never collide.

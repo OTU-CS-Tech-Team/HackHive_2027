@@ -1,4 +1,4 @@
-import { ROOM_SIZE, type ArchiveYear } from "./themes";
+import { ROOM_SIZE, WALL_HEIGHT, type ArchiveYear } from "./themes";
 
 export type WallSide = "left" | "right";
 
@@ -19,7 +19,10 @@ type PaintingFootprint = {
   height: number;
 };
 
-/** Shared wall-prop placements — painting layout clears these bands. */
+/**
+ * Shared wall-prop placements — painting layout clears these bands.
+ * Floor props (pedestals, cases, benches) are not listed here.
+ */
 export const WALL_PROP_PLACEMENTS = {
   2024: {
     /** Sconces on the far ends of the wainscot — clear of the hero painting row. */
@@ -28,11 +31,39 @@ export const WALL_PROP_PLACEMENTS = {
       { wall: "right" as const, along: ROOM_SIZE * 0.12, y: 0.55 },
     ],
   },
+  2026: {
+    /**
+     * Light-strip portal on the left wall far end (away from the open corner).
+     * alongHalf covers the arch width so paintings stay clear.
+     */
+    portal: { wall: "left" as const, along: ROOM_SIZE * 0.9, y: WALL_HEIGHT * 0.48, alongHalf: 0.85 },
+  },
 } as const;
 
 /** Near-corner clearance for wall layout (even when no reserved props). */
 export function paintingMarginNearCorner(): number {
   return ROOM_SIZE * 0.1;
+}
+
+/** Far-end clearance; grows when a wall prop reserves the far band. */
+export function paintingMarginFar(year: ArchiveYear, wall: WallSide): number {
+  const bands = wallPropBands(year).filter((band) => band.wall === wall && band.along > ROOM_SIZE * 0.55);
+  let margin = ROOM_SIZE * 0.1;
+  for (const band of bands) {
+    const fromEnd = ROOM_SIZE - (band.along - band.alongHalf) + 0.18;
+    margin = Math.max(margin, fromEnd);
+  }
+  return margin;
+}
+
+/** Near-corner clearance; grows when a wall prop reserves the near band. */
+export function paintingMarginNear(year: ArchiveYear, wall: WallSide): number {
+  const bands = wallPropBands(year).filter((band) => band.wall === wall && band.along <= ROOM_SIZE * 0.55);
+  let margin = paintingMarginNearCorner();
+  for (const band of bands) {
+    margin = Math.max(margin, band.along + band.alongHalf + 0.18);
+  }
+  return margin;
 }
 
 /** Name-plaque band under a painting (matches ProjectPainting plaque placement). */
@@ -61,7 +92,19 @@ export function wallPropBands(year: ArchiveYear): WallBand[] {
       yMax: sconce.y + 0.2,
     }));
   }
-  // 2025 wall banners removed; no reserved wall props.
+  if (year === 2026) {
+    const portal = WALL_PROP_PLACEMENTS[2026].portal;
+    return [
+      {
+        wall: portal.wall,
+        along: portal.along,
+        alongHalf: portal.alongHalf,
+        yMin: 0.15,
+        yMax: WALL_HEIGHT - 0.1,
+      },
+    ];
+  }
+  // 2025: no reserved wall props (banners removed).
   return [];
 }
 
