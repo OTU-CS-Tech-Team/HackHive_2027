@@ -102,15 +102,15 @@ function glossBlackFloorTexture() {
   // Soft diagonal highlight band to fake reflection.
   const band = ctx.createLinearGradient(0, 0, size, size);
   band.addColorStop(0, "rgba(255,255,255,0)");
-  band.addColorStop(0.42, "rgba(180,200,220,0.07)");
-  band.addColorStop(0.5, "rgba(220,230,245,0.12)");
-  band.addColorStop(0.58, "rgba(180,200,220,0.07)");
+  band.addColorStop(0.4, "rgba(180,200,220,0.12)");
+  band.addColorStop(0.5, "rgba(230,240,255,0.22)");
+  band.addColorStop(0.6, "rgba(180,200,220,0.12)");
   band.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = band;
   ctx.fillRect(0, 0, size, size);
   // Thin cool grid inlays.
-  ctx.strokeStyle = "rgba(170, 210, 255, 0.22)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(170, 210, 255, 0.38)";
+  ctx.lineWidth = 3;
   const cells = 8;
   for (let i = 0; i <= cells; i += 1) {
     const t = (i / cells) * size;
@@ -241,8 +241,8 @@ export default function RoomShell({ theme }: { theme: YearTheme; lite: boolean }
           map={floorMap ?? undefined}
           roughness={theme.year === 2025 ? 0.2 : theme.year === 2026 ? 0.06 : 0.35}
           metalness={theme.year === 2026 ? 0.82 : theme.year === 2024 ? 0.22 : 0.1}
-          emissive={theme.year === 2024 ? "#2a1c0c" : theme.year === 2026 ? "#1a2430" : "#000000"}
-          emissiveIntensity={theme.year === 2024 ? 0.38 : theme.year === 2026 ? 0.22 : 0}
+          emissive={theme.year === 2024 ? "#2a1c0c" : theme.year === 2026 ? "#243040" : "#000000"}
+          emissiveIntensity={theme.year === 2024 ? 0.38 : theme.year === 2026 ? 0.35 : 0}
         />
       </mesh>
 

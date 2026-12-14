@@ -174,59 +174,58 @@ function WallSconce({
 
 /**
  * Tall glowing arched doorway for 2026 — bright white strip outline, soft bloom
- * halo, and a dark recessed void (no tan fill, no point lights).
+ * halo, and a dark recessed void (no warm fill, no point lights).
  */
-function LightStripPortal({ along, emissive }: { along: number; emissive: string }) {
-  const strip = 0.07;
-  const r = 0.72;
-  const springY = WALL_HEIGHT * 0.52;
-  const totalH = springY + r;
+function LightStripPortal({ along }: { along: number; emissive?: string }) {
+  const strip = 0.09;
+  const r = 0.78;
+  const springY = WALL_HEIGHT * 0.5;
   const stripMat = {
     color: "#ffffff",
     emissive: "#ffffff",
-    emissiveIntensity: 5.5,
+    emissiveIntensity: 6.5,
     toneMapped: false as const,
-    roughness: 0.2,
-    metalness: 0.1,
+    roughness: 0.15,
+    metalness: 0.05,
   };
   return (
     <group position={[0.16, 0, along]} rotation={[0, Math.PI / 2, 0]}>
-      {/* Soft bloom halo behind the arch */}
-      <mesh position={[0, totalH * 0.48, -0.12]}>
-        <planeGeometry args={[r * 2.6, totalH * 1.15]} />
-        <meshBasicMaterial color={emissive} transparent opacity={0.28} toneMapped={false} depthWrite={false} />
-      </mesh>
-      {/* Dark recessed void */}
-      <mesh position={[0, totalH * 0.45, -0.22]}>
-        <planeGeometry args={[r * 1.85, totalH * 0.95]} />
+      {/* Pitch-black recess — the “void” inside the doorway */}
+      <mesh position={[0, (springY + r) * 0.48, -0.08]}>
+        <planeGeometry args={[r * 1.95, springY + r]} />
         <meshBasicMaterial color="#000000" />
       </mesh>
+      {/* Soft white bloom halo (cool white only — never theme warm emissive) */}
+      <mesh position={[0, (springY + r) * 0.5, -0.18]}>
+        <planeGeometry args={[r * 2.7, springY + r * 1.35]} />
+        <meshBasicMaterial color="#d8ecff" transparent opacity={0.2} toneMapped={false} depthWrite={false} />
+      </mesh>
       {/* Vertical posts */}
-      <mesh position={[-r, springY / 2, 0]}>
+      <mesh position={[-r, springY / 2, 0.02]}>
         <boxGeometry args={[strip, springY, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      <mesh position={[r, springY / 2, 0]}>
+      <mesh position={[r, springY / 2, 0.02]}>
         <boxGeometry args={[strip, springY, strip]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
       {/* Semicircle arch crown */}
-      <mesh position={[0, springY, 0]} rotation={[Math.PI / 2, 0, Math.PI]}>
-        <torusGeometry args={[r, strip * 0.55, 10, 28, Math.PI]} />
+      <mesh position={[0, springY, 0.02]} rotation={[Math.PI / 2, 0, Math.PI]}>
+        <torusGeometry args={[r, strip * 0.58, 10, 32, Math.PI]} />
         <meshStandardMaterial {...stripMat} />
       </mesh>
-      {/* Outer soft halo ring (slightly larger, dimmer) */}
-      <mesh position={[0, springY, -0.04]} rotation={[Math.PI / 2, 0, Math.PI]}>
-        <torusGeometry args={[r + 0.08, strip * 0.35, 8, 24, Math.PI]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.35} toneMapped={false} depthWrite={false} />
+      {/* Outer soft halo ring */}
+      <mesh position={[0, springY, -0.02]} rotation={[Math.PI / 2, 0, Math.PI]}>
+        <torusGeometry args={[r + 0.1, strip * 0.4, 8, 28, Math.PI]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.45} toneMapped={false} depthWrite={false} />
       </mesh>
-      <mesh position={[-r - 0.08, springY / 2, -0.04]}>
-        <boxGeometry args={[strip * 0.7, springY, strip * 0.5]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+      <mesh position={[-r - 0.1, springY / 2, -0.02]}>
+        <boxGeometry args={[strip * 0.75, springY, strip * 0.45]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
       </mesh>
-      <mesh position={[r + 0.08, springY / 2, -0.04]}>
-        <boxGeometry args={[strip * 0.7, springY, strip * 0.5]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+      <mesh position={[r + 0.1, springY / 2, -0.02]}>
+        <boxGeometry args={[strip * 0.75, springY, strip * 0.45]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.4} toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -292,16 +291,16 @@ function DisplayVitrine({
   height: number;
   children?: ReactNode;
 }) {
-  const frame = "#b8953a";
-  const t = 0.035;
+  const frame = "#c9a45c";
+  const t = 0.055;
   const glass = {
-    color: "#9eb8c8",
+    color: "#8aa8b8",
     transparent: true,
-    opacity: 0.28,
-    roughness: 0.08,
-    metalness: 0.05,
-    emissive: "#c8e0f0",
-    emissiveIntensity: 0.18,
+    opacity: 0.38,
+    roughness: 0.06,
+    metalness: 0.08,
+    emissive: "#b8d4e8",
+    emissiveIntensity: 0.32,
     depthWrite: false,
     toneMapped: false as const,
   };
@@ -531,7 +530,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
       {theme.year === 2026 && (
         <>
-          <LightStripPortal along={portal.along} emissive={theme.emissive} />
+          <LightStripPortal along={portal.along} />
           <WallLightPoles emissive={theme.emissive} />
 
           {/* Pull props toward the centre so the floor reads curated, not empty. */}
