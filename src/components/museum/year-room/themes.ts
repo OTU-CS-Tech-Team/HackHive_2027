@@ -99,9 +99,13 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
   },
 };
 
-/** Edge length of the isometric cube room. */
-export const ROOM_SIZE = 7.2;
+/** Edge length of the isometric cube room — long enough for hero paintings (up to 5/wall). */
+export const ROOM_SIZE = 8.6;
 export const WALL_HEIGHT = 3.8;
+
+/** Vertical band used by gallery paintings (above wainscot, below crown). */
+export const GALLERY_Y_MIN = 1.05;
+export const GALLERY_Y_MAX = WALL_HEIGHT - 0.28;
 
 /** World-space look target (room center). */
 export const ROOM_CENTER: [number, number, number] = [ROOM_SIZE / 2, 1.15, ROOM_SIZE / 2];

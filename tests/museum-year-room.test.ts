@@ -123,19 +123,32 @@ describe("paintingSlotsFor", () => {
     expect(left.length).toBe(3);
     expect(right.length).toBe(3);
     for (const slot of left) {
-      expect(slot.position[0]).toBeLessThan(0.12);
-      expect(slot.position[2]).toBeGreaterThan(0.8);
+      expect(slot.position[0]).toBeLessThan(0.15);
+      expect(slot.position[2]).toBeGreaterThan(0.6);
       expect(slot.position[1]).toBeCloseTo(left[0].position[1], 5);
+      // Hero size: roughly 2× prior area (≥ ~1.5 tall for portrait).
+      expect(slot.height).toBeGreaterThan(1.5);
     }
     for (const slot of right) {
-      expect(slot.position[2]).toBeLessThan(0.12);
-      expect(slot.position[0]).toBeGreaterThan(0.8);
+      expect(slot.position[2]).toBeLessThan(0.15);
+      expect(slot.position[0]).toBeGreaterThan(0.6);
       expect(slot.position[1]).toBeCloseTo(right[0].position[1], 5);
     }
     // No overlaps: consecutive centres are at least one width apart.
     for (let i = 1; i < left.length; i++) {
       expect(left[i].position[2] - left[i - 1].position[2]).toBeGreaterThan(left[i].width * 0.95);
     }
+  });
+
+  it("fits nine 2026 projects as large paintings without collisions", () => {
+    const projects = Array.from({ length: 9 }, (_, i) => sample({ id: `p${i}`, title: `P${i}`, year: 2026 }));
+    const slots = paintingSlotsFor(2026, projects);
+    expect(slots).toHaveLength(9);
+    for (const slot of slots) {
+      expect(slot.height).toBeGreaterThan(1.15);
+      expect(slot.width).toBeGreaterThan(0.85);
+    }
+    expect(propsOverlapPaintings(2026, slots)).toBe(false);
   });
 
   it("never lets wall props intersect paintings or plaques at any year or project count", () => {
