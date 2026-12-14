@@ -56,6 +56,8 @@
 
 .titleBlock {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -67,23 +69,24 @@
   animation: titleRise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Soft feathered scrim so white title/tagline stay readable on bright frames. */
+/* Soft feathered scrim so white title/tagline stay readable on bright frames.
+   Kept inside this stacking context so z-index:-1 cannot fall behind the video. */
 .titleBlock::before {
   content: "";
   position: absolute;
   z-index: -1;
   left: 50%;
   top: 50%;
-  width: min(118%, 44rem);
-  height: min(165%, 18rem);
-  transform: translate(-50%, -50%);
+  width: min(122%, 46rem);
+  height: min(175%, 19rem);
+  transform: translate(-50%, -52%);
   pointer-events: none;
   background: radial-gradient(
-    ellipse 52% 48% at 50% 48%,
-    #00000070 0%,
-    #00000059 28%,
-    #00000033 55%,
-    #0000 78%
+    ellipse 54% 50% at 50% 48%,
+    #00000073 0%,
+    #0000005c 30%,
+    #00000038 58%,
+    #0000 80%
   );
 }
 
