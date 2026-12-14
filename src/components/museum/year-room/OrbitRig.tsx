@@ -2,8 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, Vector3 } from "three";
+import { Vector3 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { cameraTargetDistance, capZoomDeltaY, clampOrbitDistance } from "./cameraFit";
 
 export type DollyRequest = {
   /** World-space point on the painting face. */
@@ -27,6 +28,26 @@ type OrbitRigProps = {
 };
 
 const DOLLY_MS = 400;
+
+function applyDistanceClamp(
+  camera: { position: Vector3 },
+  target: Vector3,
+  minDistance: number,
+  maxDistance: number,
+  fallback: number,
+) {
+  const offset = camera.position.clone().sub(target);
+  const dist = offset.length();
+  const clamped = clampOrbitDistance(dist, minDistance, maxDistance, fallback);
+  if (!Number.isFinite(dist) || dist < 1e-4) {
+    const dir = Number.isFinite(dist) && dist > 1e-6 ? offset : new Vector3(1, 0.7, 1);
+    camera.position.copy(target).add(dir.setLength(clamped));
+    return;
+  }
+  if (Math.abs(clamped - dist) > 1e-5) {
+    camera.position.copy(target).add(offset.setLength(clamped));
+  }
+}
 
 /** Clamped orbit: limited pitch, no pan. Optional focus dolly. */
 export default function OrbitRig({
@@ -56,6 +77,7 @@ export default function OrbitRig({
   const poseMinRef = useRef(minDistance);
   const poseMaxRef = useRef(maxDistance);
   const poseWideRef = useRef(wideYaw);
+  const fitDistanceRef = useRef(cameraTargetDistance(cameraPosition, lookTarget));
 
   useEffect(() => {
     const key = [
@@ -71,6 +93,7 @@ export default function OrbitRig({
     poseMinRef.current = minDistance;
     poseMaxRef.current = maxDistance;
     poseWideRef.current = wideYaw;
+    fitDistanceRef.current = cameraTargetDistance(cameraPosition, lookTarget);
     invalidate();
   }, [cameraPosition, lookTarget, minDistance, maxDistance, wideYaw, invalidate]);
 
@@ -79,20 +102,53 @@ export default function OrbitRig({
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.08;
     orbit.enablePan = false;
+    // Own the wheel path so a single huge deltaY cannot blow OrbitControls' scale to Infinity.
+    orbit.enableZoom = false;
+    orbit.minDistance = minDistance;
+    orbit.maxDistance = maxDistance;
     orbit.minPolarAngle = Math.PI / 2 - 0.55;
     orbit.maxPolarAngle = Math.PI / 2 - 0.22;
+    orbit.minAzimuthAngle = wideYaw ? -0.05 : 0;
+    orbit.maxAzimuthAngle = wideYaw ? Math.PI / 2 + 0.05 : Math.PI / 2;
+    orbit.target.set(...lookTarget);
     orbit.enabled = enabled;
     const onChange = () => invalidate();
     orbit.addEventListener("change", onChange);
+
+    const onWheel = (event: WheelEvent) => {
+      if (!orbit.enabled) return;
+      event.preventDefault();
+      const delta = capZoomDeltaY(event.deltaY);
+      if (delta === 0) return;
+      const zoomScale = Math.pow(0.95, orbit.zoomSpeed * Math.abs(delta) * 0.01);
+      if (delta < 0) orbit.dollyIn(zoomScale);
+      else orbit.dollyOut(zoomScale);
+      orbit.update();
+      applyDistanceClamp(
+        camera,
+        orbit.target,
+        poseMinRef.current,
+        poseMaxRef.current,
+        fitDistanceRef.current,
+      );
+      // Re-sync spherical from the clamped position for the next update.
+      orbit.update();
+      invalidate();
+    };
+    gl.domElement.addEventListener("wheel", onWheel, { passive: false });
+
     controls.current = orbit;
     appliedKeyRef.current = null;
     invalidate();
     return () => {
+      gl.domElement.removeEventListener("wheel", onWheel);
       orbit.removeEventListener("change", onChange);
       orbit.dispose();
       controls.current = null;
     };
-  }, [camera, gl, enabled, invalidate]);
+    // Limits/yaw are refreshed from pose refs in useFrame; recreate only for camera/gl.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: avoid remounting controls on every fit tick
+  }, [camera, gl, invalidate]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = enabled && !dolly;
@@ -112,7 +168,7 @@ export default function OrbitRig({
     const endTarget = new Vector3(...dolly.lookAt);
     // Keep stand-off within orbit distance clamps relative to target.
     const dist = endCam.distanceTo(endTarget);
-    const clamped = MathUtils.clamp(dist, minDistance * 0.85, maxDistance);
+    const clamped = clampOrbitDistance(dist, minDistance, maxDistance, fitDistanceRef.current);
     if (dist > 0.001) {
       endCam.copy(endTarget).add(endCam.clone().sub(endTarget).setLength(clamped));
     }
@@ -142,8 +198,8 @@ export default function OrbitRig({
       if (orbit) {
         orbit.minDistance = poseMinRef.current;
         orbit.maxDistance = poseMaxRef.current;
-        orbit.minAzimuthAngle = poseWideRef.current ? -0.05 : Math.PI / 4 - Math.PI / 4;
-        orbit.maxAzimuthAngle = poseWideRef.current ? Math.PI / 2 + 0.05 : Math.PI / 4 + Math.PI / 4;
+        orbit.minAzimuthAngle = poseWideRef.current ? -0.05 : 0;
+        orbit.maxAzimuthAngle = poseWideRef.current ? Math.PI / 2 + 0.05 : Math.PI / 2;
         orbit.target.set(target[0], target[1], target[2]);
         orbit.update();
         camera.position.set(pos[0], pos[1], pos[2]);
@@ -162,6 +218,13 @@ export default function OrbitRig({
       const target = new Vector3().lerpVectors(anim.startTarget, anim.endTarget, e);
       if (orbit) {
         orbit.target.copy(target);
+        applyDistanceClamp(
+          camera,
+          orbit.target,
+          poseMinRef.current,
+          poseMaxRef.current,
+          fitDistanceRef.current,
+        );
         orbit.update();
       } else {
         camera.lookAt(target);
@@ -175,7 +238,18 @@ export default function OrbitRig({
       }
       return;
     }
-    if (orbit?.enabled) orbit.update();
+    if (orbit?.enabled) {
+      orbit.minDistance = poseMinRef.current;
+      orbit.maxDistance = poseMaxRef.current;
+      orbit.update();
+      applyDistanceClamp(
+        camera,
+        orbit.target,
+        poseMinRef.current,
+        poseMaxRef.current,
+        fitDistanceRef.current,
+      );
+    }
   });
 
   return null;
