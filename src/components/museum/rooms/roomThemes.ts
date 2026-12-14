@@ -70,11 +70,11 @@ export const ROOM_THEMES: Record<MuseumYear, RoomTheme> = {
   },
 };
 
-/** Desktop layout percentages from Figma frame 23:4 (1920×1080). */
+/** Hit areas for reduced-motion stills (percent of the still frame). */
 export const ROOM_LAYOUT: Record<RoomTheme["slot"], { left: string; top: string; width: string; height: string }> = {
-  topLeft: { left: "24.7%", top: "9.7%", width: "27.8%", height: "42.7%" },
-  topRight: { left: "47.7%", top: "9.1%", width: "27.6%", height: "42.3%" },
-  bottom: { left: "36.8%", top: "41.1%", width: "28.4%", height: "43.7%" },
+  topLeft: { left: "34.0%", top: "2.0%", width: "23.0%", height: "52.0%" },
+  topRight: { left: "50.5%", top: "2.0%", width: "23.0%", height: "52.0%" },
+  bottom: { left: "41.0%", top: "38.0%", width: "24.0%", height: "54.0%" },
 };
 
 export const ROOM_ORDER: MuseumYear[] = [2024, 2026, 2025];

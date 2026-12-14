@@ -49,9 +49,20 @@ export const ROOM_WORLD: Record<MuseumYear, { position: [number, number, number]
 };
 
 const HALF = ROOM_SIZE / 2;
-/** World-space padding around each room cube for glow discs / lift. */
-const ROOM_PAD = 0.55;
-const FRUSTUM_PAD = 1.2;
+/**
+ * World-space pad around each room cube — covers the circular platform
+ * (radius 2.45) plus a little hover-glow slack.
+ */
+const ROOM_PAD = 0.92;
+/**
+ * Fraction of the usable canvas filled by the cluster AABB on the limiting
+ * axis. The isometric AABB of padded room cubes overestimates the painted
+ * hull (~1.6×), so values above 1 are required for the visible rooms to land
+ * near 80–85% with ~6–8% chrome margin.
+ */
+const CLUSTER_FILL = 1.22;
+/** Nudge frustum midY so the painted hull centres in portrait (AABB is bottom-heavy). */
+const MID_Y_NUDGE = 0.07;
 
 /** Axis-aligned world bounds of the three-room cluster. */
 export function clusterWorldBox(): Box3 {
@@ -59,8 +70,8 @@ export function clusterWorldBox(): Box3 {
   for (const year of ROOM_ORDER) {
     const { position: p, scale } = ROOM_WORLD[year];
     const extent = (HALF + ROOM_PAD) * scale;
-    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.15, p[2] - extent));
-    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.35, p[2] + extent));
+    box.expandByPoint(new Vector3(p[0] - extent, p[1] - 0.22, p[2] - extent));
+    box.expandByPoint(new Vector3(p[0] + extent, p[1] + ROOM_SIZE * scale + 0.55, p[2] + extent));
   }
   return box;
 }
@@ -160,8 +171,9 @@ function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) 
 }
 
 /**
- * Fit an orthographic camera so the cluster AABB is fully visible in BOTH
- * width and height for the current canvas aspect (fixes phone/tablet cropping).
+ * Fit an orthographic camera so the cluster AABB fills CLUSTER_FILL of the
+ * limiting canvas axis (width AND height). Uses a `manual` camera so R3F does
+ * not clobber the frustum back to ±size/2 on resize.
  */
 function FitCamera() {
   const { size, set, invalidate } = useThree();
@@ -173,6 +185,7 @@ function FitCamera() {
     world.getCenter(center);
 
     const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    cam.manual = true;
     cam.position.set(center.x + 10.4, center.y + 10.1, center.z + 10.4);
     cam.lookAt(center.x, center.y + 0.05, center.z + 0.1);
     cam.updateMatrixWorld(true);
@@ -193,17 +206,17 @@ function FitCamera() {
       new Vector3(world.max.x, world.max.y, world.max.z),
     ];
     for (const corner of corners) {
-      const v = corner.applyMatrix4(inv);
+      const v = corner.clone().applyMatrix4(inv);
       minX = Math.min(minX, v.x);
       maxX = Math.max(maxX, v.x);
       minY = Math.min(minY, v.y);
       maxY = Math.max(maxY, v.y);
     }
 
-    const contentW = Math.max(maxX - minX, 0.01) * FRUSTUM_PAD;
-    const contentH = Math.max(maxY - minY, 0.01) * FRUSTUM_PAD;
-    let halfW = contentW / 2;
-    let halfH = contentH / 2;
+    const rawW = Math.max(maxX - minX, 0.01);
+    const rawH = Math.max(maxY - minY, 0.01);
+    let halfW = rawW / (2 * CLUSTER_FILL);
+    let halfH = rawH / (2 * CLUSTER_FILL);
     if (halfW / halfH < aspect) {
       halfW = halfH * aspect;
     } else {
@@ -211,7 +224,8 @@ function FitCamera() {
     }
 
     const midX = (minX + maxX) / 2;
-    const midY = (minY + maxY) / 2;
+    const midY = (minY + maxY) / 2 + MID_Y_NUDGE * 2 * halfH;
+    cam.zoom = 1;
     cam.left = midX - halfW;
     cam.right = midX + halfW;
     cam.top = midY + halfH;

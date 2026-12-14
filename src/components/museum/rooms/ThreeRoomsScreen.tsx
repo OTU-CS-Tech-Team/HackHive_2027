@@ -52,39 +52,41 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
         <div className={styles.canvasArea}>
           {reducedMotion ? (
             <div className={styles.stillScene}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className={styles.stillImage}
-                src="/museum/rooms/stills/three-rooms.webp"
-                alt=""
-                width={1440}
-                height={810}
-                decoding="async"
-              />
-              <nav className={styles.stillNav} aria-label="Choose a HackHive year room">
-                {ROOM_ORDER.map((year) => {
-                  const layout = ROOM_LAYOUT[ROOM_THEMES[year].slot];
-                  return (
-                    <Link
-                      key={year}
-                      href={museumYearHref(year)}
-                      className={styles.stillHit}
-                      style={{
-                        left: layout.left,
-                        top: layout.top,
-                        width: layout.width,
-                        height: layout.height,
-                      }}
-                      onFocus={() => setHovered(year)}
-                      onBlur={() => setHovered((current) => (current === year ? null : current))}
-                      onMouseEnter={() => setHovered(year)}
-                      onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
-                    >
-                      <span className={styles.stillHitLabel}>{ROOM_THEMES[year].label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
+              <div className={styles.stillFrame}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className={styles.stillImage}
+                  src="/museum/rooms/stills/three-rooms.webp"
+                  alt=""
+                  width={1440}
+                  height={677}
+                  decoding="async"
+                />
+                <nav className={styles.stillNav} aria-label="Choose a HackHive year room">
+                  {ROOM_ORDER.map((year) => {
+                    const layout = ROOM_LAYOUT[ROOM_THEMES[year].slot];
+                    return (
+                      <Link
+                        key={year}
+                        href={museumYearHref(year)}
+                        className={styles.stillHit}
+                        style={{
+                          left: layout.left,
+                          top: layout.top,
+                          width: layout.width,
+                          height: layout.height,
+                        }}
+                        onFocus={() => setHovered(year)}
+                        onBlur={() => setHovered((current) => (current === year ? null : current))}
+                        onMouseEnter={() => setHovered(year)}
+                        onMouseLeave={() => setHovered((current) => (current === year ? null : current))}
+                      >
+                        <span className={styles.stillHitLabel}>{ROOM_THEMES[year].label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
             </div>
           ) : (
             <RoomsCanvas
