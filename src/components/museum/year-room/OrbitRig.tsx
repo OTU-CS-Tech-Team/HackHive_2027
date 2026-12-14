@@ -19,7 +19,9 @@ type OrbitRigProps = {
   minDistance: number;
   maxDistance: number;
   lookTarget: [number, number, number];
-  /** Wider yaw on phones so a wall-focus start can rotate back to the cube. */
+  /** Absolute default camera position matching computeCameraFit. */
+  cameraPosition: [number, number, number];
+  /** Wider yaw on phones so a closer start can rotate back to the cube. */
   wideYaw?: boolean;
   dolly: DollyRequest | null;
 };
@@ -32,6 +34,7 @@ export default function OrbitRig({
   minDistance,
   maxDistance,
   lookTarget,
+  cameraPosition,
   wideYaw = false,
   dolly,
 }: OrbitRigProps) {
@@ -48,6 +51,10 @@ export default function OrbitRig({
   const completedKey = useRef<string | null>(null);
 
   useEffect(() => {
+    // Apply the fitted pose before OrbitControls samples the camera.
+    camera.position.set(...cameraPosition);
+    camera.lookAt(...lookTarget);
+
     const orbit = new OrbitControls(camera, gl.domElement);
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.08;
@@ -64,6 +71,10 @@ export default function OrbitRig({
     const onChange = () => invalidate();
     orbit.addEventListener("change", onChange);
     orbit.update();
+    // Re-assert pose after the first update so damping/spherical state matches the fit.
+    camera.position.set(...cameraPosition);
+    orbit.target.set(...lookTarget);
+    orbit.update();
     controls.current = orbit;
     invalidate();
     return () => {
@@ -71,7 +82,17 @@ export default function OrbitRig({
       orbit.dispose();
       controls.current = null;
     };
-  }, [camera, gl, enabled, minDistance, maxDistance, lookTarget, wideYaw, invalidate]);
+  }, [
+    camera,
+    gl,
+    enabled,
+    minDistance,
+    maxDistance,
+    lookTarget,
+    cameraPosition,
+    wideYaw,
+    invalidate,
+  ]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = enabled && !dolly;

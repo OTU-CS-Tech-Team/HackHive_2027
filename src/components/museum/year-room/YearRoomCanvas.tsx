@@ -184,6 +184,7 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             minDistance={fit.minDistance}
             maxDistance={fit.maxDistance}
             lookTarget={fit.target}
+            cameraPosition={fit.position}
             wideYaw={aspect < 0.85}
             animate={inView && !reducedMotion}
           />

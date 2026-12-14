@@ -138,8 +138,8 @@ export function computeCameraFit(
     fov,
     target,
     position: pose.position,
-    // Allow a little zoom-in without immediately clipping; zoom-out for context.
-    minDistance: worldDist * (safeAspect < 0.85 ? 0.92 : 0.88),
+    // Default pose is the closest allowed framing — zooming in would clip corners.
+    minDistance: worldDist,
     maxDistance: worldDist * (safeAspect < 0.85 ? 1.55 : 1.7),
   };
 }

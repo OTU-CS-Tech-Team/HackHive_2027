@@ -22,6 +22,7 @@ type RoomSceneProps = {
   minDistance: number;
   maxDistance: number;
   lookTarget: [number, number, number];
+  cameraPosition: [number, number, number];
   wideYaw?: boolean;
   animate: boolean;
 };
@@ -44,6 +45,7 @@ export default function RoomScene({
   minDistance,
   maxDistance,
   lookTarget,
+  cameraPosition,
   wideYaw = false,
   animate,
 }: RoomSceneProps) {
@@ -124,6 +126,7 @@ export default function RoomScene({
         minDistance={minDistance}
         maxDistance={maxDistance}
         lookTarget={lookTarget}
+        cameraPosition={cameraPosition}
         wideYaw={wideYaw}
         dolly={dolly}
       />
