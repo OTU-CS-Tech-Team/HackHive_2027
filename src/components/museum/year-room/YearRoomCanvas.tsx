@@ -10,9 +10,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
-import { computeViewportCameraFit } from "./cameraFit";
+import { computeViewportCameraFit, type CameraFit } from "./cameraFit";
 import RoomScene from "./RoomScene";
 import type { YearTheme } from "./themes";
 import styles from "./year-room.module.css";
@@ -91,6 +91,18 @@ function useCanvasAspect(ref: RefObject<HTMLElement | null>) {
   return aspect;
 }
 
+function CameraFraming({ fit }: { fit: CameraFit }) {
+  const { camera, invalidate } = useThree();
+  useEffect(() => {
+    camera.position.set(...fit.position);
+    camera.fov = fit.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(...fit.target);
+    invalidate();
+  }, [fit, camera, invalidate]);
+  return null;
+}
+
 function useInView(ref: RefObject<HTMLElement | null>) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
@@ -154,10 +166,13 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
           onCreated={({ camera, gl, invalidate }) => {
             gl.setClearColor(0x000000, 0);
             camera.position.set(...fit.position);
+            camera.fov = fit.fov;
+            camera.updateProjectionMatrix();
             camera.lookAt(...fit.target);
             invalidate();
           }}
         >
+          <CameraFraming fit={fit} />
           <RoomScene
             theme={theme}
             projects={projects}
