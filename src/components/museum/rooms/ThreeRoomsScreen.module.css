@@ -1,0 +1,328 @@
+.screen {
+  --museum-lime: #d1e933;
+  --museum-ink: #0a0a0c;
+  /* Sit above the archive constellation's fixed starfield (later sibling). */
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  width: 100%;
+  min-height: calc(100svh - 64px);
+  overflow: hidden;
+  background: linear-gradient(180deg, #666 0%, #1a1a1a 55%, #000 100%);
+  color: var(--museum-lime);
+  font-family: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+}
+
+.stage {
+  position: relative;
+  width: min(100%, 1200px);
+  margin: 0 auto;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100svh - 64px);
+}
+
+.canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+}
+
+.marquee {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--museum-lime);
+  font-size: clamp(11px, 0.85vw, 14px);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.marqueeTop {
+  top: clamp(12px, 3%, 28px);
+}
+
+.marqueeBottom {
+  bottom: clamp(12px, 3%, 28px);
+}
+
+.marqueeTrack {
+  display: inline-flex;
+  gap: 1.25rem;
+  width: max-content;
+  will-change: transform;
+}
+
+.marqueeTop .marqueeTrack {
+  animation: scrollRight 42s linear infinite;
+}
+
+.marqueeBottom .marqueeTrack {
+  animation: scrollLeft 42s linear infinite;
+}
+
+.screen[data-reduced-motion="true"] .marqueeTrack {
+  animation: none;
+  transform: none;
+}
+
+@keyframes scrollRight {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes scrollLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.hint {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: clamp(36px, 7%, 72px);
+  transform: translateX(-50%);
+  margin: 0;
+  width: min(90%, 320px);
+  text-align: center;
+  font-size: clamp(12px, 0.9vw, 15px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  color: var(--museum-lime);
+  pointer-events: none;
+}
+
+.hit {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  border-radius: 8px;
+  text-decoration: none;
+  color: inherit;
+  outline: none;
+  transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), filter 0.35s ease;
+}
+
+.hit:focus-visible {
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 4px;
+}
+
+.hitTopLeft {
+  left: 24.7%;
+  top: 9.7%;
+  width: 27.8%;
+  height: 42.7%;
+}
+
+.hitTopRight {
+  left: 47.7%;
+  top: 9.1%;
+  width: 27.6%;
+  height: 42.3%;
+}
+
+.hitBottom {
+  left: 36.8%;
+  top: 41.1%;
+  width: 28.4%;
+  height: 43.7%;
+}
+
+.hitLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.creditsWrap {
+  position: absolute;
+  z-index: 4;
+  right: clamp(12px, 2vw, 28px);
+  bottom: clamp(12px, 2.5%, 24px);
+}
+
+.creditsButton {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--museum-lime) 45%, transparent);
+  border-radius: 999px;
+  background: #0008;
+  color: var(--museum-lime);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.creditsButton:hover,
+.creditsButton:focus-visible {
+  background: #000c;
+  border-color: var(--museum-lime);
+}
+
+.creditsButton:focus-visible {
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 3px;
+}
+
+.creditsDialog {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(92vw, 360px);
+  max-height: min(50vh, 360px);
+  overflow: auto;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid #d1e93355;
+  border-radius: 12px;
+  background: #0d0d10f2;
+  color: #e8f0a8;
+  box-shadow: 0 16px 40px #000a;
+}
+
+.creditsDialog h2 {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  color: var(--museum-lime);
+}
+
+.creditsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.creditsList li {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c9d48a;
+}
+
+.creditsList a {
+  color: var(--museum-lime);
+}
+
+.creditsMeta {
+  display: block;
+  color: #8f9860;
+  font-size: 11px;
+}
+
+.staticRooms {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.staticRoom {
+  position: absolute;
+  border: 1px solid #ffffff22;
+  border-radius: 6px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--room-glow) 28%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--room-wall) 0%, #0a0a0c 100%);
+  box-shadow: inset 0 0 40px color-mix(in srgb, var(--room-glow) 35%, transparent);
+}
+
+.staticFloor {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 10%;
+  height: 38%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--room-floor) 80%, #000));
+  clip-path: polygon(12% 0, 100% 18%, 88% 100%, 0 82%);
+  opacity: 0.9;
+}
+
+.staticYear {
+  position: absolute;
+  left: 12%;
+  bottom: 14%;
+  margin: 0;
+  font-size: clamp(14px, 1.4vw, 20px);
+  color: var(--museum-lime);
+  text-shadow: 0 1px 8px #000;
+}
+
+@media (max-width: 720px) {
+  .stage {
+    aspect-ratio: auto;
+    min-height: calc(100svh - 64px);
+    width: 100%;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3.5rem 0 4.5rem;
+  }
+
+  .canvas,
+  .staticRooms {
+    position: relative !important;
+    height: min(58svh, 460px) !important;
+    min-height: 280px;
+  }
+
+  .hits {
+    position: absolute;
+    inset: 3.5rem 0 4.5rem;
+    z-index: 3;
+    display: grid;
+    grid-template-rows: 1fr 1fr 1fr;
+    align-items: stretch;
+    justify-items: center;
+    pointer-events: none;
+  }
+
+  .hits .hit,
+  .hitTopLeft,
+  .hitTopRight,
+  .hitBottom {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(78%, 300px);
+    height: 100%;
+    max-height: 150px;
+    margin: 0 auto;
+    pointer-events: auto;
+    align-self: center;
+  }
+
+  .hint {
+    bottom: 3.25rem;
+  }
+
+  .creditsWrap {
+    bottom: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
+@media (min-width: 721px) {
+  .hits {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .hits .hit {
+    pointer-events: auto;
+  }
+}
