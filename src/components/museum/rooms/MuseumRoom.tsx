@@ -721,10 +721,12 @@ function PropContactShadows({ compact, style }: { compact: boolean; style: RoomT
   useEffect(() => () => map?.dispose(), [map]);
   if (!map) return null;
   const noRaycast = { raycast: () => null } as const;
+  const centerPos: [number, number, number] =
+    style === "grand" ? [-0.14, 0.008, -0.22] : [0.04, 0.008, -0.1];
   return (
     <group>
       {/* Center pedestal */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.04, 0.008, -0.1]} {...noRaycast}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={centerPos} {...noRaycast}>
         <planeGeometry args={[0.92, 0.92]} />
         <meshBasicMaterial map={map} transparent opacity={0.58} depthWrite={false} />
       </mesh>
@@ -745,7 +747,7 @@ function PropContactShadows({ compact, style }: { compact: boolean; style: RoomT
         <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
       </mesh>
       {style === "grand" ? (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.2, 0.008, 0.38]} {...noRaycast}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.2, 0.008, 0.08]} {...noRaycast}>
           <planeGeometry args={[0.82, 0.82]} />
           <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
         </mesh>
@@ -775,11 +777,11 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
     <group>
       {/* Centered on back wall (−Z) between the two flanking paintings */}
       <Arch theme={theme} position={[0, 0, -1.44]} />
-      <Trophy theme={theme} position={[0.04, 0, -0.1]} />
-      <GrandStatue theme={theme} position={[1.2, 0, 0.38]} rotation={[0, Math.PI / 4, 0]} />
-      <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
+      <Trophy theme={theme} position={[-0.14, 0, -0.22]} />
+      <GrandStatue theme={theme} position={[1.2, 0, 0.08]} rotation={[0, Math.PI / 4, 0]} />
+      <RopeBarrier theme={theme} position={[-0.14, 0, 0.44]} scale={0.94} />
       <Chandelier theme={theme} position={[-1.08, 3.04, -1.08]} />
-      <GlowBeam color="#ffd894" position={[0.04, 1.72, -0.1]} opacity={lifted ? 0.22 : 0.13} />
+      <GlowBeam color="#ffd894" position={[-0.14, 1.72, -0.22]} opacity={lifted ? 0.22 : 0.13} />
     </group>
   );
 }

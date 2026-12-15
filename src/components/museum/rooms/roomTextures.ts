@@ -634,9 +634,9 @@ export function createFloorReflectionTexture(style: Style): CanvasTexture | null
     // Mirrored gold arch reflection on back-center marble
     drawPropStreak(0, -1.42, 0.92, 34, "232, 186, 86", 0.36);
     // Center trophy & marble pedestal mirrored golden-ivory glow
-    drawPropStreak(0.04, -0.1, 0.96, 30, "238, 198, 114", 0.38);
+    drawPropStreak(-0.14, -0.22, 0.96, 30, "238, 198, 114", 0.38);
     // Winged ivory marble statue mirrored reflection streak
-    drawPropStreak(1.2, 0.38, 0.72, 24, "238, 228, 210", 0.34);
+    drawPropStreak(1.2, 0.08, 0.68, 24, "238, 228, 210", 0.34);
     // Subtle dark burgundy bench sheen
     drawPropStreak(0, 1.14, 0.34, 42, "120, 46, 58", 0.2);
   } else if (style === "classic") {
