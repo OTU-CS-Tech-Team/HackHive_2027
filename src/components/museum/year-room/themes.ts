@@ -105,14 +105,19 @@ export const YEAR_THEMES: Record<ArchiveYear, YearTheme> = {
  * Sized so 5 portrait paintings (2026) still fit at hero height without packing down.
  */
 export const ROOM_SIZE = 10.2;
-export const WALL_HEIGHT = 3.8;
+/** ~1.5× the prior 3.8 height so rooms stop reading squat. */
+export const WALL_HEIGHT = 5.7;
 
 /** Vertical band used by gallery paintings (above wainscot, below crown). */
-export const GALLERY_Y_MIN = 1.02;
-export const GALLERY_Y_MAX = WALL_HEIGHT - 0.22;
+export const GALLERY_Y_MIN = 1.4;
+export const GALLERY_Y_MAX = WALL_HEIGHT - 0.28;
 
 /**
  * World-space look target — biased toward painting mid-height so hero frames
  * fill more of the viewport than the floor props.
  */
-export const ROOM_CENTER: [number, number, number] = [ROOM_SIZE / 2, 1.85, ROOM_SIZE / 2];
+export const ROOM_CENTER: [number, number, number] = [
+  ROOM_SIZE / 2,
+  (GALLERY_Y_MIN + GALLERY_Y_MAX) / 2,
+  ROOM_SIZE / 2,
+];
