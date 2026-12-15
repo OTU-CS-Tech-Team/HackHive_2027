@@ -233,51 +233,44 @@ export function GrandStatue({
       {/* Draped neoclassical ivory marble figure */}
       <group position={[0, pedBaseY, 0]}>
         <mesh geometry={bodyGeo}>
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#e8dfd0"
-            roughness={0.36}
-            metalness={0.02}
-            clearcoat={0.26}
-            clearcoatRoughness={0.34}
+            roughness={0.32}
+            metalness={0.04}
             emissive="#453b2e"
-            emissiveIntensity={0.1}
+            emissiveIntensity={0.11}
           />
         </mesh>
         {/* Diagonal classical toga drapery fold across torso */}
         <mesh position={[0, 0.49, 0.015]} rotation={[0.16, 0.12, 0.58]}>
           <torusGeometry args={[0.105, 0.022, 10, 22]} />
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#dfd5c4"
-            roughness={0.4}
-            metalness={0.02}
-            clearcoat={0.2}
+            roughness={0.36}
+            metalness={0.04}
             emissive="#3f362a"
-            emissiveIntensity={0.09}
+            emissiveIntensity={0.1}
           />
         </mesh>
         {/* Sculpted classical head */}
         <mesh position={[0, 0.74, 0.012]} scale={[0.9, 1.15, 0.94]}>
           <sphereGeometry args={[0.064, 16, 12]} />
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#ece3d4"
-            roughness={0.34}
-            metalness={0.02}
-            clearcoat={0.26}
-            clearcoatRoughness={0.34}
+            roughness={0.3}
+            metalness={0.04}
             emissive="#483e31"
-            emissiveIntensity={0.1}
+            emissiveIntensity={0.11}
           />
         </mesh>
         {/* Sweeping neoclassical marble wings arched gracefully behind shoulders */}
         <mesh geometry={wingGeo} position={[0.055, 0.52, -0.05]} rotation={[-0.14, -0.58, 0.08]}>
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#e5dccd"
-            roughness={0.38}
-            metalness={0.02}
-            clearcoat={0.22}
-            clearcoatRoughness={0.36}
+            roughness={0.34}
+            metalness={0.04}
             emissive="#42382c"
-            emissiveIntensity={0.09}
+            emissiveIntensity={0.1}
           />
         </mesh>
         <mesh
@@ -286,14 +279,12 @@ export function GrandStatue({
           rotation={[-0.14, 0.58, -0.08]}
           scale={[-1, 1, 1]}
         >
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#e5dccd"
-            roughness={0.38}
-            metalness={0.02}
-            clearcoat={0.22}
-            clearcoatRoughness={0.36}
+            roughness={0.34}
+            metalness={0.04}
             emissive="#42382c"
-            emissiveIntensity={0.09}
+            emissiveIntensity={0.1}
           />
         </mesh>
       </group>
@@ -363,14 +354,12 @@ export function ModernSculpture({
         <meshStandardMaterial color="#7d8696" metalness={0.82} roughness={0.24} />
       </mesh>
       <mesh geometry={ribbonGeo} position={[0, 0.535, 0]}>
-        <meshPhysicalMaterial
+        <meshStandardMaterial
           color="#e4e9f2"
-          metalness={0.38}
-          roughness={0.18}
-          clearcoat={0.85}
-          clearcoatRoughness={0.12}
+          metalness={0.44}
+          roughness={0.16}
           emissive="#6d7e99"
-          emissiveIntensity={0.16}
+          emissiveIntensity={0.18}
         />
       </mesh>
     </group>

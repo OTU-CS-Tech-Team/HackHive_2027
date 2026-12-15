@@ -2,7 +2,6 @@
 
 import {
   CanvasTexture,
-  EquirectangularReflectionMapping,
   LinearFilter,
   LinearMipmapLinearFilter,
   SRGBColorSpace,
@@ -536,75 +535,6 @@ export function createFloorRoughnessTexture(style: Style): CanvasTexture | null 
   }
 
   return finalizeTexture(canvas, false);
-}
-
-/**
- * Lightweight procedural studio environment map for polished floor clearcoat sheen.
- * Generated once on mount (128×64, zero real-time render passes or extra lights).
- */
-export function createGalleryEnvTexture(style: Style): CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const w = 128;
-  const h = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  if (style === "grand") {
-    bg.addColorStop(0, "#5e3e26");
-    bg.addColorStop(0.32, "#3a161c");
-    bg.addColorStop(0.65, "#190c0e");
-    bg.addColorStop(1, "#0d0909");
-  } else if (style === "classic") {
-    bg.addColorStop(0, "#686258");
-    bg.addColorStop(0.34, "#2b3752");
-    bg.addColorStop(0.68, "#182030");
-    bg.addColorStop(1, "#121316");
-  } else {
-    bg.addColorStop(0, "#5d687d");
-    bg.addColorStop(0.32, "#242a36");
-    bg.addColorStop(0.65, "#12151c");
-    bg.addColorStop(1, "#0b0d12");
-  }
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-
-  // Soft gallery ceiling track-light strips reflected across the stone clearcoat
-  const stripColor =
-    style === "grand"
-      ? "rgba(255, 220, 152, 0.85)"
-      : style === "classic"
-        ? "rgba(255, 238, 206, 0.78)"
-        : "rgba(226, 238, 255, 0.88)";
-  for (const [cx, cy, rx, ry] of [
-    [w * 0.25, h * 0.22, 22, 6],
-    [w * 0.58, h * 0.18, 26, 7],
-    [w * 0.82, h * 0.26, 18, 5],
-  ] as const) {
-    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx);
-    g.addColorStop(0, stripColor);
-    g.addColorStop(0.45, stripColor.replace(/0\.\d+\)$/, "0.32)"));
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, ry / rx);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.mapping = EquirectangularReflectionMapping;
-  tex.minFilter = LinearFilter;
-  tex.magFilter = LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 /**

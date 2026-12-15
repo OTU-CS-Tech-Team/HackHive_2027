@@ -44,7 +44,6 @@ import {
   createFloorReflectionTexture,
   createFloorRoughnessTexture,
   createFloorTexture,
-  createGalleryEnvTexture,
   createPropShadowTexture,
   createWallTexture,
 } from "./roomTextures";
@@ -320,9 +319,8 @@ function RoomShell({ theme, lifted }: { theme: RoomTheme; lifted: boolean }) {
     const floorMap = createFloorTexture(theme.style);
     const floorRough = createFloorRoughnessTexture(theme.style);
     const floorReflect = createFloorReflectionTexture(theme.style);
-    const floorEnv = createGalleryEnvTexture(theme.style);
     const aoMap = createContactAoTexture();
-    return { wallMap, floorMap, floorRough, floorReflect, floorEnv, aoMap };
+    return { wallMap, floorMap, floorRough, floorReflect, aoMap };
   }, [theme.style]);
 
   useEffect(() => {
@@ -331,7 +329,6 @@ function RoomShell({ theme, lifted }: { theme: RoomTheme; lifted: boolean }) {
       textures.floorMap?.dispose();
       textures.floorRough?.dispose();
       textures.floorReflect?.dispose();
-      textures.floorEnv?.dispose();
       textures.aoMap?.dispose();
     };
   }, [textures]);
@@ -373,8 +370,6 @@ function RoomShell({ theme, lifted }: { theme: RoomTheme; lifted: boolean }) {
           clearcoat={0.95}
           clearcoatRoughness={theme.style === "classic" ? 0.14 : 0.08}
           reflectivity={0.96}
-          envMap={textures.floorEnv}
-          envMapIntensity={theme.style === "grand" ? 0.85 : theme.style === "modern" ? 0.92 : 0.62}
           emissive={theme.style === "classic" ? "#4a4034" : theme.style === "grand" ? "#1c1512" : "#1f2430"}
           emissiveIntensity={theme.style === "classic" ? 0.16 : 0.12}
           side={FrontSide}
