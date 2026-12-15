@@ -27,8 +27,9 @@ export const WALL_PROP_PLACEMENTS = {
   2024: {
     /** Sconces on the far ends of the wainscot — clear of the hero painting row. */
     sconces: [
-      { wall: "left" as const, along: ROOM_SIZE * 0.12, y: 0.55 },
-      { wall: "right" as const, along: ROOM_SIZE * 0.12, y: 0.55 },
+      // Sit on the wainscot rail (~human-scale) even as WALL_HEIGHT grows.
+      { wall: "left" as const, along: ROOM_SIZE * 0.12, y: 0.9 },
+      { wall: "right" as const, along: ROOM_SIZE * 0.12, y: 0.9 },
     ],
   },
   2026: {
@@ -36,7 +37,7 @@ export const WALL_PROP_PLACEMENTS = {
      * Light-strip portal on the left wall far end (away from the open corner).
      * alongHalf covers the arch width so paintings stay clear.
      */
-    portal: { wall: "left" as const, along: ROOM_SIZE * 0.9, y: WALL_HEIGHT * 0.48, alongHalf: 0.85 },
+    portal: { wall: "left" as const, along: ROOM_SIZE * 0.9, y: WALL_HEIGHT * 0.42, alongHalf: 0.85 },
   },
 } as const;
 

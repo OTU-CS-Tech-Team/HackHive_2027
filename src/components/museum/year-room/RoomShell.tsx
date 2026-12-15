@@ -166,7 +166,8 @@ function WallPanel({
   wall: "left" | "right";
 }) {
   const isLeft = wall === "left";
-  const midY = WALL_HEIGHT * 0.28;
+  // Keep wainscot near human scale even as walls grow taller.
+  const midY = Math.min(1.2, WALL_HEIGHT * 0.22);
 
   if (theme.year === 2024) {
     return (
@@ -191,7 +192,7 @@ function WallPanel({
           <boxGeometry args={isLeft ? [0.05, 0.16, ROOM_SIZE * 0.96] : [ROOM_SIZE * 0.96, 0.16, 0.05]} />
           <meshStandardMaterial color={theme.trim} metalness={0.65} roughness={0.35} />
         </mesh>
-        <mesh position={isLeft ? [0.08, WALL_HEIGHT * 0.42, ROOM_SIZE / 2] : [ROOM_SIZE / 2, WALL_HEIGHT * 0.42, 0.08]}>
+        <mesh position={isLeft ? [0.08, WALL_HEIGHT * 0.38, ROOM_SIZE / 2] : [ROOM_SIZE / 2, WALL_HEIGHT * 0.38, 0.08]}>
           <boxGeometry args={isLeft ? [0.04, 0.05, ROOM_SIZE * 0.9] : [ROOM_SIZE * 0.9, 0.05, 0.04]} />
           <meshStandardMaterial color={theme.trim} metalness={0.7} roughness={0.32} />
         </mesh>
@@ -210,7 +211,7 @@ function WallPanel({
         <boxGeometry args={isLeft ? [0.04, 0.045, ROOM_SIZE * 0.96] : [ROOM_SIZE * 0.96, 0.045, 0.04]} />
         <meshStandardMaterial color={theme.trim} metalness={0.5} roughness={0.38} />
       </mesh>
-      <mesh position={isLeft ? [0.085, WALL_HEIGHT * 0.72, ROOM_SIZE / 2] : [ROOM_SIZE / 2, WALL_HEIGHT * 0.72, 0.085]}>
+      <mesh position={isLeft ? [0.085, WALL_HEIGHT * 0.68, ROOM_SIZE / 2] : [ROOM_SIZE / 2, WALL_HEIGHT * 0.68, 0.085]}>
         <boxGeometry args={isLeft ? [0.03, 0.035, ROOM_SIZE * 0.9] : [ROOM_SIZE * 0.9, 0.035, 0.03]} />
         <meshStandardMaterial color={theme.trim} metalness={0.55} roughness={0.36} />
       </mesh>

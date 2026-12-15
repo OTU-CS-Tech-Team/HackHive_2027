@@ -184,8 +184,9 @@ function WallSconce({
  */
 function LightStripPortal({ along }: { along: number }) {
   const strip = 0.11;
-  const halfW = 0.72;
-  const postH = WALL_HEIGHT * 0.62;
+  const halfW = 0.78;
+  // Tall doorway, but not nearly ceiling-height on the taller walls.
+  const postH = Math.min(WALL_HEIGHT * 0.52, 3.15);
   const archR = halfW;
   const voidH = postH + archR * 0.92;
   const stripMat = {
