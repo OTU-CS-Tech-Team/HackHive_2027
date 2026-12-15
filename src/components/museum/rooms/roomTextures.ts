@@ -2,6 +2,7 @@
 
 import {
   CanvasTexture,
+  EquirectangularReflectionMapping,
   LinearFilter,
   LinearMipmapLinearFilter,
   SRGBColorSpace,
@@ -506,8 +507,8 @@ export function createFloorTexture(style: Style): CanvasTexture | null {
 }
 
 /**
- * Matching roughness map: polished low-roughness stone slabs (~0.18) with
- * rougher matte grout seams (~0.72) so specular reflections break realistically across tiles.
+ * Matching roughness map: high-polish low-roughness stone slabs (~0.10–0.14) with
+ * rougher matte grout seams (~0.76) so specular reflections break crisply across tiles.
  */
 export function createFloorRoughnessTexture(style: Style): CanvasTexture | null {
   if (typeof document === "undefined") return null;
@@ -519,15 +520,15 @@ export function createFloorRoughnessTexture(style: Style): CanvasTexture | null 
   if (!ctx) return null;
 
   const rand = mulberry32(style === "grand" ? 20243 : style === "classic" ? 20253 : 20263);
-  // Base low roughness (~0.20 = rgb(52)) for polished stone
-  ctx.fillStyle = style === "grand" ? "rgb(46,46,46)" : style === "modern" ? "rgb(52,52,52)" : "rgb(62,62,62)";
+  // Low roughness (~0.10–0.14) for lacquered/polished museum marble & stone
+  ctx.fillStyle = style === "grand" ? "rgb(26,26,26)" : style === "modern" ? "rgb(30,30,30)" : "rgb(40,40,40)";
   ctx.fillRect(0, 0, size, size);
 
-  drawStoneClouds(ctx, size, rand, 32, "rgb(82,82,82)", "rgb(32,32,32)", 0.35);
+  drawStoneClouds(ctx, size, rand, 32, "rgb(58,58,58)", "rgb(16,16,16)", 0.34);
 
   const tiles = style === "grand" ? 2 : 3;
   const step = size / tiles;
-  ctx.fillStyle = "rgb(185,185,185)";
+  ctx.fillStyle = "rgb(196,196,196)";
   for (let i = 1; i < tiles; i += 1) {
     const p = i * step;
     ctx.fillRect(p - 1.5, 0, 3, size);
@@ -535,6 +536,238 @@ export function createFloorRoughnessTexture(style: Style): CanvasTexture | null 
   }
 
   return finalizeTexture(canvas, false);
+}
+
+/**
+ * Lightweight procedural studio environment map for polished floor clearcoat sheen.
+ * Generated once on mount (128×64, zero real-time render passes or extra lights).
+ */
+export function createGalleryEnvTexture(style: Style): CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const w = 128;
+  const h = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  if (style === "grand") {
+    bg.addColorStop(0, "#5e3e26");
+    bg.addColorStop(0.32, "#3a161c");
+    bg.addColorStop(0.65, "#190c0e");
+    bg.addColorStop(1, "#0d0909");
+  } else if (style === "classic") {
+    bg.addColorStop(0, "#686258");
+    bg.addColorStop(0.34, "#2b3752");
+    bg.addColorStop(0.68, "#182030");
+    bg.addColorStop(1, "#121316");
+  } else {
+    bg.addColorStop(0, "#5d687d");
+    bg.addColorStop(0.32, "#242a36");
+    bg.addColorStop(0.65, "#12151c");
+    bg.addColorStop(1, "#0b0d12");
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft gallery ceiling track-light strips reflected across the stone clearcoat
+  const stripColor =
+    style === "grand"
+      ? "rgba(255, 220, 152, 0.85)"
+      : style === "classic"
+        ? "rgba(255, 238, 206, 0.78)"
+        : "rgba(226, 238, 255, 0.88)";
+  for (const [cx, cy, rx, ry] of [
+    [w * 0.25, h * 0.22, 22, 6],
+    [w * 0.58, h * 0.18, 26, 7],
+    [w * 0.82, h * 0.26, 18, 5],
+  ] as const) {
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx);
+    g.addColorStop(0, stripColor);
+    g.addColorStop(0.45, stripColor.replace(/0\.\d+\)$/, "0.32)"));
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.mapping = EquirectangularReflectionMapping;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Soft, faded, low-opacity fake floor reflection map strictly confined inside the 3.2×3.2 room.
+ * Uses the exact (+1,+1,+1) isometric mirror projection: a point (x, h, z) reflects onto y=0 at (x+h, z+h).
+ * Captures mirrored wall bottoms, arch/painting glows, and key vertical prop silhouettes.
+ */
+export function createFloorReflectionTexture(style: Style): CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const toPx = (v: number) => ((v + 1.6) / 3.2) * size;
+
+  /** Draw a soft mirrored streak from a prop base (x,z) along (+1,+1) iso reflection axis. */
+  const drawPropStreak = (
+    x: number,
+    z: number,
+    lenWorld: number,
+    widthPx: number,
+    colorRgb: string,
+    peakAlpha: number,
+  ) => {
+    const x0 = toPx(x);
+    const y0 = toPx(z);
+    const d = (lenWorld / 3.2) * size;
+    const x1 = x0 + d;
+    const y1 = y0 + d;
+    const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0, `rgba(${colorRgb}, ${peakAlpha})`);
+    grad.addColorStop(0.35, `rgba(${colorRgb}, ${(peakAlpha * 0.62).toFixed(3)})`);
+    grad.addColorStop(0.75, `rgba(${colorRgb}, ${(peakAlpha * 0.2).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${colorRgb}, 0)`);
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = widthPx;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  /** Soft mirrored wall-bottom tint & trim bounce fading inward from back (-Z) and left (-X) walls. */
+  const drawWallReflections = (
+    wallRgb: string,
+    trimRgb: string,
+    washRgb: string,
+    wallAlpha: number,
+    trimAlpha: number,
+  ) => {
+    const depth = size * 0.34;
+    // Back wall (-Z, top edge y=0)
+    const topGrad = ctx.createLinearGradient(0, 0, 0, depth);
+    topGrad.addColorStop(0, `rgba(${trimRgb}, ${trimAlpha})`);
+    topGrad.addColorStop(0.14, `rgba(${wallRgb}, ${wallAlpha})`);
+    topGrad.addColorStop(0.55, `rgba(${wallRgb}, ${(wallAlpha * 0.35).toFixed(3)})`);
+    topGrad.addColorStop(1, `rgba(${wallRgb}, 0)`);
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, size, depth);
+
+    // Left wall (-X, left edge x=0)
+    const leftGrad = ctx.createLinearGradient(0, 0, depth, 0);
+    leftGrad.addColorStop(0, `rgba(${trimRgb}, ${trimAlpha})`);
+    leftGrad.addColorStop(0.14, `rgba(${wallRgb}, ${wallAlpha})`);
+    leftGrad.addColorStop(0.55, `rgba(${wallRgb}, ${(wallAlpha * 0.35).toFixed(3)})`);
+    leftGrad.addColorStop(1, `rgba(${wallRgb}, 0)`);
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, 0, depth, size);
+
+    // Reflected overhead gallery track-light wall washes pooling softly near both walls
+    for (const frac of [0.24, 0.52, 0.78]) {
+      const rgTop = ctx.createRadialGradient(size * frac, 18, 2, size * frac, 38, 44);
+      rgTop.addColorStop(0, `rgba(${washRgb}, 0.28)`);
+      rgTop.addColorStop(0.5, `rgba(${washRgb}, 0.1)`);
+      rgTop.addColorStop(1, `rgba(${washRgb}, 0)`);
+      ctx.fillStyle = rgTop;
+      ctx.fillRect(0, 0, size, size * 0.45);
+
+      const rgLeft = ctx.createRadialGradient(18, size * frac, 2, 38, size * frac, 44);
+      rgLeft.addColorStop(0, `rgba(${washRgb}, 0.26)`);
+      rgLeft.addColorStop(0.5, `rgba(${washRgb}, 0.09)`);
+      rgLeft.addColorStop(1, `rgba(${washRgb}, 0)`);
+      ctx.fillStyle = rgLeft;
+      ctx.fillRect(0, 0, size * 0.45, size);
+    }
+  };
+
+  if (style === "grand") {
+    // 2024: Burgundy wall-bottom & gilded trim reflection + gold arch + trophy + winged marble statue
+    drawWallReflections("105, 24, 38", "226, 182, 82", "255, 218, 146", 0.36, 0.34);
+    // Mirrored gold arch reflection on back-center marble
+    drawPropStreak(0, -1.42, 0.92, 34, "232, 186, 86", 0.36);
+    // Center trophy & marble pedestal mirrored golden-ivory glow
+    drawPropStreak(0.04, -0.1, 0.96, 30, "238, 198, 114", 0.38);
+    // Winged ivory marble statue mirrored reflection streak
+    drawPropStreak(1.2, 0.38, 0.72, 24, "238, 228, 210", 0.34);
+    // Subtle dark burgundy bench sheen
+    drawPropStreak(0, 1.14, 0.34, 42, "120, 46, 58", 0.2);
+  } else if (style === "classic") {
+    // 2025: Slate navy wall-bottom & warm bronze/cream reflection + marble bust + banners
+    drawWallReflections("42, 58, 92", "212, 182, 122", "255, 236, 198", 0.26, 0.24);
+    // Mirrored center wall banners glow
+    drawPropStreak(0, -1.45, 0.65, 22, "228, 206, 158", 0.24);
+    drawPropStreak(-1.45, 0, 0.65, 22, "228, 206, 158", 0.24);
+    // Center classical marble bust mirrored ivory reflection on travertine
+    drawPropStreak(0.04, -0.1, 0.88, 28, "250, 242, 226", 0.34);
+    // Subtle bench reflection
+    drawPropStreak(0, 1.14, 0.32, 40, "52, 62, 82", 0.16);
+  } else {
+    // 2026: Charcoal wall-bottom & cool silver cove-light reflection + orb + glass cases + twisted sculpture
+    drawWallReflections("44, 50, 66", "194, 210, 236", "224, 236, 255", 0.34, 0.32);
+    // Center luminous orb reflection streak across polished grey stone
+    drawPropStreak(0.04, -0.14, 1.05, 36, "232, 242, 255", 0.44);
+    // Both illuminated glass vitrines reflecting softly onto the floor
+    drawPropStreak(0.88, 0.04, 0.72, 28, "216, 230, 250", 0.32);
+    drawPropStreak(-0.88, -0.06, 0.72, 28, "216, 230, 250", 0.32);
+    // Twisted alabaster-silver pedestal sculpture mirrored reflection
+    drawPropStreak(1.08, 1.04, 0.56, 22, "228, 236, 248", 0.34);
+    // Subtle bench reflection
+    drawPropStreak(0, 1.14, 0.3, 40, "74, 84, 104", 0.18);
+  }
+
+  // Diagonal architectural specular glaze sweep (soft Fresnel-like polished stone sheen)
+  const glaze = ctx.createLinearGradient(0, size * 0.12, size, size * 0.88);
+  const glazeRgb =
+    style === "grand"
+      ? "255, 224, 168"
+      : style === "classic"
+        ? "255, 244, 226"
+        : "220, 234, 255";
+  glaze.addColorStop(0, `rgba(${glazeRgb}, 0)`);
+  glaze.addColorStop(0.38, `rgba(${glazeRgb}, 0.13)`);
+  glaze.addColorStop(0.52, `rgba(${glazeRgb}, 0.2)`);
+  glaze.addColorStop(0.68, `rgba(${glazeRgb}, 0.06)`);
+  glaze.addColorStop(1, `rgba(${glazeRgb}, 0)`);
+  ctx.fillStyle = glaze;
+  ctx.fillRect(0, 0, size, size);
+
+  // Softly fade out the outer 6px margin so reflections stay strictly inside the cube outline
+  ctx.globalCompositeOperation = "destination-in";
+  const mask = ctx.createLinearGradient(0, 0, size, 0);
+  mask.addColorStop(0, "rgba(0,0,0,0.85)");
+  mask.addColorStop(0.04, "rgba(0,0,0,1)");
+  mask.addColorStop(0.96, "rgba(0,0,0,1)");
+  mask.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, size, size);
+  const maskY = ctx.createLinearGradient(0, 0, 0, size);
+  maskY.addColorStop(0, "rgba(0,0,0,0.85)");
+  maskY.addColorStop(0.04, "rgba(0,0,0,1)");
+  maskY.addColorStop(0.96, "rgba(0,0,0,1)");
+  maskY.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = maskY;
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = "source-over";
+
+  return finalizeTexture(canvas, true);
 }
 
 /**

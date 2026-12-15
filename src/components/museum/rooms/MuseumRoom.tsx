@@ -41,8 +41,10 @@ import { paintingLayouts, type RoomPainting } from "./paintings";
 import { createIsoCubeHexGeometry, yearAtWorldPoint } from "./roomHex";
 import {
   createContactAoTexture,
+  createFloorReflectionTexture,
   createFloorRoughnessTexture,
   createFloorTexture,
+  createGalleryEnvTexture,
   createPropShadowTexture,
   createWallTexture,
 } from "./roomTextures";
@@ -110,7 +112,7 @@ export function MuseumRoom({
   return (
     <group position={position} scale={scale}>
       <group ref={liftRef}>
-        <RoomShell theme={theme} />
+        <RoomShell theme={theme} lifted={lifted} />
         {/* Hex silhouette hit target — not floor/wall AABBs (shared seams stay unambiguous). */}
         {year != null ? (
           <HexHitMesh year={year} onHover={onHover} onSelect={onSelect} />
@@ -125,7 +127,7 @@ export function MuseumRoom({
                 ? "#f5d384"
                 : "#ffefd4"
           }
-          opacity={(theme.style === "modern" ? 0.16 : theme.style === "grand" ? 0.15 : 0.14) + (lifted ? 0.08 : 0)}
+          opacity={(theme.style === "modern" ? 0.17 : theme.style === "grand" ? 0.16 : 0.14) + (lifted ? 0.08 : 0)}
         />
         <PropContactShadows compact={compact} style={theme.style} />
 
@@ -305,7 +307,7 @@ function HexHitMesh({
   );
 }
 
-function RoomShell({ theme }: { theme: RoomTheme }) {
+function RoomShell({ theme, lifted }: { theme: RoomTheme; lifted: boolean }) {
   const half = SIZE / 2;
   /** Inward-facing planes only — no backing boxes (those caused z-fighting). */
   const wallHeight = SIZE - 0.04;
@@ -317,8 +319,10 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
     const wallMap = createWallTexture(theme.style);
     const floorMap = createFloorTexture(theme.style);
     const floorRough = createFloorRoughnessTexture(theme.style);
+    const floorReflect = createFloorReflectionTexture(theme.style);
+    const floorEnv = createGalleryEnvTexture(theme.style);
     const aoMap = createContactAoTexture();
-    return { wallMap, floorMap, floorRough, aoMap };
+    return { wallMap, floorMap, floorRough, floorReflect, floorEnv, aoMap };
   }, [theme.style]);
 
   useEffect(() => {
@@ -326,6 +330,8 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
       textures.wallMap?.dispose();
       textures.floorMap?.dispose();
       textures.floorRough?.dispose();
+      textures.floorReflect?.dispose();
+      textures.floorEnv?.dispose();
       textures.aoMap?.dispose();
     };
   }, [textures]);
@@ -350,10 +356,12 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
         : "#181a21";
   const trackMetal = theme.style === "modern" ? "#262932" : "#221e1b";
   const spotBulbColor = theme.style === "modern" ? "#f5ecdc" : "#ffe2aa";
+  const reflectionOpacity =
+    (theme.style === "grand" ? 0.62 : theme.style === "modern" ? 0.66 : 0.48) + (lifted ? 0.1 : 0);
 
   return (
     <group>
-      {/* Polished stone / marble floor */}
+      {/* Glossy polished stone / marble floor with procedural studio envMap sheen */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow={false} {...noRaycast}>
         <planeGeometry args={[SIZE, SIZE]} />
         <meshPhysicalMaterial
@@ -361,18 +369,33 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
           map={textures.floorMap}
           roughnessMap={textures.floorRough}
           roughness={1}
-          metalness={theme.style === "grand" ? 0.14 : theme.style === "modern" ? 0.16 : 0.06}
-          clearcoat={0.68}
-          clearcoatRoughness={theme.style === "classic" ? 0.22 : 0.15}
-          reflectivity={0.85}
+          metalness={theme.style === "grand" ? 0.18 : theme.style === "modern" ? 0.22 : 0.08}
+          clearcoat={0.95}
+          clearcoatRoughness={theme.style === "classic" ? 0.14 : 0.08}
+          reflectivity={0.96}
+          envMap={textures.floorEnv}
+          envMapIntensity={theme.style === "grand" ? 0.85 : theme.style === "modern" ? 0.92 : 0.62}
           emissive={theme.style === "classic" ? "#4a4034" : theme.style === "grand" ? "#1c1512" : "#1f2430"}
-          emissiveIntensity={theme.style === "classic" ? 0.18 : 0.14}
+          emissiveIntensity={theme.style === "classic" ? 0.16 : 0.12}
           side={FrontSide}
           polygonOffset
           polygonOffsetFactor={1}
           polygonOffsetUnits={1}
         />
       </mesh>
+
+      {/* Soft fake mirrored reflections of wall bottoms, arch/paintings, and key vertical props */}
+      {textures.floorReflect ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} renderOrder={1} {...noRaycast}>
+          <planeGeometry args={[SIZE - 0.04, SIZE - 0.04]} />
+          <meshBasicMaterial
+            map={textures.floorReflect}
+            transparent
+            opacity={reflectionOpacity}
+            depthWrite={false}
+          />
+        </mesh>
+      ) : null}
 
       {/* Back wall — faces into the room (+Z) */}
       <mesh position={[0, wallY, -half + 0.01]} {...noRaycast}>
