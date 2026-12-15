@@ -6,8 +6,16 @@
  */
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { DoubleSide, FrontSide, Quaternion, Vector3, type Group } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import {
+  DoubleSide,
+  FrontSide,
+  Object3D,
+  Quaternion,
+  Vector3,
+  type Group,
+  type InstancedMesh,
+} from "three";
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
   Arch,
@@ -435,35 +443,8 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
         <meshStandardMaterial color={theme.trim} metalness={0.72} roughness={0.28} />
       </mesh>
 
-      {/* 3D Stepped Crown Moulding along ceiling edge */}
-      <mesh position={[0, SIZE - 0.065, -half + 0.052]} {...noRaycast}>
-        <boxGeometry args={[SIZE - 0.06, 0.095, 0.088]} />
-        <meshStandardMaterial color={crownWoodColor} roughness={0.46} metalness={0.12} />
-      </mesh>
-      <mesh position={[-half + 0.052, SIZE - 0.065, 0]} {...noRaycast}>
-        <boxGeometry args={[0.088, 0.095, SIZE - 0.06]} />
-        <meshStandardMaterial color={crownWoodColor} roughness={0.46} metalness={0.12} />
-      </mesh>
-      <mesh position={[0, SIZE - 0.12, -half + 0.044]} {...noRaycast}>
-        <boxGeometry args={[SIZE - 0.08, 0.026, 0.065]} />
-        <meshStandardMaterial
-          color={theme.trim}
-          metalness={0.8}
-          roughness={0.24}
-          emissive={theme.trim}
-          emissiveIntensity={0.14}
-        />
-      </mesh>
-      <mesh position={[-half + 0.044, SIZE - 0.12, 0]} {...noRaycast}>
-        <boxGeometry args={[0.065, 0.026, SIZE - 0.08]} />
-        <meshStandardMaterial
-          color={theme.trim}
-          metalness={0.8}
-          roughness={0.24}
-          emissive={theme.trim}
-          emissiveIntensity={0.14}
-        />
-      </mesh>
+      {/* Rich multi-tier architectural crown entablature, frieze band, and year-specific trim */}
+      <CrownEntablature theme={theme} crownWoodColor={crownWoodColor} />
 
       {/* 3D Architectural Corner & Edge Pilasters */}
       {(
@@ -474,13 +455,13 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
         ] as [number, number][]
       ).map(([px, pz], idx) => (
         <group key={`pilaster-${idx}`} position={[px, 0, pz]}>
-          <mesh position={[0, SIZE / 2, 0]} {...noRaycast}>
-            <boxGeometry args={[0.095, SIZE - 0.12, 0.095]} />
+          <mesh position={[0, (SIZE - 0.36) / 2, 0]} {...noRaycast}>
+            <boxGeometry args={[0.095, SIZE - 0.38, 0.095]} />
             <meshStandardMaterial color={pilasterColor} roughness={0.55} metalness={0.08} />
           </mesh>
-          <mesh position={[0, SIZE - 0.16, 0]} {...noRaycast}>
-            <boxGeometry args={[0.118, 0.05, 0.118]} />
-            <meshStandardMaterial color={theme.trim} metalness={0.75} roughness={0.26} />
+          <mesh position={[0, SIZE - 0.39, 0]} {...noRaycast}>
+            <boxGeometry args={[0.125, 0.055, 0.125]} />
+            <meshStandardMaterial color={theme.trim} metalness={0.78} roughness={0.25} />
           </mesh>
           <mesh position={[0, 0.11, 0]} {...noRaycast}>
             <boxGeometry args={[0.118, 0.16, 0.118]} />
@@ -491,17 +472,187 @@ function RoomShell({ theme }: { theme: RoomTheme }) {
 
       {/* Row of small gallery track spotlights along the top of BOTH back walls */}
       <GalleryTrackRail
-        position={[0, SIZE - 0.21, -half + 0.14]}
+        position={[0, SIZE - 0.4, -half + 0.17]}
         rotation={[0, 0, 0]}
         metalColor={trackMetal}
         bulbColor={spotBulbColor}
       />
       <GalleryTrackRail
-        position={[-half + 0.14, SIZE - 0.21, 0]}
+        position={[-half + 0.17, SIZE - 0.4, 0]}
         rotation={[0, Math.PI / 2, 0]}
         metalColor={trackMetal}
         bulbColor={spotBulbColor}
       />
+    </group>
+  );
+}
+
+/**
+ * Multi-tier architectural wall-top entablature along both back walls:
+ * stepped cornice + recessed frieze band + lower architrave + year-specific accents
+ * (gold dentils for 2024, cream dentils & bronze trim for 2025, brushed metal &
+ * emissive shadow-cove light strip for 2026 — zero real Three.js lights).
+ */
+function CrownEntablature({ theme, crownWoodColor }: { theme: RoomTheme; crownWoodColor: string }) {
+  const half = SIZE / 2;
+  const noRaycast = { raycast: () => null } as const;
+  const dentilRef = useRef<InstancedMesh>(null);
+  const perWall = 14;
+  const totalDentils = perWall * 2;
+  const showDentils = theme.style === "grand" || theme.style === "classic";
+
+  useLayoutEffect(() => {
+    const mesh = dentilRef.current;
+    if (!mesh || !showDentils) return;
+    const dummy = new Object3D();
+    const span = SIZE - 0.34;
+    let idx = 0;
+    // Back wall (-Z) dentil course
+    for (let i = 0; i < perWall; i += 1) {
+      const t = (i + 0.5) / perWall - 0.5;
+      dummy.position.set(t * span, SIZE - 0.195, -half + 0.088);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
+    }
+    // Left wall (-X) dentil course
+    for (let i = 0; i < perWall; i += 1) {
+      const t = (i + 0.5) / perWall - 0.5;
+      dummy.position.set(-half + 0.088, SIZE - 0.195, t * span);
+      dummy.rotation.set(0, Math.PI / 2, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [half, showDentils]);
+
+  const friezeColor =
+    theme.style === "grand"
+      ? "#2a080f"
+      : theme.style === "classic"
+        ? "#182339"
+        : "#0d0f14";
+  const upperAccent =
+    theme.style === "grand"
+      ? "#e2be56"
+      : theme.style === "classic"
+        ? "#e4dac4"
+        : "#9aa5b6";
+  const lowerAccent =
+    theme.style === "grand"
+      ? "#d5ad40"
+      : theme.style === "classic"
+        ? "#c39c52"
+        : "#8f9aad";
+  const upperMetal = theme.style === "classic" ? 0.14 : 0.84;
+  const upperRough = theme.style === "classic" ? 0.42 : 0.22;
+  const dentilColor = theme.style === "grand" ? "#e2be58" : "#e6dcc7";
+
+  return (
+    <group>
+      {/* Tier 1: Wide projecting upper cornice fascia */}
+      <mesh position={[0, SIZE - 0.09, -half + 0.072]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.04, 0.072, 0.132]} />
+        <meshStandardMaterial color={crownWoodColor} roughness={0.44} metalness={0.14} />
+      </mesh>
+      <mesh position={[-half + 0.072, SIZE - 0.09, 0]} {...noRaycast}>
+        <boxGeometry args={[0.132, 0.072, SIZE - 0.04]} />
+        <meshStandardMaterial color={crownWoodColor} roughness={0.44} metalness={0.14} />
+      </mesh>
+
+      {/* Tier 2: Upper metallic/cream cornice step fillet */}
+      <mesh position={[0, SIZE - 0.142, -half + 0.068]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.06, 0.032, 0.112]} />
+        <meshStandardMaterial
+          color={upperAccent}
+          metalness={upperMetal}
+          roughness={upperRough}
+          emissive={upperAccent}
+          emissiveIntensity={theme.style === "grand" ? 0.2 : 0.14}
+        />
+      </mesh>
+      <mesh position={[-half + 0.068, SIZE - 0.142, 0]} {...noRaycast}>
+        <boxGeometry args={[0.112, 0.032, SIZE - 0.06]} />
+        <meshStandardMaterial
+          color={upperAccent}
+          metalness={upperMetal}
+          roughness={upperRough}
+          emissive={upperAccent}
+          emissiveIntensity={theme.style === "grand" ? 0.2 : 0.14}
+        />
+      </mesh>
+
+      {/* Tier 3: Recessed architectural frieze band */}
+      <mesh position={[0, SIZE - 0.255, -half + 0.036]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.06, 0.165, 0.052]} />
+        <meshStandardMaterial color={friezeColor} roughness={0.56} metalness={0.1} />
+      </mesh>
+      <mesh position={[-half + 0.036, SIZE - 0.255, 0]} {...noRaycast}>
+        <boxGeometry args={[0.052, 0.165, SIZE - 0.06]} />
+        <meshStandardMaterial color={friezeColor} roughness={0.56} metalness={0.1} />
+      </mesh>
+
+      {/* Dentil moulding course (single instancedMesh draw call for 2024 gold / 2025 cream) */}
+      {showDentils ? (
+        <instancedMesh ref={dentilRef} args={[undefined, undefined, totalDentils]} {...noRaycast}>
+          <boxGeometry args={[0.088, 0.052, 0.058]} />
+          <meshStandardMaterial
+            color={dentilColor}
+            metalness={theme.style === "grand" ? 0.85 : 0.12}
+            roughness={theme.style === "grand" ? 0.22 : 0.42}
+            emissive={dentilColor}
+            emissiveIntensity={theme.style === "grand" ? 0.22 : 0.14}
+          />
+        </instancedMesh>
+      ) : (
+        /* 2026 Modern: recessed warm-cool architectural cove light strip (emissive only, no Three.js light) */
+        <>
+          <mesh position={[0, SIZE - 0.205, -half + 0.068]} {...noRaycast}>
+            <boxGeometry args={[SIZE - 0.14, 0.022, 0.034]} />
+            <meshStandardMaterial
+              color="#eef4ff"
+              emissive="#dce8ff"
+              emissiveIntensity={1.15}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[-half + 0.068, SIZE - 0.205, 0]} {...noRaycast}>
+            <boxGeometry args={[0.034, 0.022, SIZE - 0.14]} />
+            <meshStandardMaterial
+              color="#eef4ff"
+              emissive="#dce8ff"
+              emissiveIntensity={1.15}
+              toneMapped={false}
+            />
+          </mesh>
+        </>
+      )}
+
+      {/* Tier 4: Lower architrave / picture-rail moulding capping the frieze */}
+      <mesh position={[0, SIZE - 0.348, -half + 0.056]} {...noRaycast}>
+        <boxGeometry args={[SIZE - 0.06, 0.034, 0.088]} />
+        <meshStandardMaterial
+          color={lowerAccent}
+          metalness={0.8}
+          roughness={0.24}
+          emissive={lowerAccent}
+          emissiveIntensity={0.16}
+        />
+      </mesh>
+      <mesh position={[-half + 0.056, SIZE - 0.348, 0]} {...noRaycast}>
+        <boxGeometry args={[0.088, 0.034, SIZE - 0.06]} />
+        <meshStandardMaterial
+          color={lowerAccent}
+          metalness={0.8}
+          roughness={0.24}
+          emissive={lowerAccent}
+          emissiveIntensity={0.16}
+        />
+      </mesh>
     </group>
   );
 }

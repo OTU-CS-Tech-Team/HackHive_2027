@@ -342,12 +342,13 @@ export function createWallTexture(style: Style): CanvasTexture | null {
     }
   }
 
-  // Top crown-moulding shadow + bottom baseboard contact AO gradient baked into wall
-  const topShadow = ctx.createLinearGradient(0, 0, 0, 46);
-  topShadow.addColorStop(0, "rgba(0, 0, 0, 0.55)");
+  // Top crown-entablature drop shadow + bottom baseboard contact AO gradient baked into wall
+  const topShadow = ctx.createLinearGradient(0, 0, 0, 74);
+  topShadow.addColorStop(0, "rgba(0, 0, 0, 0.65)");
+  topShadow.addColorStop(0.55, "rgba(0, 0, 0, 0.24)");
   topShadow.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = topShadow;
-  ctx.fillRect(0, 0, size, 46);
+  ctx.fillRect(0, 0, size, 74);
 
   const botShadow = ctx.createLinearGradient(0, size - 44, 0, size);
   botShadow.addColorStop(0, "rgba(0, 0, 0, 0)");
