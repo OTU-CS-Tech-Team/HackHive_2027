@@ -110,7 +110,7 @@ export const MUSEUM_MODEL_CREDITS: ModelCredit[] = [
     notes: "Drawn in code for silhouette clarity; GLBs removed.",
   },
   {
-    name: "Glass cases + neon light strips (2026)",
+    name: "Glass cases + neon light strips + pedestal sculptures (2024/2026)",
     author: "HackHive (coded)",
     licence: "n/a — coded stand-in",
     status: "coded-fallback",

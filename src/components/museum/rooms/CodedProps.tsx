@@ -3,11 +3,18 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CanvasTexture,
+  CatmullRomCurve3,
   DoubleSide,
+  ExtrudeGeometry,
+  LatheGeometry,
   LinearFilter,
   LinearMipmapLinearFilter,
+  Shape,
   SRGBColorSpace,
   TextureLoader,
+  TubeGeometry,
+  Vector2,
+  Vector3,
   type Texture,
 } from "three";
 import { GlbProp } from "./gltf";
@@ -132,6 +139,239 @@ export function Bust({ theme, position }: { theme: RoomTheme; position: Vec3 }) 
       <mesh position={[0, 1.42, 0]}>
         <cylinderGeometry args={[0.02, 0.08, 0.06, 6]} />
         <meshStandardMaterial {...mat(theme.trim, { metalness: 0.5 })} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * 2024 Grand Hall pedestal statue — neoclassical ivory-marble winged figure
+ * standing on a stepped dark oxblood-stone plinth with metallic gold trim.
+ */
+export function GrandStatue({
+  theme,
+  position,
+  rotation,
+}: {
+  theme: RoomTheme;
+  position: Vec3;
+  rotation?: Vec3;
+}) {
+  const { bodyGeo, wingGeo } = useMemo(() => {
+    const profile = [
+      new Vector2(0.0, 0.0),
+      new Vector2(0.145, 0.0),
+      new Vector2(0.145, 0.042),
+      new Vector2(0.116, 0.06),
+      new Vector2(0.13, 0.13),
+      new Vector2(0.108, 0.25),
+      new Vector2(0.095, 0.34),
+      new Vector2(0.072, 0.42),
+      new Vector2(0.092, 0.49),
+      new Vector2(0.132, 0.565),
+      new Vector2(0.102, 0.615),
+      new Vector2(0.042, 0.64),
+      new Vector2(0.036, 0.685),
+      new Vector2(0.0, 0.69),
+    ];
+    const body = new LatheGeometry(profile, 24);
+    body.computeVertexNormals();
+
+    // Swept neoclassical feathered wing profile (broad upper arch tapering gracefully down)
+    const shape = new Shape();
+    shape.moveTo(0, 0.02);
+    shape.bezierCurveTo(0.1, 0.14, 0.26, 0.26, 0.34, 0.28);
+    shape.bezierCurveTo(0.37, 0.25, 0.32, 0.14, 0.27, 0.04);
+    shape.bezierCurveTo(0.22, -0.06, 0.17, -0.15, 0.12, -0.2);
+    shape.bezierCurveTo(0.08, -0.16, 0.04, -0.08, 0, -0.03);
+    shape.closePath();
+
+    const wing = new ExtrudeGeometry(shape, {
+      depth: 0.026,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 12,
+    });
+    wing.computeVertexNormals();
+    return { bodyGeo: body, wingGeo: wing };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      bodyGeo.dispose();
+      wingGeo.dispose();
+    };
+  }, [bodyGeo, wingGeo]);
+
+  const pedBaseY = 0.56;
+  return (
+    <group position={position} rotation={rotation}>
+      {/* Stepped dark-burgundy architectural pedestal with gold mouldings */}
+      <mesh position={[0, 0.042, 0]}>
+        <boxGeometry args={[0.48, 0.084, 0.48]} />
+        <meshStandardMaterial color="#1d1115" roughness={0.44} metalness={0.14} />
+      </mesh>
+      <mesh position={[0, 0.096, 0]}>
+        <boxGeometry args={[0.42, 0.024, 0.42]} />
+        <meshStandardMaterial color={theme.accent} metalness={0.84} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, 0.295, 0]}>
+        <boxGeometry args={[0.34, 0.375, 0.34]} />
+        <meshStandardMaterial color="#27161c" roughness={0.5} metalness={0.1} />
+      </mesh>
+      <mesh position={[0, 0.498, 0]}>
+        <boxGeometry args={[0.42, 0.03, 0.42]} />
+        <meshStandardMaterial color={theme.accent} metalness={0.86} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.538, 0]}>
+        <boxGeometry args={[0.46, 0.046, 0.46]} />
+        <meshStandardMaterial color="#1e1317" roughness={0.38} metalness={0.16} />
+      </mesh>
+
+      {/* Draped neoclassical ivory marble figure */}
+      <group position={[0, pedBaseY, 0]}>
+        <mesh geometry={bodyGeo}>
+          <meshPhysicalMaterial
+            color="#e8dfd0"
+            roughness={0.36}
+            metalness={0.02}
+            clearcoat={0.26}
+            clearcoatRoughness={0.34}
+            emissive="#453b2e"
+            emissiveIntensity={0.1}
+          />
+        </mesh>
+        {/* Diagonal classical toga drapery fold across torso */}
+        <mesh position={[0, 0.49, 0.015]} rotation={[0.16, 0.12, 0.58]}>
+          <torusGeometry args={[0.105, 0.022, 10, 22]} />
+          <meshPhysicalMaterial
+            color="#dfd5c4"
+            roughness={0.4}
+            metalness={0.02}
+            clearcoat={0.2}
+            emissive="#3f362a"
+            emissiveIntensity={0.09}
+          />
+        </mesh>
+        {/* Sculpted classical head */}
+        <mesh position={[0, 0.74, 0.012]} scale={[0.9, 1.15, 0.94]}>
+          <sphereGeometry args={[0.064, 16, 12]} />
+          <meshPhysicalMaterial
+            color="#ece3d4"
+            roughness={0.34}
+            metalness={0.02}
+            clearcoat={0.26}
+            clearcoatRoughness={0.34}
+            emissive="#483e31"
+            emissiveIntensity={0.1}
+          />
+        </mesh>
+        {/* Sweeping neoclassical marble wings arched gracefully behind shoulders */}
+        <mesh geometry={wingGeo} position={[0.055, 0.52, -0.05]} rotation={[-0.14, -0.58, 0.08]}>
+          <meshPhysicalMaterial
+            color="#e5dccd"
+            roughness={0.38}
+            metalness={0.02}
+            clearcoat={0.22}
+            clearcoatRoughness={0.36}
+            emissive="#42382c"
+            emissiveIntensity={0.09}
+          />
+        </mesh>
+        <mesh
+          geometry={wingGeo}
+          position={[-0.055, 0.52, -0.05]}
+          rotation={[-0.14, 0.58, -0.08]}
+          scale={[-1, 1, 1]}
+        >
+          <meshPhysicalMaterial
+            color="#e5dccd"
+            roughness={0.38}
+            metalness={0.02}
+            clearcoat={0.22}
+            clearcoatRoughness={0.36}
+            emissive="#42382c"
+            emissiveIntensity={0.09}
+          />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * 2026 Modern Gallery pedestal sculpture — vertical twisting alabaster-silver
+ * Mobius loop rising from a matte obsidian plinth with recessed metallic reveal.
+ */
+export function ModernSculpture({
+  position,
+  rotation,
+}: {
+  position: Vec3;
+  rotation?: Vec3;
+}) {
+  const ribbonGeo = useMemo(() => {
+    const pts: Vector3[] = [];
+    const steps = 56;
+    for (let i = 0; i < steps; i += 1) {
+      const t = (i / steps) * Math.PI * 2;
+      // Sculptural figure-8 vertical twist (lemniscate helix) rising cleanly off the plinth
+      const x = Math.sin(2 * t) * 0.135;
+      const y = 0.38 + Math.sin(t) * 0.34;
+      const z = Math.cos(t) * 0.105;
+      pts.push(new Vector3(x, y, z));
+    }
+    const curve = new CatmullRomCurve3(pts, true, "centripetal");
+    const tube = new TubeGeometry(curve, 72, 0.042, 14, true);
+    tube.computeVertexNormals();
+    return tube;
+  }, []);
+
+  useEffect(() => () => ribbonGeo.dispose(), [ribbonGeo]);
+
+  return (
+    <group position={position} rotation={rotation}>
+      {/* Matte charcoal monolith pedestal with base bezel + recessed brushed-metal shadow reveal */}
+      <mesh position={[0, 0.014, 0]}>
+        <boxGeometry args={[0.42, 0.028, 0.42]} />
+        <meshStandardMaterial color="#4e5668" metalness={0.74} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.23, 0]}>
+        <boxGeometry args={[0.38, 0.42, 0.38]} />
+        <meshStandardMaterial color="#171920" roughness={0.42} metalness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.458, 0]}>
+        <boxGeometry args={[0.34, 0.036, 0.34]} />
+        <meshStandardMaterial
+          color="#a3b0c4"
+          metalness={0.86}
+          roughness={0.22}
+          emissive="#586986"
+          emissiveIntensity={0.22}
+        />
+      </mesh>
+      <mesh position={[0, 0.498, 0]}>
+        <boxGeometry args={[0.4, 0.044, 0.4]} />
+        <meshStandardMaterial color="#20242e" roughness={0.32} metalness={0.28} />
+      </mesh>
+
+      {/* Brushed steel mounting collar + soaring figure-8 twisted ribbon sculpture */}
+      <mesh position={[0, 0.542, 0]}>
+        <cylinderGeometry args={[0.095, 0.115, 0.045, 18]} />
+        <meshStandardMaterial color="#7d8696" metalness={0.82} roughness={0.24} />
+      </mesh>
+      <mesh geometry={ribbonGeo} position={[0, 0.535, 0]}>
+        <meshPhysicalMaterial
+          color="#e4e9f2"
+          metalness={0.38}
+          roughness={0.18}
+          clearcoat={0.85}
+          clearcoatRoughness={0.12}
+          emissive="#6d7e99"
+          emissiveIntensity={0.16}
+        />
       </mesh>
     </group>
   );

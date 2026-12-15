@@ -20,4 +20,4 @@ frame-2026-alt.glb - https://poly.pizza/m/89xZIizrRZ0 - Jarlan Perez - CC-BY —
 bench-2.glb - https://poly.pizza/m/6d92UYCIC1 - Kay Lousberg - CC0 — unused (bench-1 only)
 
 Coded stand-ins (not downloaded / Sketchfab login):
-2024 arch, 2025 wall banners, glass cases + neon light strips for 2026
+2024 arch & pedestal winged statue, 2025 wall banners, 2026 glass cases + neon light strips & pedestal twisted sculpture

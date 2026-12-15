@@ -16,6 +16,8 @@ import {
   FramedPainting,
   GlassCase,
   GlowBeam,
+  GrandStatue,
+  ModernSculpture,
   Pedestal,
 } from "./CodedProps";
 import {
@@ -573,6 +575,12 @@ function PropContactShadows({ compact, style }: { compact: boolean; style: RoomT
         <planeGeometry args={[0.78, 0.78]} />
         <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
       </mesh>
+      {style === "grand" ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.2, 0.008, 0.38]} {...noRaycast}>
+          <planeGeometry args={[0.82, 0.82]} />
+          <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
+        </mesh>
+      ) : null}
       {style === "modern" ? (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.88, 0.008, 0.04]} {...noRaycast}>
@@ -581,6 +589,10 @@ function PropContactShadows({ compact, style }: { compact: boolean; style: RoomT
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.88, 0.008, -0.06]} {...noRaycast}>
             <planeGeometry args={[0.86, 0.72]} />
+            <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.08, 0.008, 1.04]} {...noRaycast}>
+            <planeGeometry args={[0.76, 0.76]} />
             <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
           </mesh>
         </>
@@ -595,6 +607,7 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
       {/* Centered on back wall (−Z) between the two flanking paintings */}
       <Arch theme={theme} position={[0, 0, -1.44]} />
       <Trophy theme={theme} position={[0.04, 0, -0.1]} />
+      <GrandStatue theme={theme} position={[1.2, 0, 0.38]} rotation={[0, Math.PI / 4, 0]} />
       <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
       <Chandelier theme={theme} position={[-1.08, 3.04, -1.08]} />
       <GlowBeam color="#ffd894" position={[0.04, 1.72, -0.1]} opacity={lifted ? 0.22 : 0.13} />
@@ -623,6 +636,7 @@ function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: bo
       <TrackLights theme={theme} compact={compact} />
       <GlassCase theme={theme} position={[0.88, 0, 0.04]} />
       <GlassCase theme={theme} position={[-0.88, 0, -0.06]} />
+      <ModernSculpture position={[1.08, 0, 1.04]} rotation={[0, Math.PI / 4, 0]} />
       <Pedestal color="#22252e" height={0.66} radius={0.25} position={[0.04, 0, -0.14]} />
       <mesh position={[0.04, 0.99, -0.14]}>
         <sphereGeometry args={[0.32, 24, 18]} />
