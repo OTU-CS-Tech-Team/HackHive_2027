@@ -26,7 +26,12 @@ import {
   wallPropBands,
 } from "../src/components/museum/year-room/wallOccupancy";
 import type { HackHiveProject } from "../src/types/hackhive";
-import type { ArchiveYear } from "../src/components/museum/year-room/themes";
+import {
+  GALLERY_Y_MAX,
+  GALLERY_Y_MIN,
+  WALL_HEIGHT,
+  type ArchiveYear,
+} from "../src/components/museum/year-room/themes";
 
 const sample = (overrides: Partial<HackHiveProject> = {}): HackHiveProject => ({
   id: "demo",
@@ -169,6 +174,17 @@ describe("computeCameraFit", () => {
   });
 });
 
+describe("taller year-room walls", () => {
+  it("keeps walls ~1.5× the old squat height with a raised gallery band", () => {
+    // Prior WALL_HEIGHT was 3.8; rooms must no longer read as squat cubes.
+    expect(WALL_HEIGHT).toBeGreaterThanOrEqual(5.3);
+    expect(WALL_HEIGHT).toBeLessThanOrEqual(6.1);
+    expect(GALLERY_Y_MIN).toBeGreaterThan(1.2);
+    expect(GALLERY_Y_MAX).toBeLessThan(WALL_HEIGHT);
+    expect(GALLERY_Y_MAX - GALLERY_Y_MIN).toBeGreaterThan(3.5);
+  });
+});
+
 describe("paintingSlotsFor", () => {
   it("keeps both walls flush, even, and evenly spaced in 2024", () => {
     const projects = Array.from({ length: 6 }, (_, i) => sample({ id: `p${i}`, title: `P${i}` }));
@@ -181,6 +197,8 @@ describe("paintingSlotsFor", () => {
       expect(slot.position[0]).toBeLessThan(0.15);
       expect(slot.position[2]).toBeGreaterThan(0.6);
       expect(slot.position[1]).toBeCloseTo(left[0].position[1], 5);
+      // Raised onto the taller gallery band (was ~2.36 before the wall lift).
+      expect(slot.position[1]).toBeGreaterThan(3.0);
       // Hero size: roughly 2× prior area (≥ ~1.7 tall for portrait).
       expect(slot.height).toBeGreaterThan(1.7);
     }
