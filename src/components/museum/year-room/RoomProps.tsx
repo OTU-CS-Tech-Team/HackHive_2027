@@ -412,13 +412,13 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {/* 2024 — strong centrepiece trophy */}
       {theme.year === 2024 && (
         <group position={[cx, 0, cz]}>
-          <Pedestal height={1.55} width={1.2} marble="#ddd5c8" />
-          <PropModel src={PROP.trophy} position={[0, 1.65, 0]} scale={1.15} />
+          <Pedestal height={1.78} width={1.38} marble="#ddd5c8" />
+          <PropModel src={PROP.trophy} position={[0, 1.88, 0]} scale={1.32} />
           {!lite && (
             <>
-              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 0.4, 0]} scale={1.6} color={theme.rope} />
-              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 2.1, 0]} scale={1.6} color={theme.rope} />
-              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 3.8, 0]} scale={1.6} color={theme.rope} />
+              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 0.4, 0]} scale={1.85} color={theme.rope} />
+              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 2.1, 0]} scale={1.85} color={theme.rope} />
+              <PropModel src={PROP.rope} position={[0, 0, 0]} rotation={[0, 3.8, 0]} scale={1.85} color={theme.rope} />
             </>
           )}
         </group>
@@ -427,18 +427,18 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {/* 2025 — bust centrepiece + denser side props */}
       {theme.year === 2025 && (
         <group position={[ROOM_SIZE * 0.4, 0, ROOM_SIZE * 0.4]}>
-          <Pedestal height={1.45} width={0.95} marble="#efe8dc" />
-          <PropModel src={PROP.bust} position={[0, 1.5, 0]} scale={1.25} />
+          <Pedestal height={1.65} width={1.1} marble="#efe8dc" />
+          <PropModel src={PROP.bust} position={[0, 1.72, 0]} scale={1.45} />
           {!lite && (
             <>
               <PropModel
                 src={PROP.rope}
                 position={[0.2, 0, -1.65]}
                 rotation={[0, Math.PI / 2, 0]}
-                scale={1.35}
+                scale={1.55}
                 color="#1a1a1a"
               />
-              <PropModel src={PROP.rope} position={[-1.6, 0, 0.2]} scale={1.35} color="#1a1a1a" />
+              <PropModel src={PROP.rope} position={[-1.6, 0, 0.2]} scale={1.55} color="#1a1a1a" />
             </>
           )}
         </group>
@@ -447,9 +447,9 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {/* 2026 — large armillary centrepiece */}
       {theme.year === 2026 && (
         <group position={[cx, 0, cz]}>
-          <TechPedestal height={1.35} width={1.35} />
-          <group position={[0, 1.75, 0]}>
-            <SoftArmillary color="#e8c878" scale={3.05} />
+          <TechPedestal height={1.55} width={1.55} />
+          <group position={[0, 2.0, 0]}>
+            <SoftArmillary color="#e8c878" scale={3.5} />
           </group>
         </group>
       )}
@@ -462,7 +462,7 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
             : [ROOM_SIZE * 0.55, 0, ROOM_SIZE * 0.82]
         }
         rotation={[0, -0.35, 0]}
-        scale={theme.year === 2026 ? 1.75 : theme.year === 2025 ? 1.3 : 1.25}
+        scale={theme.year === 2026 ? 2.0 : theme.year === 2025 ? 1.5 : 1.45}
         color={theme.year === 2024 ? theme.fabric : theme.year === 2026 ? "#3a3a42" : "#151515"}
         metalness={theme.year === 2026 ? 0.55 : undefined}
         roughness={theme.year === 2026 ? 0.32 : undefined}
@@ -470,33 +470,33 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
       {!lite && (
         <>
-          <PropModel src={PROP.plant} position={[1.15, 0, ROOM_SIZE * 0.14]} scale={1.15} />
-          <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.86, 0, ROOM_SIZE * 0.86]} scale={1.1} />
+          <PropModel src={PROP.plant} position={[1.15, 0, ROOM_SIZE * 0.14]} scale={1.35} />
+          <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.86, 0, ROOM_SIZE * 0.86]} scale={1.3} />
         </>
       )}
-      {lite && <PropModel src={PROP.plant2} position={[1.15, 0, ROOM_SIZE * 0.16]} scale={1.0} />}
+      {lite && <PropModel src={PROP.plant2} position={[1.15, 0, ROOM_SIZE * 0.16]} scale={1.15} />}
 
       {theme.year === 2024 && (
         <>
           {!lite && (
             <>
               <group position={[ROOM_SIZE * 0.78, 0, 2.1]}>
-                <Pedestal height={1.35} width={0.72} marble="#efe8dc" />
+                <Pedestal height={1.55} width={0.82} marble="#efe8dc" />
                 <PropModel
                   src={PROP.bust}
-                  position={[0, 1.4, 0]}
-                  scale={1.15}
+                  position={[0, 1.6, 0]}
+                  scale={1.3}
                   color="#d8d0c4"
                   metalness={0.12}
                   roughness={0.55}
                 />
               </group>
               <group position={[2.1, 0, ROOM_SIZE * 0.72]}>
-                <Pedestal height={1.25} width={0.68} marble="#e8e0d4" />
+                <Pedestal height={1.45} width={0.78} marble="#e8e0d4" />
                 <PropModel
                   src={PROP.sculpture}
-                  position={[0, 1.3, 0]}
-                  scale={0.95}
+                  position={[0, 1.5, 0]}
+                  scale={1.1}
                   color="#c9a45c"
                   metalness={0.7}
                   roughness={0.3}
@@ -527,35 +527,35 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
       {theme.year === 2025 && !lite && (
         <>
           <group position={[ROOM_SIZE * 0.78, 0, 2.0]}>
-            <Pedestal height={1.15} width={0.65} marble="#efe8dc" />
+            <Pedestal height={1.35} width={0.75} marble="#efe8dc" />
             <PropModel
               src={PROP.sculpture}
-              position={[0, 1.2, 0]}
-              scale={0.95}
+              position={[0, 1.4, 0]}
+              scale={1.1}
               color="#b8953a"
               metalness={0.72}
               roughness={0.32}
             />
           </group>
           <group position={[2.0, 0, ROOM_SIZE * 0.68]}>
-            <Pedestal height={1.05} width={0.6} marble="#e8e4dc" />
+            <Pedestal height={1.2} width={0.7} marble="#e8e4dc" />
             <PropModel
               src={PROP.sculpture}
-              position={[0, 1.1, 0]}
-              scale={0.85}
+              position={[0, 1.25, 0]}
+              scale={1.0}
               color="#d8d0c4"
               metalness={0.2}
               roughness={0.5}
             />
           </group>
           <group position={[ROOM_SIZE * 0.68, 0, ROOM_SIZE * 0.28]}>
-            <Pedestal height={0.65} width={0.9} marble="#1a1a1a" collar="#888888" />
-            <mesh position={[0, 0.72, 0]}>
-              <boxGeometry args={[0.45, 0.1, 0.28]} />
+            <Pedestal height={0.75} width={1.05} marble="#1a1a1a" collar="#888888" />
+            <mesh position={[0, 0.82, 0]}>
+              <boxGeometry args={[0.52, 0.12, 0.32]} />
               <meshStandardMaterial color="#c9a45c" metalness={0.75} roughness={0.3} />
             </mesh>
           </group>
-          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.22, 0, ROOM_SIZE * 0.82]} scale={1.25} />
+          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.22, 0, ROOM_SIZE * 0.82]} scale={1.45} />
         </>
       )}
 
@@ -566,22 +566,22 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
 
           {/* Pull props toward the centre so the floor reads curated, not empty. */}
           <group position={[ROOM_SIZE * 0.58, 0, 2.55]}>
-            <TechPedestal height={1.45} width={0.55} />
+            <TechPedestal height={1.65} width={0.62} />
             <PropModel
               src={PROP.sculpture}
-              position={[0, 1.52, 0]}
-              scale={1.15}
+              position={[0, 1.72, 0]}
+              scale={1.3}
               color="#e8e4dc"
               metalness={0.25}
               roughness={0.4}
             />
           </group>
           <group position={[2.55, 0, ROOM_SIZE * 0.55]}>
-            <TechPedestal height={1.35} width={0.52} />
+            <TechPedestal height={1.55} width={0.6} />
             <PropModel
               src={PROP.bust}
-              position={[0, 1.4, 0]}
-              scale={1.1}
+              position={[0, 1.6, 0]}
+              scale={1.25}
               color="#d0d0d4"
               metalness={0.2}
               roughness={0.45}
@@ -589,11 +589,11 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
           </group>
           {!lite && (
             <group position={[ROOM_SIZE * 0.38, 0, ROOM_SIZE * 0.68]}>
-              <TechPedestal height={1.2} width={0.48} />
+              <TechPedestal height={1.35} width={0.55} />
               <PropModel
                 src={PROP.sculpture}
-                position={[0, 1.25, 0]}
-                scale={0.9}
+                position={[0, 1.4, 0]}
+                scale={1.05}
                 color="#c0c4c8"
                 metalness={0.55}
                 roughness={0.28}
@@ -602,37 +602,37 @@ function RoomPropsContent({ theme, lite }: { theme: YearTheme; lite: boolean }) 
           )}
 
           <group position={[ROOM_SIZE * 0.68, 0, ROOM_SIZE * 0.34]} rotation={[0, -0.2, 0]}>
-            <DisplayVitrine width={1.45} depth={0.78} height={0.62}>
-              <group position={[0, 0.18, 0]} scale={1.35}>
+            <DisplayVitrine width={1.65} depth={0.9} height={0.72}>
+              <group position={[0, 0.2, 0]} scale={1.5}>
                 <CaseObject variant="ring" />
               </group>
-              <group position={[0.34, 0.16, 0.06]} scale={1.4}>
+              <group position={[0.38, 0.18, 0.06]} scale={1.55}>
                 <CaseObject variant="orb" />
               </group>
-              <group position={[-0.34, 0.16, -0.05]} scale={1.35}>
+              <group position={[-0.38, 0.18, -0.05]} scale={1.5}>
                 <CaseObject variant="bar" />
               </group>
             </DisplayVitrine>
           </group>
           <group position={[ROOM_SIZE * 0.78, 0, ROOM_SIZE * 0.55]} rotation={[0, -0.15, 0]}>
-            <DisplayVitrine width={0.72} depth={0.72} height={1.05}>
-              <group position={[0, 0.4, 0]} scale={1.35}>
+            <DisplayVitrine width={0.82} depth={0.82} height={1.2}>
+              <group position={[0, 0.45, 0]} scale={1.5}>
                 <CaseObject variant="orb" />
               </group>
             </DisplayVitrine>
           </group>
           {!lite && (
             <group position={[ROOM_SIZE * 0.3, 0, ROOM_SIZE * 0.5]} rotation={[0, 0.35, 0]}>
-              <DisplayVitrine width={0.72} depth={0.72} height={1.25}>
-                <group position={[0, 0.52, 0]} scale={1.0}>
+              <DisplayVitrine width={0.82} depth={0.82} height={1.4}>
+                <group position={[0, 0.58, 0]} scale={1.15}>
                   <SoftArmillary color="#e8c878" />
                 </group>
               </DisplayVitrine>
             </group>
           )}
 
-          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.82, 0, ROOM_SIZE * 0.7]} scale={1.2} />
-          {!lite && <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.5, 0, ROOM_SIZE * 0.82]} scale={1.15} />}
+          <PropModel src={PROP.plant} position={[ROOM_SIZE * 0.82, 0, ROOM_SIZE * 0.7]} scale={1.4} />
+          {!lite && <PropModel src={PROP.plant2} position={[ROOM_SIZE * 0.5, 0, ROOM_SIZE * 0.82]} scale={1.35} />}
         </>
       )}
     </group>

@@ -178,7 +178,7 @@ describe("taller year-room walls", () => {
   it("keeps walls ~1.5× the old squat height with a raised gallery band", () => {
     // Prior WALL_HEIGHT was 3.8; rooms must no longer read as squat cubes.
     expect(WALL_HEIGHT).toBeGreaterThanOrEqual(5.3);
-    expect(WALL_HEIGHT).toBeLessThanOrEqual(6.1);
+    expect(WALL_HEIGHT).toBeLessThanOrEqual(6.5);
     expect(GALLERY_Y_MIN).toBeGreaterThan(1.2);
     expect(GALLERY_Y_MAX).toBeLessThan(WALL_HEIGHT);
     expect(GALLERY_Y_MAX - GALLERY_Y_MIN).toBeGreaterThan(3.5);

@@ -88,7 +88,8 @@ function fovForAspect(aspect: number) {
 }
 
 function heightFactorForAspect(aspect: number) {
-  return aspect < 0.85 ? 0.78 : 0.7;
+  // Slightly higher camera so taller walls read in the isometric view.
+  return aspect < 0.85 ? 0.84 : 0.76;
 }
 
 function isometricPose(
@@ -154,8 +155,8 @@ export function computeCameraFit(
   const safeAspect = Math.max(0.45, Math.min(aspect || 1, 2.6));
   const fov = fovForAspect(safeAspect);
   const heightFactor = heightFactorForAspect(safeAspect);
-  // ~12% NDC inset so wall ends and the front corner keep comfortable padding.
-  const marginNdc = opts?.marginNdc ?? 0.12;
+  // ~9% NDC inset — tight enough that taller walls fill the frame without looking tiny.
+  const marginNdc = opts?.marginNdc ?? 0.09;
   const target = opts?.target ?? ([...ROOM_CENTER] as [number, number, number]);
 
   let lo = 4;

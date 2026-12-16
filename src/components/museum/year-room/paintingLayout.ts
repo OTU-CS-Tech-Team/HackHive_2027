@@ -41,12 +41,13 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   const count = projects.length;
 
   // Leave room for picture light (~0.18) and name plaque (~0.32) outside the canvas.
-  const maxCanvasH = GALLERY_Y_MAX - GALLERY_Y_MIN - 0.48;
-  // Hero sizes: portrait ~2.15 tall, landscape ~1.65 tall (~2–2.5×+ prior area).
-  let height = Math.min(maxCanvasH, landscape ? 1.65 : 2.15);
+  const maxCanvasH = GALLERY_Y_MAX - GALLERY_Y_MIN - 0.55;
+  // Hero sizes with breathing room under the crown (not jammed to the top trim).
+  let height = Math.min(maxCanvasH, landscape ? 1.55 : 1.95);
   let width = landscape ? height * 1.52 : height * 0.8;
 
-  const gapTarget = count >= 5 ? 0.3 : count === 4 ? 0.34 : 0.4;
+  // Prefer even spacing — slightly wider gaps so paintings don't feel packed.
+  const gapTarget = count >= 5 ? 0.36 : count === 4 ? 0.42 : 0.5;
   const start = paintingMarginNear(year, wall);
   const end = ROOM_SIZE - paintingMarginFar(year, wall);
   const span = Math.max(0.5, end - start);
@@ -67,8 +68,8 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
 
   const used = count * width + (count - 1) * gap;
   const origin = start + (span - used) / 2;
-  // Center the canvas in the gallery band (plaque hangs below, light above).
-  const y = (GALLERY_Y_MIN + GALLERY_Y_MAX) / 2 + 0.06;
+  // Sit mid-wall: clear air above the crown and below toward the wainscot.
+  const y = (GALLERY_Y_MIN + GALLERY_Y_MAX) / 2 - 0.08;
   const inset = 0.1;
 
   return projects.map((project, index) => {
