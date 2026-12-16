@@ -1,5 +1,8 @@
 Downloaded from Poly Pizza (static.poly.pizza) on 2026-12-14. License as shown on each model page.
 
+Selection-screen wall art (classical PD paintings, not project screenshots):
+see `public/museum/paintings/classical/SOURCES.md` (Wikimedia Commons, 2026-12-16).
+
 Shipped (meshopt-compressed under this folder):
 trophy.glb - https://poly.pizza/m/fLy8KmmD1t - CreativeTrio - CC0 (2024)
 pedestal.glb - https://poly.pizza/m/n8ZvVFcJhl - Quaternius - CC0 (2024)
