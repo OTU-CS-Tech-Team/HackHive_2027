@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { PageStyle } from "@/components/PageStyle";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
 import { museumYearHref } from "./museumNav";
@@ -20,6 +21,83 @@ const ROOM_HEX_PERCENTS = computeRoomHexPercents(ROOM_WORLD);
 
 const MARQUEE = Array.from({ length: 16 }, () => "Hackhive Museum");
 
+/**
+ * Archive-only navbar: transparent bar that blends into the museum's top grey
+ * gradient. PageStyle toggles media="not all" on unmount so <Activity>-cached
+ * pages never leak these rules onto other routes.
+ */
+const MUSEUM_NAVBAR_CSS = `
+html [data-navbar-shell] {
+  background: transparent;
+  color: #f2f4f8;
+}
+html [data-navbar-shell]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -12px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(89, 89, 89, 0.92) 0%,
+    rgba(89, 89, 89, 0.55) 55%,
+    rgba(89, 89, 89, 0) 100%
+  );
+}
+html [data-navbar-shell] [data-plain-links] a {
+  color: #f4f6fa;
+}
+html [data-navbar-shell] [data-plain-links] a:hover {
+  color: #d1e933;
+}
+html [data-navbar-shell] :is(a, button, summary):focus-visible {
+  outline: 2px solid #d1e933;
+  outline-offset: 3px;
+}
+html [data-navbar-shell] [data-nav-cta] {
+  background: #d1e933;
+  color: #0a0a0c;
+}
+html [data-navbar-shell] [data-nav-cta]:hover {
+  background: #e4f56a;
+  color: #0a0a0c;
+}
+html [data-navbar-shell] [data-nav-logout] {
+  border-color: rgba(209, 233, 51, 0.45);
+  background: rgba(10, 10, 12, 0.35);
+  color: #f4f6fa;
+}
+html [data-navbar-shell] [data-nav-logout]:hover {
+  border-color: #d1e933;
+  background: rgba(209, 233, 51, 0.12);
+  color: #d1e933;
+}
+html [data-navbar-shell] [data-mobile-menu] > summary {
+  color: #f4f6fa;
+}
+html [data-navbar-shell] [data-mobile-menu] > summary:focus-visible {
+  outline-color: #d1e933;
+}
+html [data-navbar-shell] [data-mobile-page-navigation] {
+  border-right-color: rgba(209, 233, 51, 0.18);
+  background: #12141a;
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.45);
+}
+html [data-navbar-shell] [data-mobile-page-navigation] a {
+  color: #e8ecf4;
+}
+html [data-navbar-shell] [data-mobile-page-navigation] a:is(:hover, :focus-visible) {
+  background: rgba(209, 233, 51, 0.1);
+  color: #d1e933;
+}
+html [data-navbar-shell] [data-mobile-page-navigation] [role="group"] {
+  border-top-color: rgba(209, 233, 51, 0.16);
+}
+html [data-navbar-shell] [data-mobile-menu] > button {
+  background: rgba(0, 0, 0, 0.55);
+}
+`;
+
 export type ThreeRoomsScreenProps = {
   collections: ArchiveCollection[];
 };
@@ -36,6 +114,29 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
   const creditsId = useId();
   const marquee = useMemo(() => [...MARQUEE, ...MARQUEE], []);
 
+  // Clear sticky hover after bfcache restore / tab hide / leave so rooms never stay lifted.
+  useEffect(() => {
+    const clearHover = () => {
+      setHovered(null);
+      if (typeof document !== "undefined") document.body.style.cursor = "auto";
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) clearHover();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") clearHover();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", clearHover);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", clearHover);
+      clearHover();
+    };
+  }, []);
+
   return (
     <section
       className={styles.screen}
@@ -44,15 +145,25 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
       data-hovered-year={hovered ?? ""}
       suppressHydrationWarning
     >
-      <div className={styles.stage}>
-        <div className={`${styles.marquee} ${styles.marqueeTop}`} aria-hidden="true">
-          <div className={styles.marqueeTrack}>
-            {marquee.map((text, index) => (
-              <span key={`t-${index}`}>{text}</span>
-            ))}
-          </div>
-        </div>
+      <PageStyle css={MUSEUM_NAVBAR_CSS} />
 
+      {/* Full-bleed marquees (outside the 1600px stage) so ultrawide screens don't clip. */}
+      <div className={`${styles.marquee} ${styles.marqueeTop}`} aria-hidden="true">
+        <div className={styles.marqueeTrack}>
+          {marquee.map((text, index) => (
+            <span key={`t-${index}`}>{text}</span>
+          ))}
+        </div>
+      </div>
+      <div className={`${styles.marquee} ${styles.marqueeBottom}`} aria-hidden="true">
+        <div className={styles.marqueeTrack}>
+          {marquee.map((text, index) => (
+            <span key={`b-${index}`}>{text}</span>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.stage}>
         {/* Canvas / still sit in an inset that clears header + marquees */}
         <div className={styles.canvasArea}>
           {reducedMotion ? (
@@ -114,14 +225,6 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
         ) : null}
 
         <p className={styles.hint}>Choose a room to explore our HackHives</p>
-
-        <div className={`${styles.marquee} ${styles.marqueeBottom}`} aria-hidden="true">
-          <div className={styles.marqueeTrack}>
-            {marquee.map((text, index) => (
-              <span key={`b-${index}`}>{text}</span>
-            ))}
-          </div>
-        </div>
 
         <div className={styles.creditsWrap}>
           <button

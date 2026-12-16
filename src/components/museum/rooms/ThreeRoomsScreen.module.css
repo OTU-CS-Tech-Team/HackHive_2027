@@ -1,15 +1,28 @@
 .screen {
   --museum-lime: #d1e933;
   --museum-ink: #0a0a0c;
+  --museum-nav: 64px;
   --museum-chrome-top: clamp(28px, 3.6%, 36px);
   --museum-chrome-bottom: clamp(56px, 7.2%, 70px);
+  /* Image 1 vertical grey: ~rgb(89) under the navbar → ~rgb(26) mid → ~rgb(5) floor.
+     Flat (no cube pattern in Image 1 — horiz variance was 0). */
+  --museum-bg: linear-gradient(
+    180deg,
+    rgb(89, 89, 89) 0%,
+    rgb(42, 42, 42) 38%,
+    rgb(26, 26, 26) 58%,
+    rgb(5, 5, 5) 100%
+  );
   position: relative;
   z-index: 2;
   isolation: isolate;
+  box-sizing: border-box;
   width: 100%;
-  min-height: calc(100svh - 64px);
+  min-height: 100svh;
+  /* Own the navbar offset so the gradient runs full-bleed behind the transparent bar. */
+  padding-top: var(--museum-nav);
   overflow: hidden;
-  background: linear-gradient(180deg, #5a5a5a 0%, #1a1a1a 50%, #050505 100%);
+  background: var(--museum-bg);
   color: var(--museum-lime);
   font-family: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
   display: flex;
@@ -20,11 +33,11 @@
 .stage {
   position: relative;
   width: min(100%, 1600px);
-  height: calc(100svh - 64px);
+  height: calc(100svh - var(--museum-nav));
   margin: 0 auto;
 }
 
-/* Live canvas + still share an inset that clears header (pt-16) + marquees */
+/* Live canvas + still share an inset that clears marquees + hint */
 .canvasArea {
   position: absolute;
   top: var(--museum-chrome-top);
@@ -45,18 +58,19 @@
 .stillScene {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   /* Let the page gradient show through transparent still pixels / letterbox. */
   background: transparent;
+  /* Safari-friendly sizing context for aspect-ratio contain. */
+  container-type: size;
 }
 
 /* Matches object-fit:contain geometry so hit % stay aligned with the still. */
 .stillFrame {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: min(100%, calc(100cqh * 900 / 870));
+  height: min(100%, calc(100cqw * 870 / 900));
   max-width: 100%;
   max-height: 100%;
   aspect-ratio: 900 / 870;
@@ -131,11 +145,12 @@
   font-size: 12px;
 }
 
+/* Full-bleed across the viewport (siblings of .stage), not clipped at 1600px. */
 .marquee {
   position: absolute;
   left: 0;
   right: 0;
-  z-index: 2;
+  z-index: 3;
   overflow: hidden;
   pointer-events: none;
   color: var(--museum-lime);
@@ -146,7 +161,7 @@
 }
 
 .marqueeTop {
-  top: clamp(8px, 1.4%, 16px);
+  top: calc(var(--museum-nav) + clamp(8px, 1.4%, 16px));
 }
 
 .marqueeBottom {
@@ -323,7 +338,7 @@
 
   .stage {
     width: 100%;
-    height: calc(100svh - 64px);
+    height: calc(100svh - var(--museum-nav));
     max-height: none;
   }
 
@@ -358,7 +373,7 @@
   }
 
   .marqueeTop {
-    top: 0.5rem;
+    top: calc(var(--museum-nav) + 0.5rem);
   }
 
   .creditsWrap {
@@ -368,5 +383,60 @@
 
   .hint {
     bottom: 36px;
+  }
+}
+
+/* Short / phone-landscape viewports: compress chrome so rooms stay visible without scrollbars. */
+@media (max-height: 520px) {
+  .screen {
+    --museum-chrome-top: 22px;
+    --museum-chrome-bottom: 48px;
+  }
+
+  .marqueeTop {
+    top: calc(var(--museum-nav) + 4px);
+  }
+
+  .marqueeBottom {
+    bottom: 4px;
+  }
+
+  .hint {
+    bottom: 22px;
+    font-size: 11px;
+    width: min(88%, 280px);
+  }
+
+  .creditsWrap {
+    bottom: 40px;
+    right: 0.6rem;
+  }
+
+  .creditsButton {
+    font-size: 11px;
+    padding: 0.28rem 0.65rem;
+  }
+
+  .creditsDialog {
+    max-height: min(42vh, 220px);
+  }
+}
+
+@media (max-width: 360px) {
+  .hint {
+    width: min(92%, 260px);
+    font-size: 11px;
+  }
+
+  .creditsWrap {
+    right: 0.5rem;
+  }
+}
+
+/* Fallback when container queries are unavailable (older WebKit): contain via max + aspect. */
+@supports not (width: 1cqw) {
+  .stillFrame {
+    width: 100%;
+    height: 100%;
   }
 }

@@ -9,8 +9,10 @@ export const metadata = {
 export default function HackHiveArchivePage() {
   const collections = getArchiveCollections();
   return (
-    <main className="pt-16">
-      {/* Opening / hero frame mounts above this in a separate PR. */}
+    <main>
+      {/* Opening / hero frame mounts above this in a separate PR.
+          ThreeRoomsScreen owns the 64px navbar offset so its gradient
+          runs full-bleed behind the transparent museum navbar. */}
       <ThreeRoomsScreen collections={collections} />
     </main>
   );
