@@ -632,35 +632,35 @@ export function createFloorReflectionTexture(style: Style): CanvasTexture | null
     // 2024: Burgundy wall-bottom & gilded trim reflection + gold arch + trophy + winged marble statue
     drawWallReflections("105, 24, 38", "226, 182, 82", "255, 218, 146", 0.36, 0.34);
     // Mirrored gold arch reflection on back-center marble
-    drawPropStreak(0, -1.42, 0.92, 34, "232, 186, 86", 0.36);
+    drawPropStreak(0, -1.48, 0.72, 26, "232, 186, 86", 0.32);
     // Center trophy & marble pedestal mirrored golden-ivory glow
-    drawPropStreak(-0.14, -0.22, 0.96, 30, "238, 198, 114", 0.38);
+    drawPropStreak(-0.1, -0.18, 0.72, 22, "238, 198, 114", 0.34);
     // Winged ivory marble statue mirrored reflection streak
-    drawPropStreak(1.2, 0.08, 0.68, 24, "238, 228, 210", 0.34);
+    drawPropStreak(1.28, 0.22, 0.5, 18, "238, 228, 210", 0.3);
     // Subtle dark burgundy bench sheen
-    drawPropStreak(0, 1.14, 0.34, 42, "120, 46, 58", 0.2);
+    drawPropStreak(0, 1.28, 0.26, 32, "120, 46, 58", 0.18);
   } else if (style === "classic") {
     // 2025: Slate navy wall-bottom & warm bronze/cream reflection + marble bust + banners
     drawWallReflections("42, 58, 92", "212, 182, 122", "255, 236, 198", 0.26, 0.24);
     // Mirrored center wall banners glow
-    drawPropStreak(0, -1.45, 0.65, 22, "228, 206, 158", 0.24);
-    drawPropStreak(-1.45, 0, 0.65, 22, "228, 206, 158", 0.24);
+    drawPropStreak(0, -1.5, 0.5, 16, "228, 206, 158", 0.22);
+    drawPropStreak(-1.5, 0, 0.5, 16, "228, 206, 158", 0.22);
     // Center classical marble bust mirrored ivory reflection on travertine
-    drawPropStreak(0.04, -0.1, 0.88, 28, "250, 242, 226", 0.34);
+    drawPropStreak(0.04, -0.12, 0.66, 20, "250, 242, 226", 0.3);
     // Subtle bench reflection
-    drawPropStreak(0, 1.14, 0.32, 40, "52, 62, 82", 0.16);
+    drawPropStreak(0, 1.28, 0.24, 30, "52, 62, 82", 0.14);
   } else {
     // 2026: Charcoal wall-bottom & cool silver cove-light reflection + orb + glass cases + twisted sculpture
     drawWallReflections("44, 50, 66", "194, 210, 236", "224, 236, 255", 0.34, 0.32);
     // Center luminous orb reflection streak across polished grey stone
-    drawPropStreak(0.04, -0.14, 1.05, 36, "232, 242, 255", 0.44);
+    drawPropStreak(0.04, -0.14, 0.78, 26, "232, 242, 255", 0.38);
     // Both illuminated glass vitrines reflecting softly onto the floor
-    drawPropStreak(0.88, 0.04, 0.72, 28, "216, 230, 250", 0.32);
-    drawPropStreak(-0.88, -0.06, 0.72, 28, "216, 230, 250", 0.32);
+    drawPropStreak(1.12, 0.08, 0.54, 20, "216, 230, 250", 0.28);
+    drawPropStreak(-1.12, -0.08, 0.54, 20, "216, 230, 250", 0.28);
     // Twisted alabaster-silver pedestal sculpture mirrored reflection
-    drawPropStreak(1.08, 1.04, 0.56, 22, "228, 236, 248", 0.34);
+    drawPropStreak(1.22, 1.18, 0.42, 16, "228, 236, 248", 0.3);
     // Subtle bench reflection
-    drawPropStreak(0, 1.14, 0.3, 40, "74, 84, 104", 0.18);
+    drawPropStreak(0, 1.28, 0.24, 30, "74, 84, 104", 0.16);
   }
 
   // Diagonal architectural specular glaze sweep (soft Fresnel-like polished stone sheen)

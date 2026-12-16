@@ -57,32 +57,32 @@ function pickPreviewProjects(projects: HackHiveProject[]): HackHiveProject[] {
   return pool.slice(0, 3);
 }
 
-/** Lay large, readable preview paintings cleanly across the two visible walls. */
+/** Lay spaced, readable preview paintings with generous wall breathing room. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {
   if (count <= 0) return [];
   if (theme.style === "grand") {
     const slots: PaintingSlot[] = [
-      { position: [-1.52, 1.66, 0.84], rotation: [0, Math.PI / 2, 0], scale: 0.96 },
-      { position: [-1.52, 1.66, -0.64], rotation: [0, Math.PI / 2, 0], scale: 0.92 },
-      { position: [-1.02, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.76 },
-      { position: [1.02, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.76 },
+      { position: [-1.54, 1.58, 0.92], rotation: [0, Math.PI / 2, 0], scale: 0.88 },
+      { position: [-1.54, 1.58, -0.78], rotation: [0, Math.PI / 2, 0], scale: 0.84 },
+      { position: [-1.08, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.7 },
+      { position: [1.08, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.7 },
     ];
     return slots.slice(0, count);
   }
   if (theme.style === "classic") {
     const slots: PaintingSlot[] = [
-      { position: [-0.91, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.82 },
-      { position: [0.91, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.82 },
-      { position: [-1.52, 1.66, 0.91], rotation: [0, Math.PI / 2, 0], scale: 0.82 },
-      { position: [-1.52, 1.66, -0.91], rotation: [0, Math.PI / 2, 0], scale: 0.82 },
+      { position: [-0.98, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.76 },
+      { position: [0.98, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.76 },
+      { position: [-1.54, 1.58, 0.98], rotation: [0, Math.PI / 2, 0], scale: 0.76 },
+      { position: [-1.54, 1.58, -0.98], rotation: [0, Math.PI / 2, 0], scale: 0.76 },
     ];
     return slots.slice(0, count);
   }
   const slots: PaintingSlot[] = [
-    { position: [-0.68, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.94 },
-    { position: [0.76, 1.66, -1.52], rotation: [0, 0, 0], scale: 0.92 },
-    { position: [-1.52, 1.66, 0.76], rotation: [0, Math.PI / 2, 0], scale: 0.92 },
-    { position: [-1.52, 1.66, -0.68], rotation: [0, Math.PI / 2, 0], scale: 0.92 },
+    { position: [-0.78, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.86 },
+    { position: [0.86, 1.58, -1.54], rotation: [0, 0, 0], scale: 0.84 },
+    { position: [-1.54, 1.58, 0.86], rotation: [0, Math.PI / 2, 0], scale: 0.84 },
+    { position: [-1.54, 1.58, -0.78], rotation: [0, Math.PI / 2, 0], scale: 0.84 },
   ];
   return slots.slice(0, count);
 }

@@ -36,21 +36,21 @@ function mat(color: string, opts?: { emissive?: string; emissiveIntensity?: numb
   };
 }
 
-export function Bench({ theme, position = [0, 0, 1.15] as Vec3, compact }: { theme: RoomTheme; position?: Vec3; compact?: boolean }) {
-  const w = compact ? 1.1 : 1.55;
+export function Bench({ theme, position = [0, 0, 1.28] as Vec3, compact }: { theme: RoomTheme; position?: Vec3; compact?: boolean }) {
+  const w = compact ? 0.92 : 1.06;
   return (
     <group position={position}>
-      <mesh position={[0, 0.22, 0]} castShadow={false}>
-        <boxGeometry args={[w, 0.12, 0.42]} />
+      <mesh position={[0, 0.16, 0]} castShadow={false}>
+        <boxGeometry args={[w, 0.09, 0.3]} />
         <meshStandardMaterial {...mat(theme.bench, { roughness: 0.85 })} />
       </mesh>
-      <mesh position={[0, 0.1, 0]}>
-        <boxGeometry args={[w * 0.92, 0.08, 0.08]} />
+      <mesh position={[0, 0.07, 0]}>
+        <boxGeometry args={[w * 0.92, 0.06, 0.06]} />
         <meshStandardMaterial {...mat(theme.trim, { metalness: 0.45, roughness: 0.35 })} />
       </mesh>
-      {([-0.62, 0.62] as const).map((x) => (
-        <mesh key={x} position={[x * (w / 1.55), 0.08, 0]}>
-          <boxGeometry args={[0.08, 0.16, 0.36]} />
+      {([-0.42, 0.42] as const).map((x) => (
+        <mesh key={x} position={[x * (w / 1.06), 0.06, 0]}>
+          <boxGeometry args={[0.06, 0.12, 0.26]} />
           <meshStandardMaterial {...mat(theme.trim, { metalness: 0.4, roughness: 0.4 })} />
         </mesh>
       ))}
@@ -61,16 +61,16 @@ export function Bench({ theme, position = [0, 0, 1.15] as Vec3, compact }: { the
 export function Plant({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.12, 0]}>
-        <cylinderGeometry args={[0.14, 0.11, 0.24, 6]} />
+      <mesh position={[0, 0.09, 0]}>
+        <cylinderGeometry args={[0.1, 0.08, 0.18, 6]} />
         <meshStandardMaterial {...mat(theme.plantPot)} />
       </mesh>
-      <mesh position={[0, 0.38, 0]}>
-        <sphereGeometry args={[0.22, 7, 6]} />
+      <mesh position={[0, 0.28, 0]}>
+        <sphereGeometry args={[0.16, 7, 6]} />
         <meshStandardMaterial {...mat(theme.plantFoliage)} />
       </mesh>
-      <mesh position={[0.12, 0.48, 0.05]}>
-        <sphereGeometry args={[0.12, 6, 5]} />
+      <mesh position={[0.09, 0.35, 0.04]}>
+        <sphereGeometry args={[0.09, 6, 5]} />
         <meshStandardMaterial {...mat(theme.plantFoliage)} />
       </mesh>
     </group>
@@ -207,7 +207,7 @@ export function GrandStatue({
 
   const pedBaseY = 0.56;
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position} rotation={rotation} scale={0.72}>
       {/* Stepped dark-burgundy architectural pedestal with gold mouldings */}
       <mesh position={[0, 0.042, 0]}>
         <boxGeometry args={[0.48, 0.084, 0.48]} />
@@ -323,7 +323,7 @@ export function ModernSculpture({
   useEffect(() => () => ribbonGeo.dispose(), [ribbonGeo]);
 
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position} rotation={rotation} scale={0.72}>
       {/* Matte charcoal monolith pedestal with base bezel + recessed brushed-metal shadow reveal */}
       <mesh position={[0, 0.014, 0]}>
         <boxGeometry args={[0.42, 0.028, 0.42]} />
@@ -394,18 +394,18 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
 
 /** Symmetric round arch: two columns + semicircular crown (against a wall). */
 export function Arch({ theme, position, rotation }: { theme: RoomTheme; position: Vec3; rotation?: Vec3 }) {
-  const radius = 0.37;
-  const tube = 0.072;
-  const columnH = 1.16;
+  const radius = 0.28;
+  const tube = 0.055;
+  const columnH = 0.88;
   const trim = mat(theme.trim, { metalness: 0.78, roughness: 0.24, emissive: "#5a4212", emissiveIntensity: 0.14, flat: false });
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[-radius, 0.055, 0.02]}>
-        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.11, 14]} />
+      <mesh position={[-radius, 0.042, 0.02]}>
+        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.085, 14]} />
         <meshStandardMaterial {...trim} />
       </mesh>
-      <mesh position={[radius, 0.055, 0.02]}>
-        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.11, 14]} />
+      <mesh position={[radius, 0.042, 0.02]}>
+        <cylinderGeometry args={[tube * 1.4, tube * 1.45, 0.085, 14]} />
         <meshStandardMaterial {...trim} />
       </mesh>
       <mesh position={[-radius, columnH / 2, 0.02]}>
@@ -441,7 +441,7 @@ export function Banner({
   const trim = "#e6dcc4";
   const gold = theme.accent;
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position} rotation={rotation} scale={0.72}>
       <mesh position={[0, 0.7, 0.03]}>
         <boxGeometry args={[0.42, 1.32, 0.04]} />
         <meshStandardMaterial
@@ -515,8 +515,8 @@ export function LightStrip({ color, position, rotation, length = 1.6 }: { color:
 
 export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
-    <group position={position}>
-      {/* Substantial dark brushed-metal plinth base */}
+    <group position={position} scale={0.72}>
+      {/* Dark brushed-metal plinth base */}
       <mesh position={[0, 0.16, 0]}>
         <boxGeometry args={[0.56, 0.32, 0.44]} />
         <meshStandardMaterial {...mat("#262832", { metalness: 0.55, roughness: 0.32 })} />
@@ -552,7 +552,7 @@ export function GlassCase({ theme, position }: { theme: RoomTheme; position: Vec
         <boxGeometry args={[0.46, 0.018, 0.34]} />
         <meshStandardMaterial color="#e8f0ff" emissive="#dce8ff" emissiveIntensity={1.15} />
       </mesh>
-      {/* Prominent luminous exhibition artifact inside vitrine */}
+      {/* Luminous exhibition artifact inside vitrine */}
       <mesh position={[0, 0.56, 0]} rotation={[0.45, 0.65, 0.2]}>
         <octahedronGeometry args={[0.16, 0]} />
         <meshStandardMaterial {...mat(theme.accent, { metalness: 0.75, roughness: 0.2, emissive: theme.glow, emissiveIntensity: 0.65 })} />
@@ -760,10 +760,10 @@ export function FramedPainting({
   const texture = usePaintingTexture(painting, theme);
   const modern = theme.style === "modern";
   const frameColor = modern ? theme.trim : theme.accent;
-  const thickness = modern ? 0.056 : 0.088;
-  const depth = modern ? 0.095 : 0.1;
-  const w = 0.96 * scale;
-  const h = 1.24 * scale;
+  const thickness = modern ? 0.042 : 0.064;
+  const depth = modern ? 0.072 : 0.078;
+  const w = 0.7 * scale;
+  const h = 0.9 * scale;
 
   return (
     <group position={position} rotation={rotation}>
@@ -863,7 +863,7 @@ export function FakeReflection({ color, opacity = 0.14 }: { color: string; opaci
   useEffect(() => () => map?.dispose(), [map]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0.05]}>
-      <planeGeometry args={[2.5, 2.5]} />
+      <planeGeometry args={[2.2, 2.2]} />
       <meshBasicMaterial color={color} map={map} transparent opacity={opacity} depthWrite={false} />
     </mesh>
   );
@@ -903,7 +903,7 @@ export function GlowBeam({
   useEffect(() => () => map?.dispose(), [map]);
   return (
     <mesh position={position} rotation={rotation}>
-      <coneGeometry args={[0.38, 1.35, 28, 1, true]} />
+      <coneGeometry args={[0.28, 1.05, 28, 1, true]} />
       <meshBasicMaterial
         color={color}
         map={map}

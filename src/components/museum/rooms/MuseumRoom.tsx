@@ -140,9 +140,9 @@ export function MuseumRoom({
         />
         <PropContactShadows compact={compact} style={theme.style} />
 
-        <Bench theme={theme} position={[0, 0, 1.14]} compact={compact} />
-        {!compact && <Plant theme={theme} position={[-1.08, 0, 1.06]} variant={0} />}
-        <Plant theme={theme} position={[1.12, 0, -1.04]} variant={1} />
+        <Bench theme={theme} position={[0, 0, 1.28]} compact={compact} />
+        {!compact && <Plant theme={theme} position={[-1.22, 0, 1.18]} variant={0} />}
+        <Plant theme={theme} position={[1.24, 0, -1.18]} variant={1} />
 
         {paintings.map((painting, index) => {
           const slot = slots[index];
@@ -745,48 +745,48 @@ function PropContactShadows({ compact, style }: { compact: boolean; style: RoomT
   if (!map) return null;
   const noRaycast = { raycast: () => null } as const;
   const centerPos: [number, number, number] =
-    style === "grand" ? [-0.14, 0.008, -0.22] : [0.04, 0.008, -0.1];
+    style === "grand" ? [-0.1, 0.008, -0.18] : [0.04, 0.008, -0.12];
   return (
     <group>
       {/* Center pedestal */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={centerPos} {...noRaycast}>
-        <planeGeometry args={[0.92, 0.92]} />
+        <planeGeometry args={[0.66, 0.66]} />
         <meshBasicMaterial map={map} transparent opacity={0.58} depthWrite={false} />
       </mesh>
       {/* Front bench */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.14]} {...noRaycast}>
-        <planeGeometry args={[compact ? 1.45 : 1.72, 0.72]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 1.28]} {...noRaycast}>
+        <planeGeometry args={[compact ? 1.05 : 1.22, 0.52]} />
         <meshBasicMaterial map={map} transparent opacity={0.52} depthWrite={false} />
       </mesh>
       {/* Corner plants */}
       {!compact ? (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.08, 0.008, 1.06]} {...noRaycast}>
-          <planeGeometry args={[0.78, 0.78]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.22, 0.008, 1.18]} {...noRaycast}>
+          <planeGeometry args={[0.56, 0.56]} />
           <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
         </mesh>
       ) : null}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.12, 0.008, -1.04]} {...noRaycast}>
-        <planeGeometry args={[0.78, 0.78]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.24, 0.008, -1.18]} {...noRaycast}>
+        <planeGeometry args={[0.56, 0.56]} />
         <meshBasicMaterial map={map} transparent opacity={0.46} depthWrite={false} />
       </mesh>
       {style === "grand" ? (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.2, 0.008, 0.08]} {...noRaycast}>
-          <planeGeometry args={[0.82, 0.82]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.28, 0.008, 0.22]} {...noRaycast}>
+          <planeGeometry args={[0.58, 0.58]} />
           <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
         </mesh>
       ) : null}
       {style === "modern" ? (
         <>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.88, 0.008, 0.04]} {...noRaycast}>
-            <planeGeometry args={[0.86, 0.72]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.12, 0.008, 0.08]} {...noRaycast}>
+            <planeGeometry args={[0.62, 0.52]} />
             <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.88, 0.008, -0.06]} {...noRaycast}>
-            <planeGeometry args={[0.86, 0.72]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.12, 0.008, -0.08]} {...noRaycast}>
+            <planeGeometry args={[0.62, 0.52]} />
             <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.08, 0.008, 1.04]} {...noRaycast}>
-            <planeGeometry args={[0.76, 0.76]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.22, 0.008, 1.18]} {...noRaycast}>
+            <planeGeometry args={[0.54, 0.54]} />
             <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} />
           </mesh>
         </>
@@ -799,12 +799,12 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
   return (
     <group>
       {/* Centered on back wall (−Z) between the two flanking paintings */}
-      <Arch theme={theme} position={[0, 0, -1.44]} />
-      <Trophy theme={theme} position={[-0.14, 0, -0.22]} />
-      <GrandStatue theme={theme} position={[1.2, 0, 0.08]} rotation={[0, Math.PI / 4, 0]} />
-      <RopeBarrier theme={theme} position={[-0.14, 0, 0.44]} scale={0.94} />
-      <Chandelier theme={theme} position={[-1.08, 3.04, -1.08]} />
-      <GlowBeam color="#ffd894" position={[-0.14, 1.72, -0.22]} opacity={lifted ? 0.22 : 0.13} />
+      <Arch theme={theme} position={[0, 0, -1.48]} />
+      <Trophy theme={theme} position={[-0.1, 0, -0.18]} />
+      <GrandStatue theme={theme} position={[1.28, 0, 0.22]} rotation={[0, Math.PI / 4, 0]} />
+      <RopeBarrier theme={theme} position={[-0.1, 0, 0.34]} scale={0.68} />
+      <Chandelier theme={theme} position={[-1.14, 3.04, -1.14]} />
+      <GlowBeam color="#ffd894" position={[-0.1, 1.35, -0.18]} opacity={lifted ? 0.22 : 0.13} />
     </group>
   );
 }
@@ -812,14 +812,14 @@ function GrandProps({ theme, lifted }: { theme: RoomTheme; compact: boolean; lif
 function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: boolean; lifted: boolean }) {
   return (
     <group>
-      <Bust theme={theme} position={[0.04, 0, -0.1]} />
-      <RopeBarrier theme={theme} position={[0.04, 0, 0.56]} scale={0.94} />
+      <Bust theme={theme} position={[0.04, 0, -0.12]} />
+      <RopeBarrier theme={theme} position={[0.04, 0, 0.42]} scale={0.68} />
       {/* Flush wall banners centered cleanly in the bays between each wall's paintings */}
-      <Banner theme={theme} position={[-1.53, 0.78, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <Banner theme={theme} position={[0, 0.78, -1.53]} rotation={[0, 0, 0]} />
-      {!compact && <Sconce theme={theme} position={[-1.49, 2.48, 0]} rotation={[0, Math.PI / 2, 0]} />}
-      {!compact && <Sconce theme={theme} position={[0, 2.48, -1.49]} rotation={[0, 0, 0]} />}
-      <GlowBeam color="#ffe6bd" position={[0.04, 1.74, -0.1]} opacity={lifted ? 0.2 : 0.12} />
+      <Banner theme={theme} position={[-1.54, 0.62, 0]} rotation={[0, Math.PI / 2, 0]} />
+      <Banner theme={theme} position={[0, 0.62, -1.54]} rotation={[0, 0, 0]} />
+      {!compact && <Sconce theme={theme} position={[-1.5, 2.42, 0]} rotation={[0, Math.PI / 2, 0]} />}
+      {!compact && <Sconce theme={theme} position={[0, 2.42, -1.5]} rotation={[0, 0, 0]} />}
+      <GlowBeam color="#ffe6bd" position={[0.04, 1.35, -0.12]} opacity={lifted ? 0.2 : 0.12} />
     </group>
   );
 }
@@ -828,12 +828,12 @@ function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: bo
   return (
     <group>
       <TrackLights theme={theme} compact={compact} />
-      <GlassCase theme={theme} position={[0.88, 0, 0.04]} />
-      <GlassCase theme={theme} position={[-0.88, 0, -0.06]} />
-      <ModernSculpture position={[1.08, 0, 1.04]} rotation={[0, Math.PI / 4, 0]} />
-      <Pedestal color="#22252e" height={0.66} radius={0.25} position={[0.04, 0, -0.14]} />
-      <mesh position={[0.04, 0.99, -0.14]}>
-        <sphereGeometry args={[0.32, 24, 18]} />
+      <GlassCase theme={theme} position={[1.12, 0, 0.08]} />
+      <GlassCase theme={theme} position={[-1.12, 0, -0.08]} />
+      <ModernSculpture position={[1.22, 0, 1.18]} rotation={[0, Math.PI / 4, 0]} />
+      <Pedestal color="#22252e" height={0.48} radius={0.18} position={[0.04, 0, -0.14]} />
+      <mesh position={[0.04, 0.72, -0.14]}>
+        <sphereGeometry args={[0.23, 24, 18]} />
         <meshPhysicalMaterial
           color="#edf2fa"
           metalness={0.22}
@@ -844,7 +844,7 @@ function ModernProps({ theme, compact, lifted }: { theme: RoomTheme; compact: bo
           emissiveIntensity={lifted ? 0.78 : 0.55}
         />
       </mesh>
-      <GlowBeam color="#eef4ff" position={[0.04, 1.78, -0.14]} opacity={lifted ? 0.22 : 0.13} />
+      <GlowBeam color="#eef4ff" position={[0.04, 1.35, -0.14]} opacity={lifted ? 0.22 : 0.13} />
     </group>
   );
 }

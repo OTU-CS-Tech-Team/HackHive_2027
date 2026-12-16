@@ -32,14 +32,14 @@ const ASSETS = {
   spotlight: "/museum/rooms/spotlight-2026.glb",
 } as const;
 
-export function Bench({ theme, position = [0, 0, 1.14], compact }: { theme: RoomTheme; position?: Vec3; compact?: boolean }) {
+export function Bench({ theme, position = [0, 0, 1.28], compact }: { theme: RoomTheme; position?: Vec3; compact?: boolean }) {
   const recolor: Recolor = { kind: "bench", color: theme.bench, trim: theme.trim };
   return (
     <GlbProp
       url={ASSETS.bench}
       position={position}
-      targetHeight={compact ? 0.44 : 0.5}
-      targetWidth={compact ? 1.24 : 1.48}
+      targetHeight={compact ? 0.32 : 0.36}
+      targetWidth={compact ? 0.92 : 1.06}
       recolor={recolor}
       fallback={<CodedBench theme={theme} position={position} compact={compact} />}
     />
@@ -53,18 +53,18 @@ export function Plant({ theme, position, variant = 0 }: { theme: RoomTheme; posi
     <GlbProp
       url={url}
       position={position}
-      targetHeight={0.72}
+      targetHeight={0.52}
       recolor={recolor}
       fallback={<CodedPlant theme={theme} position={position} />}
     />
   );
 }
 
-/** Quaternius pedestal — keep marble look; fit to a substantial museum plinth. */
+/** Quaternius pedestal — keep marble look; fit to a slim museum plinth. */
 export function PedestalModel({
   position = [0, 0, 0],
-  targetHeight = 0.66,
-  targetWidth = 0.5,
+  targetHeight = 0.48,
+  targetWidth = 0.36,
   recolor = { kind: "marble" } as Recolor,
 }: {
   position?: Vec3;
@@ -85,15 +85,15 @@ export function PedestalModel({
 }
 
 export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const pedestalH = 0.66;
+  const pedestalH = 0.48;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={pedestalH} targetWidth={0.5} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.36} />
       <GlbProp
         url={ASSETS.trophy}
         position={[0, pedestalH - 0.015, 0]}
-        targetHeight={0.98}
-        targetWidth={0.64}
+        targetHeight={0.7}
+        targetWidth={0.46}
         recolor={{ kind: "gold" }}
         fallback={<CodedTrophy theme={theme} position={[0, -pedestalH, 0]} />}
       />
@@ -102,15 +102,15 @@ export function Trophy({ theme, position }: { theme: RoomTheme; position: Vec3 }
 }
 
 export function Bust({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
-  const pedestalH = 0.7;
+  const pedestalH = 0.5;
   return (
     <group position={position}>
-      <PedestalModel targetHeight={pedestalH} targetWidth={0.52} recolor={{ kind: "navy" }} />
+      <PedestalModel targetHeight={pedestalH} targetWidth={0.38} recolor={{ kind: "navy" }} />
       <GlbProp
         url={ASSETS.bust}
         position={[0, pedestalH - 0.015, 0]}
-        targetHeight={0.92}
-        targetWidth={0.58}
+        targetHeight={0.66}
+        targetWidth={0.42}
         fallback={<CodedBust theme={theme} position={[0, -pedestalH, 0]} />}
       />
     </group>
@@ -122,7 +122,7 @@ export function Chandelier({ theme, position }: { theme: RoomTheme; position: Ve
     <GlbProp
       url={ASSETS.chandelier}
       position={position}
-      targetHeight={0.6}
+      targetHeight={0.48}
       sitOnFloor={false}
       recolor={{ kind: "warmGold" }}
       fallback={<CodedChandelier theme={theme} position={position} />}
@@ -143,7 +143,7 @@ export function Sconce({
     <group position={position} rotation={rotation}>
       <GlbProp
         url={ASSETS.sconce}
-        targetHeight={0.4}
+        targetHeight={0.32}
         sitOnFloor={false}
         recolor={{ kind: "warmGold" }}
         fallback={<CodedSconce theme={theme} position={[0, 0, 0]} />}
@@ -156,28 +156,28 @@ export function Sconce({
 export function TrackLights({ compact }: { theme: RoomTheme; compact?: boolean }) {
   const count = compact ? 2 : 3;
   return (
-    <group position={[-0.82, 2.94, -0.82]} rotation={[0, Math.PI / 4, 0]}>
+    <group position={[-0.9, 2.94, -0.9]} rotation={[0, Math.PI / 4, 0]}>
       <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.022, 0.022, 1.55, 8]} />
+        <cylinderGeometry args={[0.018, 0.018, 1.2, 8]} />
         <meshStandardMaterial color="#a8b0be" emissive="#d8e2f0" emissiveIntensity={0.22} metalness={0.55} roughness={0.28} flatShading />
       </mesh>
       {Array.from({ length: count }, (_, i) => {
-        const x = -0.48 + (i / Math.max(count - 1, 1)) * 0.96;
+        const x = -0.38 + (i / Math.max(count - 1, 1)) * 0.76;
         return (
           <group key={i} position={[x, -0.05, 0]} rotation={[0.55, 0, 0]}>
             <GlbProp
               url={ASSETS.spotlight}
-              targetHeight={0.22}
+              targetHeight={0.18}
               sitOnFloor={false}
               fallback={
                 <mesh>
-                  <cylinderGeometry args={[0.045, 0.06, 0.12, 8]} />
+                  <cylinderGeometry args={[0.036, 0.048, 0.1, 8]} />
                   <meshStandardMaterial color="#96a0b0" emissive="#e8eef5" emissiveIntensity={0.35} flatShading />
                 </mesh>
               }
             />
-            <mesh position={[0, -0.11, 0.02]}>
-              <sphereGeometry args={[0.05, 8, 6]} />
+            <mesh position={[0, -0.09, 0.02]}>
+              <sphereGeometry args={[0.04, 8, 6]} />
               <meshStandardMaterial color="#f8fbff" emissive="#eef4ff" emissiveIntensity={1.6} flatShading />
             </mesh>
           </group>
