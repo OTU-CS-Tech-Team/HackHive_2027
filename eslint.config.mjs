@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local git worktrees are separate checkouts, not part of this one.
     ".worktrees/**",
+    // Vendored WebAssembly/JS from three.js Basis transcoder.
+    "public/museum/basis/**",
   ]),
 ]);
 

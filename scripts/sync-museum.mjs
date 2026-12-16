@@ -111,17 +111,19 @@ export async function syncMuseum({
     name: path.posix.basename(thumbnail),
     bytes: Buffer.from(await (await request(`${RAW_ROOT}/${commit}/public${thumbnail}`)).arrayBuffer()),
   })));
-  const content = {
-    source: { repository: SOURCE_REPOSITORY, commit, path: SOURCE_PATH },
-    years,
-    projects: projects.map((project) => ({
-      ...project,
-      ...(project.thumbnail ? { thumbnail: `/museum/projects/${path.posix.basename(project.thumbnail)}` } : {}),
-    })),
-  };
+  const mappedProjects = projects.map((project) => ({
+    ...project,
+    ...(project.thumbnail ? { thumbnail: `/museum/projects/${path.posix.basename(project.thumbnail)}` } : {}),
+  }));
   await mkdir(path.join(root, 'public/museum/projects'), { recursive: true });
   await mkdir(path.join(root, 'src/data/generated'), { recursive: true });
   await Promise.all(assets.map((asset) => writeFile(path.join(root, 'public/museum/projects', asset.name), asset.bytes)));
+  // Devpost enrichment is applied once at runtime in `src/data/hackhive.ts`.
+  const content = {
+    source: { repository: SOURCE_REPOSITORY, commit, path: SOURCE_PATH },
+    years,
+    projects: mappedProjects,
+  };
   await writeFile(path.join(root, 'src/data/generated/hackhive.json'), `${JSON.stringify(content, null, 2)}\n`);
   return content;
 }

@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "i.ytimg.com", pathname: "/vi/**" },
+    ],
+  },
   // Phone testing through `npm run tunnel` (Cloudflare quick tunnel).
   allowedDevOrigins: ["*.trycloudflare.com"],
   // Dev only: in production this would let any trycloudflare.com page call our actions.

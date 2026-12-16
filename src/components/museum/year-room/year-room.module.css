@@ -1,0 +1,537 @@
+.page {
+  --year-ink: #c8f542;
+  --year-muted: #a8d63a;
+  --header-offset: 4.75rem;
+  position: relative;
+  isolation: isolate;
+  /* Fill the viewport — calc(100svh - 64px) left a solid body/#050505 strip under the themed gradient. */
+  min-height: 100svh;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: #f5f5f0;
+  font-family: var(--font-grotesk), sans-serif;
+  background: #050505;
+  /* Keep chrome (Back / year label) clear of the viewport edge. */
+  --chrome-inset: max(1.75rem, calc(env(safe-area-inset-left, 0px) + 0.85rem));
+}
+
+.chrome {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.back,
+.projectLink {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0.45rem 1rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.72);
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(8px);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.back:hover,
+.projectLink:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #fff;
+}
+
+.back:focus-visible,
+.projectLink:focus-visible,
+.play:focus-visible {
+  outline: 2px solid var(--year-ink);
+  outline-offset: 3px;
+}
+
+/* Sit clearly below the site navbar / hamburger / MLH badge. */
+.back {
+  position: absolute;
+  top: var(--header-offset);
+  left: var(--chrome-inset, 1.75rem);
+  z-index: 5;
+}
+
+.yearLabel {
+  position: absolute;
+  left: var(--chrome-inset, 1.75rem);
+  bottom: max(1.75rem, calc(env(safe-area-inset-bottom, 0px) + 1.25rem));
+  z-index: 4;
+  margin: 0;
+  max-width: min(48vw, 20rem);
+  padding: 0.15rem 0.5rem 0.2rem 0;
+  overflow: visible;
+  color: var(--year-ink);
+  font-family: var(--font-nav), ui-monospace, monospace;
+  font-size: clamp(1.05rem, 2.8vw, 1.75rem);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--year-muted);
+  font-family: var(--font-nav), ui-monospace, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.hintIcon {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  opacity: 0.9;
+}
+
+.hoverName {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--header-offset) + 0.75rem);
+  transform: translateX(-50%);
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  background: rgba(8, 8, 10, 0.82);
+  color: #fff6e0;
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+  max-width: min(70vw, 28rem);
+  text-align: center;
+}
+
+.leaveFade {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #050505;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+.leaveFadeActive {
+  opacity: 1;
+}
+
+.canvasWrap,
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas {
+  touch-action: none;
+  background: transparent;
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 5rem 1.25rem 5rem;
+}
+
+.fallbackRoom {
+  width: min(100%, 28rem);
+  padding: 1.5rem;
+  border: 2px solid;
+  border-radius: 4px;
+  color: #fff6e0;
+}
+
+.fallbackHint {
+  margin: 0.5rem 0 1rem;
+  color: #b0a48d;
+  font-size: 0.9rem;
+}
+
+.fallbackList {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fallbackList button {
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Project view ----------------------------------------------------------- */
+
+.projectPage {
+  --header-offset: 4.75rem;
+  --chrome-inset: max(1.75rem, calc(env(safe-area-inset-left, 0px) + 0.85rem));
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  min-height: 100svh;
+  min-height: 100dvh;
+  /* Back is ~2.6rem tall; keep clear air under it before the frame. */
+  padding: calc(var(--header-offset) + 3.75rem) clamp(1.75rem, 5vw, 4rem) 2.75rem;
+  padding-left: max(var(--chrome-inset), clamp(1.75rem, 5vw, 4rem));
+  color: #f4f1ea;
+  font-family: var(--font-grotesk), sans-serif;
+}
+
+.projectGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr);
+  gap: clamp(1.25rem, 3.5vw, 2.75rem);
+  align-items: start;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.frameStage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+
+.frame {
+  position: relative;
+  width: min(100%, 960px);
+  aspect-ratio: 16 / 9;
+}
+
+.framePortrait,
+.frameOrnate,
+.frameLandscape,
+.frameThin {
+  width: min(100%, 960px);
+  aspect-ratio: 16 / 9;
+}
+
+.frameSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45));
+}
+
+.frameInner {
+  position: absolute;
+  inset: 7% 8%;
+  overflow: hidden;
+  background: #0a0806;
+}
+
+.frameInnerOrnate {
+  inset: 13.3% 7.5%;
+  background: #050403;
+}
+
+.frameInnerLandscape {
+  inset: 7.8% 4.4%;
+  background: #0a0a0c;
+}
+
+.frameInnerThin {
+  inset: 5% 2.8%;
+  background: #050505;
+}
+
+.poster,
+.embed,
+.posterFallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.poster {
+  display: block;
+  object-fit: cover;
+  object-position: center center;
+  background: #0a0907;
+}
+
+.posterFallback {
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  text-align: center;
+}
+
+.posterFallbackTitle {
+  position: relative;
+  z-index: 1;
+  max-width: 18ch;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.35rem, 3.2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: #fff6e0;
+}
+
+.play::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 55%, rgba(0, 0, 0, 0.28));
+  pointer-events: none;
+}
+
+.playIcon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.play:hover .playIcon {
+  background: #c8f542;
+  border-color: #c8f542;
+  color: #1a1a10;
+}
+
+.placard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: clamp(0.25rem, 1vw, 0.5rem) 0;
+  border-left: 2px solid color-mix(in srgb, var(--placard-ink, #d4af37) 55%, transparent);
+  padding-left: clamp(1rem, 2vw, 1.4rem);
+}
+
+.placardEyebrow {
+  margin: 0;
+  font-family: var(--font-nav), ui-monospace, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.placardTitle {
+  margin: 0;
+  color: #fff8ea;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+}
+
+.placardTeam,
+.placardAward,
+.placardDescription {
+  margin: 0;
+  color: var(--placard-muted, rgba(245, 240, 228, 0.72));
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.placardTeam {
+  color: #f0e6d2;
+  font-size: 0.98rem;
+}
+
+.placardAward {
+  font-size: 0.88rem;
+  opacity: 0.85;
+}
+
+.placardDescription {
+  margin-top: 0.35rem;
+  max-width: 38ch;
+  color: #ebe4d6;
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f0e4;
+  font-size: 0.78rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+}
+
+@media (max-width: 860px) {
+  .page,
+  .projectPage {
+    --header-offset: 6.25rem;
+  }
+
+  .projectGrid {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .frame,
+  .frameLandscape,
+  .framePortrait,
+  .frameOrnate,
+  .frameThin {
+    width: min(100%, 720px);
+  }
+
+  .placard {
+    border-left: 0;
+    border-top: 2px solid color-mix(in srgb, var(--placard-ink, #d4af37) 55%, transparent);
+    padding-left: 0;
+    padding-top: 1.1rem;
+  }
+
+  .placardDescription {
+    max-width: none;
+  }
+
+  .yearLabel {
+    bottom: max(3.75rem, calc(env(safe-area-inset-bottom, 0px) + 3.25rem));
+    left: var(--chrome-inset, 1.5rem);
+    max-width: calc(100% - 3rem);
+    white-space: normal;
+  }
+
+  .hint {
+    bottom: 1.15rem;
+    font-size: 0.7rem;
+    max-width: 92vw;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .back {
+    left: var(--chrome-inset, 1.5rem);
+    top: var(--header-offset);
+  }
+
+  .hoverName {
+    top: calc(var(--header-offset) + 3.1rem);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .page,
+  .projectPage {
+    --header-offset: 5rem;
+  }
+}
+
+.srProjectList {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.srProjectList:focus-within {
+  position: absolute;
+  left: 1rem;
+  top: calc(var(--header-offset) + 3.5rem);
+  z-index: 6;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  max-width: min(20rem, 80vw);
+  border-radius: 6px;
+  background: rgba(8, 8, 10, 0.92);
+  color: #fff6e0;
+}
+
+.srProjectList ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.srProjectList a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.srProjectList a:focus-visible {
+  outline: 2px solid var(--year-ink);
+  outline-offset: 2px;
+}
