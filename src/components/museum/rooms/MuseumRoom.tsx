@@ -19,7 +19,6 @@ import {
 import { isoCubeHexCornerTuples } from "./roomHexMath";
 import {
   Arch,
-  Banner,
   FakeReflection,
   FramedPainting,
   GlassCase,
@@ -796,11 +795,7 @@ function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: b
     <group>
       <Bust theme={theme} position={[0.04, 0, -0.12]} />
       <RopeBarrier theme={theme} position={[0.04, 0, 0.42]} scale={0.68} />
-      {/*
-        Back-wall banner only — the left-wall stand sat behind the large Rembrandt
-        canvas so its two side rails poked out under the frame.
-      */}
-      <Banner theme={theme} position={[0.35, 0.62, -1.54]} rotation={[0, 0, 0]} />
+      {/* Wall banners removed — large classical canvases own the walls; stands were overlapping frames. */}
       {!compact && <Sconce theme={theme} position={[-1.5, 2.42, 0]} rotation={[0, Math.PI / 2, 0]} />}
       {!compact && <Sconce theme={theme} position={[0, 2.42, -1.5]} rotation={[0, 0, 0]} />}
       <GlowBeam color="#ffe6bd" position={[0.04, 1.35, -0.12]} opacity={lifted ? 0.2 : 0.12} />
