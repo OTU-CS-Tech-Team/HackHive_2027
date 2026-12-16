@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
+import { PAINT_POP_VARIANTS, parsePaintPop } from "./paintingPop";
 import { YEAR_THEMES, type ArchiveYear } from "./themes";
 import styles from "./year-room.module.css";
 
@@ -15,7 +16,7 @@ const YearRoomCanvas = dynamic(() => import("./YearRoomCanvas"), {
   loading: () => <div className={styles.canvasWrap} aria-hidden />,
 });
 
-export default function YearRoomExperience({
+function YearRoomExperienceInner({
   year,
   projects,
 }: {
@@ -24,6 +25,8 @@ export default function YearRoomExperience({
 }) {
   const theme = YEAR_THEMES[year];
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paintPop = PAINT_POP_VARIANTS[parsePaintPop(searchParams.get("pop"))];
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,6 +61,7 @@ export default function YearRoomExperience({
         onHover={setHoveredId}
         onSelect={handleSelect}
         onFocusStart={handleFocusStart}
+        paintPop={paintPop}
       />
       <div
         className={`${styles.leaveFade}${leaving ? ` ${styles.leaveFadeActive}` : ""}`}
@@ -69,6 +73,11 @@ export default function YearRoomExperience({
         </Link>
         {hovered && <p className={styles.hoverName}>{hovered.title}</p>}
         <p className={styles.yearLabel}>{theme.label}</p>
+        {paintPop.id !== "current" ? (
+          <p className={styles.popLabel} aria-hidden>
+            Pop mock: {paintPop.label}
+          </p>
+        ) : null}
         <p className={styles.hint}>
           Rotate or Zoom to explore the museum
           <svg className={styles.hintIcon} viewBox="0 0 24 24" aria-hidden="true">
@@ -91,5 +100,16 @@ export default function YearRoomExperience({
         </ul>
       </nav>
     </main>
+  );
+}
+
+export default function YearRoomExperience(props: {
+  year: ArchiveYear;
+  projects: HackHiveProject[];
+}) {
+  return (
+    <Suspense fallback={<main className={styles.page} aria-hidden />}>
+      <YearRoomExperienceInner {...props} />
+    </Suspense>
   );
 }

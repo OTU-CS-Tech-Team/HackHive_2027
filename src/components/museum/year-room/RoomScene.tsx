@@ -6,6 +6,8 @@ import type { Group } from "three";
 import type { HackHiveProject } from "@/types/hackhive";
 import { paintingSlotsFor, type PaintingSlot } from "./paintingLayout";
 import OrbitRig, { type DollyRequest } from "./OrbitRig";
+import type { PaintPopConfig } from "./paintingPop";
+import { PAINT_POP_VARIANTS } from "./paintingPop";
 import ProjectPainting from "./ProjectPainting";
 import RoomProps from "./RoomProps";
 import RoomShell from "./RoomShell";
@@ -27,6 +29,7 @@ type RoomSceneProps = {
   cameraPosition: [number, number, number];
   wideYaw?: boolean;
   animate: boolean;
+  paintPop?: PaintPopConfig;
 };
 
 function standOffFor(slot: PaintingSlot): [number, number, number] {
@@ -51,9 +54,13 @@ export default function RoomScene({
   cameraPosition,
   wideYaw = false,
   animate,
+  paintPop = PAINT_POP_VARIANTS.current,
 }: RoomSceneProps) {
   const room = useRef<Group>(null);
-  const slots = useMemo(() => paintingSlotsFor(theme.year, projects), [theme.year, projects]);
+  const slots = useMemo(
+    () => paintingSlotsFor(theme.year, projects, { gapBoost: paintPop.gapBoost }),
+    [theme.year, projects, paintPop.gapBoost],
+  );
   const { invalidate } = useThree();
   const start = useRef<number>(0);
   const [dolly, setDolly] = useState<DollyRequest | null>(null);
@@ -122,6 +129,7 @@ export default function RoomScene({
             hovered={hoveredId === slot.id}
             onHover={onHover}
             onSelect={handleSelect}
+            paintPop={paintPop}
           />
         ))}
       </group>

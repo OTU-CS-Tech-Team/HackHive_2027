@@ -81,6 +81,21 @@
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
+.popLabel {
+  position: absolute;
+  right: var(--chrome-inset, 1.75rem);
+  top: var(--header-offset);
+  z-index: 4;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border-radius: 6px;
+  background: rgba(8, 8, 10, 0.78);
+  color: #fff6e0;
+  font-family: var(--font-nav), ui-monospace, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
 .hint {
   position: absolute;
   left: 50%;

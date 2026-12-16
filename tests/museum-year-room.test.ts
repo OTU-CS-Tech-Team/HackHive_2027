@@ -134,7 +134,8 @@ describe("computeCameraFit", () => {
           );
           expect(fit.maxDistance).toBeGreaterThanOrEqual(cameraTargetDistance(full.position, full.target));
         } else {
-          expect(roomCornersFitViewport(fit, aspect, 0.12), `${year} ${size.width}x${size.height}`).toBe(
+          // Desktop/tablet use the tighter ~9% NDC margin so taller walls fill the frame.
+          expect(roomCornersFitViewport(fit, aspect, 0.09), `${year} ${size.width}x${size.height}`).toBe(
             true,
           );
         }
@@ -149,7 +150,7 @@ describe("computeCameraFit", () => {
     const phoneWall = computePhoneWallFocus(390 / 844);
     expect(isPhoneViewportWidth(820)).toBe(false);
     expect(isPhoneViewportWidth(390)).toBe(true);
-    expect(roomCornersFitViewport(tablet, 820 / 1180, 0.12)).toBe(true);
+    expect(roomCornersFitViewport(tablet, 820 / 1180, 0.09)).toBe(true);
     expect(phone.target[0]).toBeCloseTo(phoneWall.target[0], 5);
     expect(cameraTargetDistance(phone.position, phone.target)).toBeLessThan(
       cameraTargetDistance(tablet.position, tablet.target) * 0.85,
