@@ -23,6 +23,7 @@ type YearRoomCanvasProps = {
   hoveredId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  onFocusStart?: () => void;
 };
 
 function subscribeReduced(onChange: () => void) {
@@ -105,7 +106,14 @@ function useInView(ref: RefObject<HTMLElement | null>) {
   return visible;
 }
 
-export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, onSelect }: YearRoomCanvasProps) {
+export default function YearRoomCanvas({
+  theme,
+  projects,
+  hoveredId,
+  onHover,
+  onSelect,
+  onFocusStart,
+}: YearRoomCanvasProps) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, reducedSnapshot, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, () => false);
   const [failed, setFailed] = useState(false);
@@ -166,6 +174,7 @@ export default function YearRoomCanvas({ theme, projects, hoveredId, onHover, on
             hoveredId={hoveredId}
             onHover={onHover}
             onSelect={onSelect}
+            onFocusStart={onFocusStart}
             minDistance={fit.minDistance}
             maxDistance={fit.maxDistance}
             lookTarget={fit.target}

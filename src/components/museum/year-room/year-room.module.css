@@ -122,6 +122,20 @@
   text-align: center;
 }
 
+.leaveFade {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #050505;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+.leaveFadeActive {
+  opacity: 1;
+}
+
 .canvasWrap,
 .canvas {
   position: absolute;

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { HackHiveProject } from "@/types/hackhive";
 import { PageStyle } from "@/components/PageStyle";
 import { MUSEUM_NAVBAR_CSS } from "./museumNavbar";
@@ -25,9 +25,27 @@ export default function YearRoomExperience({
   const theme = YEAR_THEMES[year];
   const router = useRouter();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hovered = useMemo(
     () => projects.find((project) => project.id === hoveredId) ?? null,
     [hoveredId, projects],
+  );
+
+  const handleFocusStart = useCallback(() => {
+    setLeaving(true);
+  }, []);
+
+  const handleSelect = useCallback(
+    (id: string) => {
+      setLeaving(true);
+      if (navTimer.current) clearTimeout(navTimer.current);
+      // Hold briefly so the fade covers the hard route cut after the dolly.
+      navTimer.current = setTimeout(() => {
+        router.push(`/hackhive/archive/${year}/${id}`);
+      }, 220);
+    },
+    [router, year],
   );
 
   return (
@@ -38,7 +56,12 @@ export default function YearRoomExperience({
         projects={projects}
         hoveredId={hoveredId}
         onHover={setHoveredId}
-        onSelect={(id) => router.push(`/hackhive/archive/${year}/${id}`)}
+        onSelect={handleSelect}
+        onFocusStart={handleFocusStart}
+      />
+      <div
+        className={`${styles.leaveFade}${leaving ? ` ${styles.leaveFadeActive}` : ""}`}
+        aria-hidden
       />
       <div className={styles.chrome}>
         <Link href="/hackhive/archive" className={styles.back} aria-label="Back to HackHive archive">

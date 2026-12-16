@@ -19,6 +19,8 @@ type RoomSceneProps = {
   hoveredId: string | null;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  /** Fires when a painting focus dolly begins (for overlapping leave fade). */
+  onFocusStart?: () => void;
   minDistance: number;
   maxDistance: number;
   lookTarget: [number, number, number];
@@ -42,6 +44,7 @@ export default function RoomScene({
   hoveredId,
   onHover,
   onSelect,
+  onFocusStart,
   minDistance,
   maxDistance,
   lookTarget,
@@ -86,17 +89,19 @@ export default function RoomScene({
       }
       if (reducedMotion) {
         navigating.current = true;
+        onFocusStart?.();
         onSelect(id);
         return;
       }
       navigating.current = true;
+      onFocusStart?.();
       setDolly({
         lookAt: slot.position,
         standOff: standOffFor(slot),
         onComplete: () => onSelect(id),
       });
     },
-    [slots, reducedMotion, onSelect],
+    [slots, reducedMotion, onSelect, onFocusStart],
   );
 
   return (

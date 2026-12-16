@@ -27,7 +27,8 @@ type OrbitRigProps = {
   dolly: DollyRequest | null;
 };
 
-const DOLLY_MS = 400;
+/** Longer ease so the focus move reads as intentional, not a stutter into nav. */
+const DOLLY_MS = 720;
 
 function applyDistanceClamp(
   camera: { position: Vector3 },
@@ -167,14 +168,10 @@ export default function OrbitRig({
     completedKey.current = key;
 
     const orbit = controls.current;
+    // Use the painting stand-off as-is. Clamping to the room-orbit minDistance
+    // (~cube fit) fought the ~1.55 painting approach and caused stutter.
     const endCam = new Vector3(...dolly.standOff);
     const endTarget = new Vector3(...dolly.lookAt);
-    // Keep stand-off within orbit distance clamps relative to target.
-    const dist = endCam.distanceTo(endTarget);
-    const clamped = clampOrbitDistance(dist, minDistance, maxDistance, fitDistanceRef.current);
-    if (dist > 0.001) {
-      endCam.copy(endTarget).add(endCam.clone().sub(endTarget).setLength(clamped));
-    }
 
     dollyRef.current = {
       startCam: camera.position.clone(),
@@ -186,7 +183,7 @@ export default function OrbitRig({
     };
     if (orbit) orbit.enabled = false;
     invalidate();
-  }, [dolly, camera, minDistance, maxDistance, lookTarget, invalidate]);
+  }, [dolly, camera, lookTarget, invalidate]);
 
   useFrame(() => {
     const orbit = controls.current;
@@ -216,18 +213,12 @@ export default function OrbitRig({
     const anim = dollyRef.current;
     if (anim) {
       const u = Math.min(1, (performance.now() - anim.t0) / DOLLY_MS);
-      const e = 1 - Math.pow(1 - u, 3);
+      // Smoothstep ease — no distance clamp during dolly (stand-off is intentional).
+      const e = u * u * (3 - 2 * u);
       camera.position.lerpVectors(anim.startCam, anim.endCam, e);
       const target = new Vector3().lerpVectors(anim.startTarget, anim.endTarget, e);
       if (orbit) {
         orbit.target.copy(target);
-        applyDistanceClamp(
-          camera,
-          orbit.target,
-          poseMinRef.current,
-          poseMaxRef.current,
-          fitDistanceRef.current,
-        );
         orbit.update();
       } else {
         camera.lookAt(target);
