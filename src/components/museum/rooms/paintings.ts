@@ -121,8 +121,8 @@ export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[]
     const slots: PaintingSlot[] = [
       { position: [1.05, 1.72, -1.54], rotation: [0, 0, 0], scale: 0.58 },
       { position: [-0.85, 1.52, -1.54], rotation: [0, 0, 0], scale: 1.15 },
-      // Rembrandt on left wall — raised/clear of floor props so nothing peeks under the frame
-      { position: [-1.54, 1.62, 0.05], rotation: [0, Math.PI / 2, 0], scale: 1.08 },
+      // Rembrandt toward the back of the left wall so iso view doesn't stack rope posts under it
+      { position: [-1.54, 1.62, -0.55], rotation: [0, Math.PI / 2, 0], scale: 1.08 },
     ];
     return slots.slice(0, count);
   }

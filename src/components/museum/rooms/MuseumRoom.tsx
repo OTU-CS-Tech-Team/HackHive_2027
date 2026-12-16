@@ -794,7 +794,8 @@ function ClassicProps({ theme, compact, lifted }: { theme: RoomTheme; compact: b
   return (
     <group>
       <Bust theme={theme} position={[0.04, 0, -0.12]} />
-      <RopeBarrier theme={theme} position={[0.04, 0, 0.42]} scale={0.68} />
+      {/* Rope posts pulled forward so they don't read as “stand legs” under Rembrandt in iso. */}
+      <RopeBarrier theme={theme} position={[0.04, 0, 0.78]} scale={0.62} />
       {/* Wall banners removed — large classical canvases own the walls; stands were overlapping frames. */}
       {!compact && <Sconce theme={theme} position={[-1.5, 2.42, 0]} rotation={[0, Math.PI / 2, 0]} />}
       {!compact && <Sconce theme={theme} position={[0, 2.42, -1.5]} rotation={[0, 0, 0]} />}
