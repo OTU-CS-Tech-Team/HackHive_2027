@@ -13,13 +13,3 @@ All works are in the public domain (artist died >70 years ago; US PD for pre-192
 | `rembrandt-self.jpg` | Self-Portrait | Rembrandt van Rijn | 2025 | [File:Rembrandt van Rijn - Self-Portrait - Google Art Project.jpg](https://commons.wikimedia.org/wiki/File:Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg) |
 | `starry-night.jpg` | The Starry Night | Vincent van Gogh | 2026 | [File:Van Gogh - Starry Night - Google Art Project.jpg](https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg) |
 | `great-wave.jpg` | The Great Wave off Kanagawa | Katsushika Hokusai | 2026 | [File:Tsunami by hokusai 19th century.jpg](https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg) |
-
-## Available (not hung this pass — kept for future / still regen variety)
-
-| File | Work | Artist | Commons file |
-| --- | --- | --- | --- |
-| `birth-of-venus.jpg` | The Birth of Venus | Sandro Botticelli | [File:Sandro Botticelli - La nascita di Venere - Google Art Project - edited.jpg](https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg) |
-| `hay-wain.jpg` | The Hay Wain | John Constable | [File:John Constable - The Hay Wain (1821).jpg](https://commons.wikimedia.org/wiki/File:John_Constable_-_The_Hay_Wain_(1821).jpg) |
-| `impression-sunrise.jpg` | Impression, Sunrise | Claude Monet | [File:Monet - Impression, Sunrise.jpg](https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg) |
-
-Licence for all: Public Domain (Wikimedia Commons). Local JPEGs are web-resized copies for the museum archive UI.

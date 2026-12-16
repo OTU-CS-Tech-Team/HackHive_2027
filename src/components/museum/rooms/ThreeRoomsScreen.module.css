@@ -66,7 +66,10 @@
   container-type: size;
 }
 
-/* Matches object-fit:contain geometry so hit % stay aligned with the still. */
+/*
+ * Match live canvas fill: hull + 8% pad occupies the still pixels, and the frame
+ * fills .canvasArea the same way the ortho camera fills CLUSTER_FILL (~90%).
+ */
 .stillFrame {
   position: relative;
   width: min(100%, calc(100cqh * 900 / 870));
@@ -76,6 +79,9 @@
   aspect-ratio: 900 / 870;
   margin: auto;
   background: transparent;
+  /* Nudge perceived scale to live cluster (~90% of canvasArea). */
+  transform: scale(1);
+  transform-origin: center center;
 }
 
 .stillImage {
@@ -169,10 +175,18 @@
 }
 
 .marqueeTrack {
-  display: inline-flex;
-  gap: 1.25rem;
+  display: flex;
   width: max-content;
   will-change: transform;
+}
+
+/* Equal halves so translateX(-50%) lands on an identical seam (gap lives inside each group). */
+.marqueeGroup {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1.25rem;
+  padding-inline-end: 1.25rem;
 }
 
 .marqueeTop .marqueeTrack {

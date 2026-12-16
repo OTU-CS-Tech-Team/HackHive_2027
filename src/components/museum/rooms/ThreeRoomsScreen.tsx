@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { PageStyle } from "@/components/PageStyle";
 import type { ArchiveCollection } from "@/data/hackhive";
 import { MUSEUM_MODEL_CREDITS } from "./modelCredits";
@@ -19,7 +19,9 @@ const RoomsCanvas = dynamic(() => import("./RoomsCanvas"), {
 /** Hex silhouettes aligned to the honeycomb still (shared with 3D hit meshes). */
 const ROOM_HEX_PERCENTS = computeRoomHexPercents(ROOM_WORLD);
 
-const MARQUEE = Array.from({ length: 16 }, () => "Hackhive Museum");
+/** One marquee half must exceed ultrawide viewports so -50% loops never leave a gap. */
+const MARQUEE_PHRASE = "Hackhive Museum";
+const MARQUEE_HALF = Array.from({ length: 48 }, () => MARQUEE_PHRASE);
 
 /**
  * Archive-only navbar: transparent bar that blends into the museum's top grey
@@ -113,7 +115,6 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
   const [webglFailed, setWebglFailed] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const creditsId = useId();
-  const marquee = useMemo(() => [...MARQUEE, ...MARQUEE], []);
   const useStill = reducedMotion || webglFailed;
 
   // Clear sticky hover after bfcache restore / tab hide / leave so rooms never stay lifted.
@@ -149,19 +150,33 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
     >
       <PageStyle css={MUSEUM_NAVBAR_CSS} />
 
-      {/* Full-bleed marquees (outside the 1600px stage) so ultrawide screens don't clip. */}
+      {/* Full-bleed marquees: two identical groups; animate exactly one group width (-50%). */}
       <div className={`${styles.marquee} ${styles.marqueeTop}`} aria-hidden="true">
         <div className={styles.marqueeTrack}>
-          {marquee.map((text, index) => (
-            <span key={`t-${index}`}>{text}</span>
-          ))}
+          <div className={styles.marqueeGroup}>
+            {MARQUEE_HALF.map((text, index) => (
+              <span key={`t-a-${index}`}>{text}</span>
+            ))}
+          </div>
+          <div className={styles.marqueeGroup}>
+            {MARQUEE_HALF.map((text, index) => (
+              <span key={`t-b-${index}`}>{text}</span>
+            ))}
+          </div>
         </div>
       </div>
       <div className={`${styles.marquee} ${styles.marqueeBottom}`} aria-hidden="true">
         <div className={styles.marqueeTrack}>
-          {marquee.map((text, index) => (
-            <span key={`b-${index}`}>{text}</span>
-          ))}
+          <div className={styles.marqueeGroup}>
+            {MARQUEE_HALF.map((text, index) => (
+              <span key={`b-a-${index}`}>{text}</span>
+            ))}
+          </div>
+          <div className={styles.marqueeGroup}>
+            {MARQUEE_HALF.map((text, index) => (
+              <span key={`b-b-${index}`}>{text}</span>
+            ))}
+          </div>
         </div>
       </div>
 
