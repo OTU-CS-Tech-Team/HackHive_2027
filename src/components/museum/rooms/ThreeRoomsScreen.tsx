@@ -191,8 +191,8 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
                   className={styles.stillImage}
                   src="/museum/rooms/stills/three-rooms.webp"
                   alt=""
-                  width={900}
-                  height={870}
+                  width={1280}
+                  height={890}
                   decoding="async"
                 />
                 <nav className={styles.stillNav} aria-label="Choose a HackHive year room">
