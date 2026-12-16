@@ -279,7 +279,8 @@ function HexHitMesh({
    * Slightly larger than the painted cube so the thick outline bevel is also hittable.
    */
   const nudge = 0.22;
-  const isTouch = (event: { pointerType?: string }) => event.pointerType === "touch";
+  const isTouchNative = (nativeEvent: Event) =>
+    "pointerType" in nativeEvent && (nativeEvent as PointerEvent).pointerType === "touch";
   return (
     <mesh
       geometry={geometry}
@@ -289,19 +290,19 @@ function HexHitMesh({
       onPointerOver={(event) => {
         event.stopPropagation();
         // Touch devices synthesize pointerover before click — never sticky-lift on touch.
-        if (isTouch(event)) return;
+        if (isTouchNative(event.nativeEvent)) return;
         document.body.style.cursor = "pointer";
         // Silhouettes overlap at shared walls — Voronoi-resolve like still hits.
         onHover?.(yearAtWorldPoint(event.point));
       }}
       onPointerMove={(event) => {
         event.stopPropagation();
-        if (isTouch(event)) return;
+        if (isTouchNative(event.nativeEvent)) return;
         onHover?.(yearAtWorldPoint(event.point));
       }}
       onPointerOut={(event) => {
         event.stopPropagation();
-        if (isTouch(event)) return;
+        if (isTouchNative(event.nativeEvent)) return;
         // Only clear when leaving the silhouette stack entirely.
         const stillOnHex = event.intersections.some(
           (hit) => (hit.object as { userData?: { museumHit?: string } }).userData?.museumHit === "hex",
@@ -314,7 +315,7 @@ function HexHitMesh({
       onClick={(event) => {
         event.stopPropagation();
         // Clicks/taps navigate; clear any hover so touch never leaves a room stuck up.
-        if (isTouch(event)) onHover?.(null);
+        if (isTouchNative(event.nativeEvent)) onHover?.(null);
         onSelect?.(yearAtWorldPoint(event.point));
       }}
     >
