@@ -27,15 +27,28 @@ const MIN_FRAME_GAP = 0.26;
  * Fills most of the height between wainscot and crown; packs along the wall
  * without overlaps. ~2–2.5× prior area at typical counts.
  */
-export function paintingSlotsFor(year: ArchiveYear, projects: HackHiveProject[]): PaintingSlot[] {
+export function paintingSlotsFor(
+  year: ArchiveYear,
+  projects: HackHiveProject[],
+  opts?: { gapBoost?: number },
+): PaintingSlot[] {
   if (!projects.length) return [];
   const leftCount = Math.ceil(projects.length / 2);
   const left = projects.slice(0, leftCount);
   const right = projects.slice(leftCount);
-  return [...layoutWall("left", left, year), ...layoutWall("right", right, year)];
+  const gapBoost = opts?.gapBoost ?? 0;
+  return [
+    ...layoutWall("left", left, year, gapBoost),
+    ...layoutWall("right", right, year, gapBoost),
+  ];
 }
 
-function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYear): PaintingSlot[] {
+function layoutWall(
+  wall: WallSide,
+  projects: HackHiveProject[],
+  year: ArchiveYear,
+  gapBoost = 0,
+): PaintingSlot[] {
   if (!projects.length) return [];
   const landscape = year === 2025;
   const count = projects.length;
@@ -47,7 +60,7 @@ function layoutWall(wall: WallSide, projects: HackHiveProject[], year: ArchiveYe
   let width = landscape ? height * 1.52 : height * 0.8;
 
   // Prefer even spacing — slightly wider gaps so paintings don't feel packed.
-  const gapTarget = count >= 5 ? 0.36 : count === 4 ? 0.42 : 0.5;
+  const gapTarget = (count >= 5 ? 0.36 : count === 4 ? 0.42 : 0.5) + gapBoost;
   const start = paintingMarginNear(year, wall);
   const end = ROOM_SIZE - paintingMarginFar(year, wall);
   const span = Math.max(0.5, end - start);

@@ -13,6 +13,8 @@ import {
 import { Canvas } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import { fitForViewportSize, isPhoneViewportWidth } from "./cameraFit";
+import type { PaintPopConfig } from "./paintingPop";
+import { PAINT_POP_VARIANTS } from "./paintingPop";
 import RoomScene from "./RoomScene";
 import type { YearTheme } from "./themes";
 import styles from "./year-room.module.css";
@@ -24,6 +26,7 @@ type YearRoomCanvasProps = {
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
   onFocusStart?: () => void;
+  paintPop?: PaintPopConfig;
 };
 
 function subscribeReduced(onChange: () => void) {
@@ -113,6 +116,7 @@ export default function YearRoomCanvas({
   onHover,
   onSelect,
   onFocusStart,
+  paintPop = PAINT_POP_VARIANTS.current,
 }: YearRoomCanvasProps) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, reducedSnapshot, () => false);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, () => false);
@@ -181,6 +185,7 @@ export default function YearRoomCanvas({
             cameraPosition={fit.position}
             wideYaw={phone}
             animate={inView && !reducedMotion}
+            paintPop={paintPop}
           />
         </Canvas>
       </SceneBoundary>

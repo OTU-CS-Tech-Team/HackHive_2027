@@ -5,6 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import {
   CanvasTexture,
   ClampToEdgeWrapping,
+  Color,
   LinearFilter,
   LinearMipmapLinearFilter,
   SRGBColorSpace,
@@ -15,6 +16,8 @@ import type { Group } from "three";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { HackHiveProject } from "@/types/hackhive";
 import type { PaintingSlot } from "./paintingLayout";
+import type { PaintPopConfig } from "./paintingPop";
+import { PAINT_POP_VARIANTS } from "./paintingPop";
 import { coverUv, isStubPoster, isStubPosterBytes, posterCandidates } from "./poster";
 import type { YearTheme } from "./themes";
 
@@ -205,12 +208,14 @@ function OrnateFrame({
   color,
   style,
   glow,
+  pop,
 }: {
   width: number;
   height: number;
   color: string;
   style: YearTheme["frameStyle"];
   glow: boolean;
+  pop: PaintPopConfig;
 }) {
   // Thick year-styled frames — thin-bronze stays lighter for 2026.
   const thick = style === "thin-bronze" ? 0.07 : 0.12;
@@ -218,12 +223,13 @@ function OrnateFrame({
   const outerW = width + thick * 2;
   const outerH = height + thick * 2;
   const ornaments = style !== "thin-bronze";
+  const idleEmissive = pop.frameIdleEmissive;
   const metal = {
     color,
-    metalness: 0.9,
-    roughness: glow ? 0.12 : 0.24,
-    emissive: glow ? color : "#000000",
-    emissiveIntensity: glow ? 0.7 : 0,
+    metalness: pop.frameMetalness,
+    roughness: glow ? Math.min(0.12, pop.frameRoughness) : pop.frameRoughness,
+    emissive: glow || idleEmissive > 0 ? color : "#000000",
+    emissiveIntensity: glow ? 0.7 : idleEmissive,
   };
 
   return (
@@ -261,10 +267,18 @@ function OrnateFrame({
 }
 
 /** Light mat / passe-partout between frame and artwork. */
-function MatBorder({ width, height }: { width: number; height: number }) {
-  const mat = 0.09;
+function MatBorder({
+  width,
+  height,
+  mat,
+  color,
+}: {
+  width: number;
+  height: number;
+  mat: number;
+  color: string;
+}) {
   const depth = 0.025;
-  const color = "#f7f0e4";
   const outerW = width;
   const outerH = height;
   const innerW = width - mat * 2;
@@ -298,13 +312,25 @@ type ProjectPaintingProps = {
   hovered: boolean;
   onHover: (id: string | null) => void;
   onSelect: (id: string) => void;
+  paintPop?: PaintPopConfig;
 };
 
-function PictureLight({ width, height, color }: { width: number; height: number; color: string }) {
+function PictureLight({
+  width,
+  height,
+  color,
+  pop,
+}: {
+  width: number;
+  height: number;
+  color: string;
+  pop: PaintPopConfig;
+}) {
   const barW = Math.min(width * 0.62, 0.72);
   // Keep the wash inside the frame — not spilling onto empty wall above.
   const poolW = width * 0.88;
   const poolH = height * 0.86;
+  const lampBoost = pop.lightPoolOpacity > 0.3 ? 0.95 : 0.55;
   return (
     <group>
       {/* Fixture body */}
@@ -314,7 +340,12 @@ function PictureLight({ width, height, color }: { width: number; height: number;
       </mesh>
       <mesh position={[0, -0.015, 0.06]} rotation={[0.65, 0, 0]}>
         <boxGeometry args={[barW * 0.92, 0.02, 0.04]} />
-        <meshStandardMaterial color="#fff4d4" emissive="#ffe7b0" emissiveIntensity={0.55} roughness={0.4} />
+        <meshStandardMaterial
+          color="#fff4d4"
+          emissive="#ffe7b0"
+          emissiveIntensity={lampBoost}
+          roughness={0.4}
+        />
       </mesh>
       {/* Soft fake light pool washing down the painting (unlit, no real lights). */}
       <mesh position={[0, -poolH * 0.55, 0.058]} renderOrder={2}>
@@ -322,7 +353,7 @@ function PictureLight({ width, height, color }: { width: number; height: number;
         <meshBasicMaterial
           color="#ffe9c0"
           transparent
-          opacity={0.24}
+          opacity={pop.lightPoolOpacity}
           toneMapped={false}
           depthWrite={false}
         />
@@ -332,12 +363,40 @@ function PictureLight({ width, height, color }: { width: number; height: number;
         <meshBasicMaterial
           color="#fff6e0"
           transparent
-          opacity={0.14}
+          opacity={pop.lightHotOpacity}
           toneMapped={false}
           depthWrite={false}
         />
       </mesh>
     </group>
+  );
+}
+
+/** Soft light bloom on the wall behind the frame — keeps the painting the hero. */
+function WallHalo({
+  width,
+  height,
+  color,
+  scale,
+  opacity,
+}: {
+  width: number;
+  height: number;
+  color: string;
+  scale: number;
+  opacity: number;
+}) {
+  return (
+    <mesh position={[0, 0, -0.04]} renderOrder={0}>
+      <planeGeometry args={[width * scale, height * scale]} />
+      <meshBasicMaterial
+        color={color}
+        transparent
+        opacity={opacity}
+        toneMapped={false}
+        depthWrite={false}
+      />
+    </mesh>
   );
 }
 
@@ -421,9 +480,16 @@ function NamePlaque({
   );
 }
 
-export default function ProjectPainting({ slot, theme, hovered, onHover, onSelect }: ProjectPaintingProps) {
+export default function ProjectPainting({
+  slot,
+  theme,
+  hovered,
+  onHover,
+  onSelect,
+  paintPop = PAINT_POP_VARIANTS.current,
+}: ProjectPaintingProps) {
   const landscape = theme.frameStyle === "ornate-landscape";
-  const mat = 0.09;
+  const mat = paintPop.matWidth;
   const canvasW = Math.max(0.2, slot.width - mat * 2);
   const canvasH = Math.max(0.2, slot.height - mat * 2);
   const planeAspect = canvasW / canvasH;
@@ -431,6 +497,10 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
   const { invalidate } = useThree();
   const root = useRef<Group>(null);
   const scaleRef = useRef(1);
+  const artworkColor = useMemo(
+    () => (texture ? new Color(paintPop.artworkBright, paintPop.artworkBright, paintPop.artworkBright) : null),
+    [texture, paintPop.artworkBright],
+  );
 
   useFrame((_, delta) => {
     if (!root.current) return;
@@ -454,14 +524,29 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
   return (
     <group position={slot.position} rotation={slot.rotation}>
       <group ref={root}>
+        {paintPop.wallHalo ? (
+          <WallHalo
+            width={slot.width}
+            height={slot.height}
+            color={theme.emissive}
+            scale={paintPop.haloScale}
+            opacity={paintPop.haloOpacity}
+          />
+        ) : null}
         <OrnateFrame
           width={slot.width}
           height={slot.height}
           color={theme.frame}
           style={theme.frameStyle}
           glow={hovered}
+          pop={paintPop}
         />
-        <MatBorder width={slot.width} height={slot.height} />
+        <MatBorder
+          width={slot.width}
+          height={slot.height}
+          mat={mat}
+          color={paintPop.matColor}
+        />
         <mesh
           position={[0, 0, 0.032]}
           onClick={(event: ThreeEvent<MouseEvent>) => {
@@ -483,12 +568,12 @@ export default function ProjectPainting({ slot, theme, hovered, onHover, onSelec
           <planeGeometry args={[canvasW, canvasH]} />
           <meshBasicMaterial
             map={texture ?? undefined}
-            color={texture ? "#ffffff" : theme.wallAccent}
+            color={artworkColor ?? theme.wallAccent}
             toneMapped={false}
           />
         </mesh>
         <group position={[0, slot.height / 2 + 0.1, 0.02]}>
-          <PictureLight width={slot.width} height={slot.height} color={theme.metal} />
+          <PictureLight width={slot.width} height={slot.height} color={theme.metal} pop={paintPop} />
         </group>
         <group position={[0, -(slot.height / 2 + 0.22), 0.02]}>
           <NamePlaque width={slot.width} title={slot.project.title} color={theme.frame} />
