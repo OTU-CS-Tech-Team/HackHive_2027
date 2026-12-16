@@ -1,6 +1,6 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, events as createPointerEvents, useThree } from "@react-three/fiber";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ACESFilmicToneMapping, Box3, OrthographicCamera, Vector3 } from "three";
@@ -36,6 +36,8 @@ export type RoomsCanvasProps = {
   onHoverYear: (year: MuseumYear | null) => void;
   compact: boolean;
   className?: string;
+  /** Fired when WebGL context is permanently lost so the parent can show the still. */
+  onWebglFailed?: () => void;
 };
 
 /** Top-only hover headroom: LIFT (0.20) + thick hex frame halo radius (0.09) in world +Y. */
@@ -84,6 +86,7 @@ export default function RoomsCanvas({
   onHoverYear,
   compact,
   className,
+  onWebglFailed,
 }: RoomsCanvasProps) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -100,6 +103,18 @@ export default function RoomsCanvas({
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+
+  // Leaving the canvas (or the window) must always drop hover — covers gaps/frames/fast exits.
+  useEffect(() => {
+    const node = wrapRef.current;
+    if (!node) return;
+    const clear = () => {
+      onHoverYear(null);
+      document.body.style.cursor = "auto";
+    };
+    node.addEventListener("pointerleave", clear);
+    return () => node.removeEventListener("pointerleave", clear);
+  }, [onHoverYear]);
 
   const paintings = useMemo(
     () => Object.fromEntries(ROOM_ORDER.map((year) => [year, selectionPaintingsForYear(collections, year)])) as Record<
@@ -124,6 +139,18 @@ export default function RoomsCanvas({
         camera={{ position: [10, 10, 10], near: 0.1, far: 80, zoom: 48 }}
         frameloop={visible ? "demand" : "never"}
         style={{ width: "100%", height: "100%", touchAction: "none" }}
+        // Only hex silhouette meshes participate in pointer hits — props/frames never steal them.
+        events={(store) => {
+          const manager = createPointerEvents(store);
+          return {
+            ...manager,
+            filter: (items) =>
+              items.filter(
+                (item) =>
+                  (item.object as { userData?: { museumHit?: string } }).userData?.museumHit === "hex",
+              ),
+          };
+        }}
         onCreated={({ gl, camera, invalidate }) => {
           gl.setClearColor(0x000000, 0);
           // Placeholder until FitCamera replaces this with exact (+1,+1,+1) framing.
@@ -132,8 +159,20 @@ export default function RoomsCanvas({
           camera.updateProjectionMatrix();
           invalidate();
           for (const url of PRELOAD_URLS) void preloadGLTF(url).then(() => invalidate());
+
+          const canvas = gl.domElement;
+          const onLost = (event: Event) => {
+            event.preventDefault();
+            onHoverYear(null);
+            document.body.style.cursor = "auto";
+            onWebglFailed?.();
+          };
+          canvas.addEventListener("webglcontextlost", onLost, false);
         }}
-        onPointerMissed={() => onHoverYear(null)}
+        onPointerMissed={() => {
+          onHoverYear(null);
+          document.body.style.cursor = "auto";
+        }}
       >
         <FitCamera />
         <InvalidateOnHover hoveredYear={hoveredYear} />
@@ -170,10 +209,11 @@ function InvalidateOnHover({ hoveredYear }: { hoveredYear: MuseumYear | null }) 
     invalidate();
     let frames = 0;
     let id = 0;
+    // ~48 frames covers 120Hz/144Hz monitors while the 0.2 lift eases in/out.
     const tick = () => {
       invalidate();
       frames += 1;
-      if (frames < 24) id = requestAnimationFrame(tick);
+      if (frames < 48) id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);

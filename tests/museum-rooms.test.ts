@@ -174,6 +174,32 @@ describe("museum room helpers", () => {
     expect(covered).toBeGreaterThan(1000);
   });
 
+  it("keeps resting hex hit planes independent of hover lift offset", () => {
+    // Hover lift moves the painted room +0.2 in world Y. Hit testing must stay on the
+    // resting Voronoi silhouettes so bottom-edge cursor entry cannot oscillate.
+    const lift = 0.2;
+    const resting = ROOM_ORDER.map((year) => {
+      const [ox, oy, oz] = ROOM_WORLD[year].position;
+      return projectIsoXYZ(ox, oy + ROOM_CUBE / 2, oz);
+    });
+    const lifted = ROOM_ORDER.map((year) => {
+      const [ox, oy, oz] = ROOM_WORLD[year].position;
+      return projectIsoXYZ(ox, oy + lift + ROOM_CUBE / 2, oz);
+    });
+    // Lift shifts iso Y (by √2 * lift) but room identity at resting centers must be unchanged.
+    for (let i = 0; i < ROOM_ORDER.length; i += 1) {
+      expect(lifted[i].y - resting[i].y).toBeCloseTo(lift * Math.SQRT2, 5);
+      expect(lifted[i].x).toBeCloseTo(resting[i].x, 5);
+    }
+    const hexes = computeRoomHexPercents(ROOM_WORLD);
+    for (const year of ROOM_ORDER) {
+      const pts = hexes[year];
+      const n = pts.length;
+      const centroid = pts.reduce((a, p) => ({ x: a.x + p.x / n, y: a.y + p.y / n }), { x: 0, y: 0 });
+      expect(yearAtStillPercent(centroid, hexes)).toBe(year);
+    }
+  });
+
   it("uses non-overlapping hex silhouettes for still hits (seam probes)", () => {
     const hexes = computeRoomHexPercents(ROOM_WORLD);
     for (const year of ROOM_ORDER) {

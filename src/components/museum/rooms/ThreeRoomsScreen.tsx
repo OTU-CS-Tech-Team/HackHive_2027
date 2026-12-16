@@ -110,9 +110,11 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
   const reducedMotion = useReducedMotion();
   const compact = useCompact();
   const [hovered, setHovered] = useState<MuseumYear | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   const creditsId = useId();
   const marquee = useMemo(() => [...MARQUEE, ...MARQUEE], []);
+  const useStill = reducedMotion || webglFailed;
 
   // Clear sticky hover after bfcache restore / tab hide / leave so rooms never stay lifted.
   useEffect(() => {
@@ -141,7 +143,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
     <section
       className={styles.screen}
       aria-label="HackHive Museum room selection"
-      data-reduced-motion={reducedMotion ? "true" : "false"}
+      data-reduced-motion={useStill ? "true" : "false"}
       data-hovered-year={hovered ?? ""}
       suppressHydrationWarning
     >
@@ -166,7 +168,7 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
       <div className={styles.stage}>
         {/* Canvas / still sit in an inset that clears header + marquees */}
         <div className={styles.canvasArea}>
-          {reducedMotion ? (
+          {useStill ? (
             <div className={styles.stillScene}>
               <div className={styles.stillFrame}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -204,11 +206,12 @@ export default function ThreeRoomsScreen({ collections }: ThreeRoomsScreenProps)
               onHoverYear={setHovered}
               compact={compact}
               className={styles.canvas}
+              onWebglFailed={() => setWebglFailed(true)}
             />
           )}
         </div>
 
-        {!reducedMotion ? (
+        {!useStill ? (
           <nav className={styles.keyboardNav} aria-label="Choose a HackHive year room">
             {ROOM_ORDER.map((year) => (
               <Link

@@ -106,16 +106,26 @@ export function MuseumRoom({
     }
   });
 
+  // Kick demand-framedraws as soon as hover state flips (don't wait for the next pointer move).
+  useEffect(() => {
+    invalidate();
+  }, [lifted, invalidate]);
+
   const glowIntensity = glowBase + (lifted ? 0.28 : 0);
 
   return (
     <group position={position} scale={scale}>
+      {/*
+        Hit mesh stays at the RESTING room position (outside liftRef).
+        Lifting the hit plane with the room made bottom-edge hovers lose the mesh under the
+        cursor → onPointerOut → drop → re-enter oscillation. Decorative props also must not
+        raycast or they steal hits from the hex silhouette.
+      */}
+      {year != null ? (
+        <HexHitMesh year={year} onHover={onHover} onSelect={onSelect} />
+      ) : null}
       <group ref={liftRef}>
         <RoomShell theme={theme} lifted={lifted} />
-        {/* Hex silhouette hit target — not floor/wall AABBs (shared seams stay unambiguous). */}
-        {year != null ? (
-          <HexHitMesh year={year} onHover={onHover} onSelect={onSelect} />
-        ) : null}
         {/* Thick dark slate-navy hex frame — lifts cleanly with theme glow on hover. */}
         <RoomCubeOutline accent={lifted ? theme.glow : "#232c3e"} glow={lifted ? glowIntensity : 0} />
         <FakeReflection
@@ -187,11 +197,13 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
   const haloRadius = 0.095;
   const color = active ? accent : "#242e42";
   const order = active ? 6 : 2;
+  /** Decorative only — HexHitMesh owns all selection raycasts. */
+  const noRaycast = { raycast: () => null } as const;
   return (
     <group>
       {active
         ? segments.map((seg) => (
-            <mesh key={`halo-${seg.key}`} position={seg.mid} quaternion={seg.quat} renderOrder={order - 1}>
+            <mesh key={`halo-${seg.key}`} position={seg.mid} quaternion={seg.quat} renderOrder={order - 1} {...noRaycast}>
               <cylinderGeometry args={[haloRadius, haloRadius, seg.len, 14]} />
               <meshBasicMaterial
                 color={color}
@@ -204,7 +216,7 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
           ))
         : null}
       {segments.map((seg) => (
-        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={order}>
+        <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={order} {...noRaycast}>
           <cylinderGeometry args={[radius, radius, seg.len, 14]} />
           {active ? (
             <meshBasicMaterial
@@ -226,7 +238,7 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
         </mesh>
       ))}
       {corners.map((pt, i) => (
-        <mesh key={`c-${i}`} position={pt} renderOrder={order}>
+        <mesh key={`c-${i}`} position={pt} renderOrder={order} {...noRaycast}>
           <sphereGeometry args={[radius, 14, 12]} />
           {active ? (
             <meshBasicMaterial
@@ -262,25 +274,34 @@ function HexHitMesh({
   onSelect?: (year: MuseumYear) => void;
 }) {
   const geometry = useMemo(() => createIsoCubeHexGeometry(SIZE), []);
-  /** Nudge toward the iso camera so the silhouette wins over furniture depth. */
-  const nudge = 0.14;
+  /**
+   * Nudge toward the iso camera so the resting silhouette sits in front of furniture.
+   * Slightly larger than the painted cube so the thick outline bevel is also hittable.
+   */
+  const nudge = 0.22;
+  const isTouch = (event: { pointerType?: string }) => event.pointerType === "touch";
   return (
     <mesh
       geometry={geometry}
       position={[nudge, nudge, nudge]}
+      scale={1.04}
       userData={{ museumYear: year, museumHit: "hex" }}
       onPointerOver={(event) => {
         event.stopPropagation();
+        // Touch devices synthesize pointerover before click — never sticky-lift on touch.
+        if (isTouch(event)) return;
         document.body.style.cursor = "pointer";
         // Silhouettes overlap at shared walls — Voronoi-resolve like still hits.
         onHover?.(yearAtWorldPoint(event.point));
       }}
       onPointerMove={(event) => {
         event.stopPropagation();
+        if (isTouch(event)) return;
         onHover?.(yearAtWorldPoint(event.point));
       }}
       onPointerOut={(event) => {
         event.stopPropagation();
+        if (isTouch(event)) return;
         // Only clear when leaving the silhouette stack entirely.
         const stillOnHex = event.intersections.some(
           (hit) => (hit.object as { userData?: { museumHit?: string } }).userData?.museumHit === "hex",
@@ -292,6 +313,8 @@ function HexHitMesh({
       }}
       onClick={(event) => {
         event.stopPropagation();
+        // Clicks/taps navigate; clear any hover so touch never leaves a room stuck up.
+        if (isTouch(event)) onHover?.(null);
         onSelect?.(yearAtWorldPoint(event.point));
       }}
     >
