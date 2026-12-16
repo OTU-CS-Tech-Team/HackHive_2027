@@ -170,8 +170,8 @@ export function MuseumRoom({
 }
 
 /**
- * Bevelled hex frame — uniform tubes + corner miter spheres along all 6 silhouette
- * edges so every corner and shared seam reads with consistent thickness.
+ * Sharp rectangular hex frame — box rails + cube corner miters along all 6 silhouette
+ * edges (mock-accurate crisp corners; no cylinders/spheres).
  */
 function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
   const { corners, segments } = useMemo(() => {
@@ -193,23 +193,36 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
     return { corners: pts, segments: segs };
   }, []);
   const active = glow > 0;
-  const radius = active ? 0.062 : 0.058;
-  const haloRadius = 0.095;
+  /** Square cross-section — sharp 90° edges, not round tubes. */
+  const rail = active ? 0.118 : 0.11;
+  const halo = 0.168;
   const color = active ? accent : "#242e42";
   const order = active ? 6 : 2;
   /** Decorative only — HexHitMesh owns all selection raycasts. */
   const noRaycast = { raycast: () => null } as const;
+  const frameMaterial = () =>
+    active ? (
+      <meshBasicMaterial color={color} toneMapped={false} transparent opacity={0.96} depthWrite={false} />
+    ) : (
+      <meshStandardMaterial
+        color={color}
+        metalness={0.32}
+        roughness={0.44}
+        emissive="#1a2234"
+        emissiveIntensity={0.55}
+      />
+    );
   return (
     <group>
       {active
         ? segments.map((seg) => (
             <mesh key={`halo-${seg.key}`} position={seg.mid} quaternion={seg.quat} renderOrder={order - 1} {...noRaycast}>
-              <cylinderGeometry args={[haloRadius, haloRadius, seg.len, 14]} />
+              <boxGeometry args={[halo, seg.len, halo]} />
               <meshBasicMaterial
                 color={color}
                 toneMapped={false}
                 transparent
-                opacity={0.22}
+                opacity={0.2}
                 depthWrite={false}
               />
             </mesh>
@@ -217,46 +230,14 @@ function RoomCubeOutline({ accent, glow }: { accent: string; glow: number }) {
         : null}
       {segments.map((seg) => (
         <mesh key={seg.key} position={seg.mid} quaternion={seg.quat} renderOrder={order} {...noRaycast}>
-          <cylinderGeometry args={[radius, radius, seg.len, 14]} />
-          {active ? (
-            <meshBasicMaterial
-              color={color}
-              toneMapped={false}
-              transparent
-              opacity={0.96}
-              depthWrite={false}
-            />
-          ) : (
-            <meshStandardMaterial
-              color={color}
-              metalness={0.32}
-              roughness={0.44}
-              emissive="#1a2234"
-              emissiveIntensity={0.55}
-            />
-          )}
+          <boxGeometry args={[rail, seg.len, rail]} />
+          {frameMaterial()}
         </mesh>
       ))}
       {corners.map((pt, i) => (
         <mesh key={`c-${i}`} position={pt} renderOrder={order} {...noRaycast}>
-          <sphereGeometry args={[radius, 14, 12]} />
-          {active ? (
-            <meshBasicMaterial
-              color={color}
-              toneMapped={false}
-              transparent
-              opacity={0.96}
-              depthWrite={false}
-            />
-          ) : (
-            <meshStandardMaterial
-              color={color}
-              metalness={0.32}
-              roughness={0.44}
-              emissive="#1a2234"
-              emissiveIntensity={0.55}
-            />
-          )}
+          <boxGeometry args={[rail, rail, rail]} />
+          {frameMaterial()}
         </mesh>
       ))}
     </group>

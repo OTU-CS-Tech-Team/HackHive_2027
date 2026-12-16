@@ -759,11 +759,14 @@ export function FramedPainting({
 }) {
   const texture = usePaintingTexture(painting, theme);
   const modern = theme.style === "modern";
+  const landscape = painting.aspect === "landscape";
   const frameColor = modern ? theme.trim : theme.accent;
-  const thickness = modern ? 0.042 : 0.064;
+  const thickness = modern ? 0.042 : painting.kind === "banner" ? 0.052 : 0.07;
   const depth = modern ? 0.072 : 0.078;
-  const w = 0.7 * scale;
-  const h = 0.9 * scale;
+  const w = (landscape ? 1.08 : 0.7) * scale;
+  const h = (landscape ? 0.74 : 0.9) * scale;
+  const showPictureLight = painting.kind !== "banner";
+  const fixtureMetal = modern ? "#8a7340" : "#d4af37";
 
   return (
     <group position={position} rotation={rotation}>
@@ -776,7 +779,7 @@ export function FramedPainting({
         <planeGeometry args={[w * 0.88, h * 0.88]} />
         {texture ? <meshBasicMaterial map={texture} /> : <meshStandardMaterial {...mat(theme.walls)} />}
       </mesh>
-      {/* Metallic gold (2024/2025) or brushed bronze (2026) frame rails */}
+      {/* Sharp rectangular metallic frame rails (no rounded corners) */}
       <mesh position={[0, h / 2 + thickness / 2, 0.018]}>
         <boxGeometry args={[w + thickness * 2, thickness, depth]} />
         <meshStandardMaterial
@@ -835,6 +838,24 @@ export function FramedPainting({
           recolor={{ kind: "gold" }}
         />
       )}
+      {/* Emissive picture light above the frame — no real Three.js lights / shadows */}
+      {showPictureLight ? (
+        <group position={[0, h / 2 + thickness + 0.045, 0.055]}>
+          <mesh>
+            <boxGeometry args={[Math.min(w * 0.58, w - 0.08), 0.03, 0.048]} />
+            <meshStandardMaterial color={fixtureMetal} metalness={0.88} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, -0.018, 0.006]}>
+            <boxGeometry args={[Math.min(w * 0.5, w - 0.12), 0.014, 0.028]} />
+            <meshBasicMaterial color="#ffe9b8" toneMapped={false} />
+          </mesh>
+          {/* Soft wash down the canvas (fake glow plane, not a light) */}
+          <mesh position={[0, -h * 0.32, 0.07]} rotation={[0.22, 0, 0]}>
+            <planeGeometry args={[w * 0.72, h * 0.42]} />
+            <meshBasicMaterial color="#ffe6b8" transparent opacity={0.11} depthWrite={false} toneMapped={false} />
+          </mesh>
+        </group>
+      ) : null}
     </group>
   );
 }

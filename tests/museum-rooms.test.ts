@@ -56,16 +56,25 @@ describe("museum room helpers", () => {
     expect(ROOM_ORDER).toEqual([2026, 2025, 2024]);
   });
 
-  it("builds a year banner plus up to three preview projects", () => {
+  it("builds a year banner plus classical artworks for the selection walls", () => {
     const paintings = selectionPaintingsForYear(sample, 2024);
     expect(paintings[0]).toMatchObject({ kind: "banner", title: "2024 HackHive" });
-    expect(paintings.filter((p) => p.kind === "project")).toHaveLength(3);
+    expect(paintings.filter((p) => p.kind === "artwork")).toHaveLength(2);
+    expect(paintings.filter((p) => p.kind === "project")).toHaveLength(0);
     expect(paintingsForYear(sample, 2024)).toEqual(paintings);
   });
 
-  it("prefers awarded projects when present", () => {
-    const paintings = selectionPaintingsForYear(sample, 2025);
-    expect(paintings.map((p) => p.title)).toEqual(["2025 HackHive", "Echo"]);
+  it("hangs year-specific classical works on each room", () => {
+    expect(selectionPaintingsForYear(sample, 2025).map((p) => p.id)).toEqual([
+      "banner-2025",
+      "pearl-earring",
+      "rembrandt-self",
+    ]);
+    expect(selectionPaintingsForYear(sample, 2026).map((p) => p.id)).toEqual([
+      "banner-2026",
+      "starry-night",
+      "great-wave",
+    ]);
   });
 
   it("exposes path deep links for year rooms", () => {
