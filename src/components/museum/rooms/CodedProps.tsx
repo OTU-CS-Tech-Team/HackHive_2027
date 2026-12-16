@@ -828,7 +828,8 @@ export function FramedPainting({
           sitOnFloor={false}
           recolor={{ kind: "bronze" }}
         />
-      ) : (
+      ) : painting.kind === "banner" ? (
+        /* Ornate GLB only on small year plaques — full easel mesh sticks legs under large canvases. */
         <GlbProp
           url="/museum/rooms/frame-2024.glb"
           position={[0, 0, -0.004]}
@@ -837,7 +838,7 @@ export function FramedPainting({
           localRotation={[Math.PI / 2, 0, 0]}
           recolor={{ kind: "gold" }}
         />
-      )}
+      ) : null}
       {/* Emissive picture light above the frame — no real Three.js lights / shadows */}
       {showPictureLight ? (
         <group position={[0, h / 2 + thickness + 0.045, 0.055]}>
