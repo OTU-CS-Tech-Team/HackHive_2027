@@ -1,0 +1,453 @@
+.screen {
+  --museum-lime: #d1e933;
+  --museum-ink: #0a0a0c;
+  --museum-nav: 64px;
+  --museum-chrome-top: clamp(28px, 3.6%, 36px);
+  --museum-chrome-bottom: clamp(56px, 7.2%, 70px);
+  /* Image 1 vertical grey: ~rgb(89) under the navbar → ~rgb(26) mid → ~rgb(5) floor.
+     Flat (no cube pattern in Image 1 — horiz variance was 0). */
+  --museum-bg: linear-gradient(
+    180deg,
+    rgb(89, 89, 89) 0%,
+    rgb(42, 42, 42) 38%,
+    rgb(26, 26, 26) 58%,
+    rgb(5, 5, 5) 100%
+  );
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100svh;
+  /* Own the navbar offset so the gradient runs full-bleed behind the transparent bar. */
+  padding-top: var(--museum-nav);
+  overflow: hidden;
+  background: var(--museum-bg);
+  color: var(--museum-lime);
+  font-family: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage {
+  position: relative;
+  width: min(100%, 1600px);
+  height: calc(100svh - var(--museum-nav));
+  margin: 0 auto;
+}
+
+/* Live canvas + still share an inset that clears marquees + hint */
+.canvasArea {
+  position: absolute;
+  top: var(--museum-chrome-top);
+  right: 0;
+  bottom: var(--museum-chrome-bottom);
+  left: 0;
+  z-index: 1;
+}
+
+.canvas {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: auto;
+}
+
+.stillScene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  /* Let the page gradient show through transparent still pixels / letterbox. */
+  background: transparent;
+  /* Safari-friendly sizing context for aspect-ratio contain. */
+  container-type: size;
+}
+
+/*
+ * Still aspect matches the honeycomb hull (~1280×890). Frame fills .canvasArea
+ * like the live ortho camera (contain), with 8% pad baked into the asset.
+ */
+.stillFrame {
+  position: relative;
+  width: min(100%, calc(100cqh * 1280 / 890));
+  height: min(100%, calc(100cqw * 890 / 1280));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1280 / 890;
+  margin: auto;
+  background: transparent;
+}
+
+.stillImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+  user-select: none;
+  background: transparent;
+}
+
+.stillNav {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.stillHit {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  /* clip-path (inline) is the hex silhouette — not a bounding-box rect */
+  text-decoration: none;
+  color: transparent;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.stillHit:focus-visible {
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 3px;
+  background: #d1e93314;
+}
+
+.stillHitLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.stillHit:focus-visible .stillHitLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  clip-path: none;
+  overflow: visible;
+  color: var(--museum-lime);
+  background: #000c;
+  border: 1px solid var(--museum-lime);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+/* Full-bleed across the viewport (siblings of .stage), not clipped at 1600px. */
+.marquee {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--museum-lime);
+  font-size: clamp(11px, 0.85vw, 14px);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.marqueeTop {
+  top: calc(var(--museum-nav) + clamp(8px, 1.4%, 16px));
+}
+
+.marqueeBottom {
+  bottom: clamp(10px, 1.8%, 18px);
+}
+
+.marqueeTrack {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+/* Equal halves so translateX(-50%) lands on an identical seam (gap lives inside each group). */
+.marqueeGroup {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1.25rem;
+  padding-inline-end: 1.25rem;
+}
+
+.marqueeTop .marqueeTrack {
+  animation: scrollRight 42s linear infinite;
+}
+
+.marqueeBottom .marqueeTrack {
+  animation: scrollLeft 42s linear infinite;
+}
+
+.screen[data-reduced-motion="true"] .marqueeTrack {
+  animation: none;
+  transform: none;
+}
+
+@keyframes scrollRight {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes scrollLeft {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.hint {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: clamp(40px, 5%, 56px);
+  transform: translateX(-50%);
+  margin: 0;
+  width: min(90%, 320px);
+  text-align: center;
+  font-size: clamp(12px, 0.9vw, 15px);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  color: var(--museum-lime);
+  pointer-events: none;
+}
+
+.keyboardNav {
+  position: absolute;
+  z-index: 5;
+  left: 0.75rem;
+  bottom: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: min(70%, 280px);
+}
+
+.keyboardLink {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  color: var(--museum-lime);
+  text-decoration: none;
+  background: #000c;
+}
+
+.keyboardLink:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  clip-path: none;
+  overflow: visible;
+  border: 1px solid var(--museum-lime);
+  border-radius: 999px;
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 2px;
+}
+
+.creditsWrap {
+  position: absolute;
+  z-index: 4;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(56px, 7.5%, 78px);
+}
+
+.creditsButton {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--museum-lime) 45%, transparent);
+  border-radius: 999px;
+  background: #0008;
+  color: var(--museum-lime);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.creditsButton:hover,
+.creditsButton:focus-visible {
+  background: #000c;
+  border-color: var(--museum-lime);
+}
+
+.creditsButton:focus-visible {
+  outline: 2px solid var(--museum-lime);
+  outline-offset: 3px;
+}
+
+.creditsDialog {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(92vw, 360px);
+  max-height: min(50vh, 360px);
+  overflow: auto;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid #d1e93355;
+  border-radius: 12px;
+  background: #0d0d10f2;
+  color: #e8f0a8;
+  box-shadow: 0 16px 40px #000a;
+}
+
+.creditsDialog h2 {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+  color: var(--museum-lime);
+}
+
+.creditsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.creditsList li {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c9d48a;
+}
+
+.creditsList a {
+  color: var(--museum-lime);
+}
+
+.creditsMeta {
+  display: block;
+  color: #8f9860;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .screen {
+    --museum-chrome-top: clamp(46px, 6%, 60px);
+    --museum-chrome-bottom: clamp(86px, 11%, 106px);
+  }
+
+  .stage {
+    width: 100%;
+    height: calc(100svh - var(--museum-nav));
+    max-height: none;
+  }
+
+  .keyboardNav {
+    bottom: 0.4rem;
+    gap: 0.4rem;
+  }
+
+  .keyboardLink {
+    font-size: 10px;
+    padding: 0.25rem 0.55rem;
+  }
+
+  .creditsWrap {
+    bottom: clamp(68px, 9.5%, 88px);
+    right: 0.85rem;
+  }
+
+  .hint {
+    bottom: clamp(40px, 5.5%, 54px);
+  }
+
+  .marqueeBottom {
+    bottom: clamp(10px, 1.5%, 14px);
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .screen {
+    --museum-chrome-top: 44px;
+    --museum-chrome-bottom: 92px;
+  }
+
+  .marqueeTop {
+    top: calc(var(--museum-nav) + 0.5rem);
+  }
+
+  .creditsWrap {
+    bottom: 66px;
+    right: 0.75rem;
+  }
+
+  .hint {
+    bottom: 36px;
+  }
+}
+
+/* Short / phone-landscape viewports: compress chrome so rooms stay visible without scrollbars. */
+@media (max-height: 520px) {
+  .screen {
+    --museum-chrome-top: 22px;
+    --museum-chrome-bottom: 48px;
+  }
+
+  .marqueeTop {
+    top: calc(var(--museum-nav) + 4px);
+  }
+
+  .marqueeBottom {
+    bottom: 4px;
+  }
+
+  .hint {
+    bottom: 22px;
+    font-size: 11px;
+    width: min(88%, 280px);
+  }
+
+  .creditsWrap {
+    bottom: 40px;
+    right: 0.6rem;
+  }
+
+  .creditsButton {
+    font-size: 11px;
+    padding: 0.28rem 0.65rem;
+  }
+
+  .creditsDialog {
+    max-height: min(42vh, 220px);
+  }
+}
+
+@media (max-width: 360px) {
+  .hint {
+    width: min(92%, 260px);
+    font-size: 11px;
+  }
+
+  .creditsWrap {
+    right: 0.5rem;
+  }
+}
+
+/* Fallback when container queries are unavailable (older WebKit): contain via max + aspect. */
+@supports not (width: 1cqw) {
+  .stillFrame {
+    width: 100%;
+    height: 100%;
+  }
+}
