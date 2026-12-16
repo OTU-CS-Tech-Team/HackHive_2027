@@ -2,7 +2,7 @@
 
 /**
  * GLB-backed museum props (Poly Pizza + tevy), meshopt-compressed under /public/museum/rooms.
- * Arch, wall banners, and glass cases stay coded — see CodedProps.
+ * Arch and glass cases stay coded — see CodedProps.
  */
 
 import { GlbProp, type Recolor } from "./gltf";

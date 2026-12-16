@@ -428,67 +428,6 @@ export function Arch({ theme, position, rotation }: { theme: RoomTheme; position
   );
 }
 
-export function Banner({
-  theme,
-  position,
-  rotation,
-}: {
-  theme: RoomTheme;
-  position: Vec3;
-  rotation?: Vec3;
-}) {
-  const cloth = "#121c33";
-  const trim = "#e6dcc4";
-  const gold = theme.accent;
-  return (
-    <group position={position} rotation={rotation} scale={0.72}>
-      <mesh position={[0, 0.7, 0.03]}>
-        <boxGeometry args={[0.42, 1.32, 0.04]} />
-        <meshStandardMaterial
-          color={cloth}
-          emissive={cloth}
-          emissiveIntensity={0.14}
-          roughness={0.72}
-          metalness={0.04}
-          flatShading
-        />
-      </mesh>
-      <mesh position={[0, 1.38, 0.038]}>
-        <boxGeometry args={[0.5, 0.085, 0.075]} />
-        <meshStandardMaterial {...mat(gold, { metalness: 0.7, roughness: 0.26 })} />
-      </mesh>
-      <mesh position={[-0.19, 0.7, 0.048]}>
-        <boxGeometry args={[0.036, 1.32, 0.026]} />
-        <meshStandardMaterial {...mat(trim, { metalness: 0.2, roughness: 0.5 })} />
-      </mesh>
-      <mesh position={[0.19, 0.7, 0.048]}>
-        <boxGeometry args={[0.036, 1.32, 0.026]} />
-        <meshStandardMaterial {...mat(trim, { metalness: 0.2, roughness: 0.5 })} />
-      </mesh>
-      <mesh position={[0, 1.1, 0.058]}>
-        <boxGeometry args={[0.3, 0.06, 0.018]} />
-        <meshStandardMaterial {...mat(gold, { metalness: 0.65, roughness: 0.28 })} />
-      </mesh>
-      <mesh position={[0, 0.74, 0.058]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.22, 0.22, 0.02]} />
-        <meshStandardMaterial {...mat(trim, { emissive: trim, emissiveIntensity: 0.16 })} />
-      </mesh>
-      <mesh position={[0, 0.74, 0.068]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.11, 0.11, 0.018]} />
-        <meshStandardMaterial {...mat(gold, { metalness: 0.7, roughness: 0.26 })} />
-      </mesh>
-      <mesh position={[0, 0.36, 0.058]}>
-        <boxGeometry args={[0.26, 0.05, 0.018]} />
-        <meshStandardMaterial {...mat(gold, { metalness: 0.65, roughness: 0.28 })} />
-      </mesh>
-      <mesh position={[0, 0.04, 0.03]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.24, 0.24, 0.035]} />
-        <meshStandardMaterial color={cloth} emissive={cloth} emissiveIntensity={0.12} roughness={0.72} flatShading />
-      </mesh>
-    </group>
-  );
-}
-
 export function Sconce({ theme, position }: { theme: RoomTheme; position: Vec3 }) {
   return (
     <group position={position}>

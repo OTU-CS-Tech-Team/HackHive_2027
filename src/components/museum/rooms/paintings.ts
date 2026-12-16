@@ -1,4 +1,3 @@
-import type { HackHiveProject } from "@/types/hackhive";
 import type { ArchiveCollection } from "@/data/hackhive";
 import type { MuseumYear, RoomTheme } from "./roomThemes";
 
@@ -16,14 +15,6 @@ export type PaintingSlot = {
   position: [number, number, number];
   rotation: [number, number, number];
   scale: number;
-};
-
-/** Local painting thumbs under /public/museum/paintings (no YouTube hotlinks). */
-const LOCAL_PAINTING_THUMBS: Record<string, string> = {
-  pantrypal: "/museum/paintings/pantrypal.jpg",
-  "nexus-ai": "/museum/paintings/nexus-ai.jpg",
-  rotify: "/museum/paintings/rotify.jpg",
-  rosetta: "/museum/paintings/rosetta.jpg",
 };
 
 /**
@@ -97,13 +88,6 @@ export function selectionPaintingsForYear(
 
 /** Alias kept for the reusable template API. */
 export const paintingsForYear = selectionPaintingsForYear;
-
-export function projectPaintingImage(project: HackHiveProject): string | undefined {
-  if (project.thumbnail) return project.thumbnail;
-  const local = LOCAL_PAINTING_THUMBS[project.id];
-  if (local) return local;
-  return undefined;
-}
 
 /** Lay spaced, readable preview paintings with generous wall breathing room. */
 export function paintingLayouts(theme: RoomTheme, count: number): PaintingSlot[] {

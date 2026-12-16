@@ -26,7 +26,6 @@ export {
   paintingsForYear,
   selectionPaintingsForYear,
   paintingLayouts,
-  projectPaintingImage,
   type RoomPainting,
   type PaintingSlot,
 } from "./paintings";
