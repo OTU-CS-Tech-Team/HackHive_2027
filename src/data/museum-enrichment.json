@@ -1,0 +1,279 @@
+{
+  "neuro-detect": {
+    "description": "Neuro Detect helps radiologists read brain MRIs faster by highlighting regions that need a closer look. TensorFlow models and a FastAPI service deliver second-opinion style cues so clinicians can spend more time on decisions and less on scanning every slice.",
+    "team": "Logan Yee, Krishna Mallick, Ali Hakkani, Kiran Sakthivel",
+    "techStack": [
+      "TensorFlow",
+      "FastAPI",
+      "Python",
+      "JavaScript",
+      "Gemini API",
+      "Render",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/neurodetect-rst574",
+    "githubUrl": "https://github.com/KrishnaKMA/hackathon-app"
+  },
+  "doug-the-poker-bot": {
+    "description": "Doug is a tabletop robot dealer that deals cards, tracks players, and keeps a home poker night moving. Computer vision and an ESP32 brain handle the dealing so humans can stay focused on the game.",
+    "team": "Matthew Frieri, Jason Wang, David Frieri, Adrian Shkumbov",
+    "techStack": [
+      "ESP32",
+      "Flask",
+      "OpenAI",
+      "React",
+      "YOLO"
+    ],
+    "devpostUrl": "https://devpost.com/software/doug-the-poker-bot",
+    "githubUrl": "https://github.com/MatthewFrieri/HackHive"
+  },
+  "rosetta": {
+    "description": "Rosetta sits in the browser during a live lecture and produces live captions, translations, and study-friendly notes for everyone in the room. It removes language barriers so international and hard-of-hearing students keep pace with the same talk.",
+    "team": "Tawsif Mayaz, Abeer Das, Aryan Kansagara, Aaron Chow",
+    "techStack": [
+      "Docker",
+      "Postgresql",
+      "React",
+      "Typescript",
+      "Websockets"
+    ],
+    "devpostUrl": "https://devpost.com/software/rosetta-hq6aby",
+    "githubUrl": "https://github.com/AbeerDas/HackHive2026?tab=readme-ov-file"
+  },
+  "lockblock": {
+    "description": "LockBlock watches your doorway with on-device facial recognition and locks automatically when it sees a stranger. Owners unlock remotely with Solana wallet auth and get email alerts with screenshots — home security that works while you sleep.",
+    "team": "Jeremy Liu, Ryan Gao, Ethan Yang",
+    "techStack": [
+      "Python",
+      "Flask",
+      "OpenCV",
+      "Solana",
+      "JavaScript",
+      "SQLite",
+      "HTML",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/lockblock-9ct281",
+    "githubUrl": "https://github.com/e-yang6/lockblock"
+  },
+  "cutos": {
+    "description": "CutOS edits video from plain English — split clips, auto-dub, isolate voices, and polish footage without learning a timeline. It combines multimodal AI with WebGL playback so creators describe the cut they want and watch it happen.",
+    "team": "Shams Haroon, Jonathan David McKesey, Julian Cruzet, Vincent Wong",
+    "techStack": [
+      "Next.js",
+      "OpenAI",
+      "ElevenLabs",
+      "TwelveLabs",
+      "Supabase",
+      "WebGL",
+      "FFmpeg"
+    ],
+    "devpostUrl": "https://devpost.com/software/cutos",
+    "githubUrl": "https://github.com/shamsharoon/CutOS"
+  },
+  "brailliant": {
+    "description": "Brailliant is an interactive hardware tutor that bridges digital lessons with tactile learning. It helps students build literacy and confidence through guided practice you can feel, not just see on a screen.",
+    "team": "Nahl Farhan, Devin Ryan, Johnathan Lavoie, Anastaisia Wood",
+    "techStack": [
+      "Python",
+      "C++",
+      "Groq"
+    ],
+    "devpostUrl": "https://devpost.com/software/brailliant-k23hei",
+    "githubUrl": "https://github.com/Johnathan-Lavoie/HackHive2026/tree/main"
+  },
+  "turtletalk": {
+    "description": "TurtleTalk helps Indigenous communities preserve endangered languages with AI practice tools that respect cultural context. Learners can speak, listen, and review vocabulary without waiting for a scarce fluent teacher to be free.",
+    "team": "Max Qiu, Cheng Han Lee, shunyu yu",
+    "techStack": [
+      "CSS",
+      "HTML",
+      "Python",
+      "Typescript"
+    ],
+    "devpostUrl": "https://devpost.com/software/turtletalk-41dr7t",
+    "githubUrl": "https://github.com/Mayalevich/TurtleTalk"
+  },
+  "katilix": {
+    "description": "Katilix is accessibility-minded AI support for people with ADHD, dyslexia, and visual processing differences. It keeps focus aids, reading help, and reminders close so everyday tools bend toward the way your brain actually works.",
+    "team": "Nathaniel Dizon, Vedant Prajapati, Ammar Ahmad, Dylan Macleod",
+    "techStack": [
+      "Azure",
+      "Chrome",
+      "Express",
+      "Gemini",
+      "JavaScript",
+      "Postgresql",
+      "React",
+      "Typescript"
+    ],
+    "devpostUrl": "https://devpost.com/software/katilix",
+    "githubUrl": "https://github.com/Macpickle/Katilixs"
+  },
+  "beeprepared": {
+    "description": "BeePrepared turns a long lecture into notes, flashcards, and mock exams you can study the same day. Students upload recordings or slides and get active practice materials instead of a wall of passive playback.",
+    "team": "Alexander The Mango, Vishnu Sai",
+    "techStack": [
+      "Python",
+      "FFmpeg",
+      "OpenAI"
+    ],
+    "devpostUrl": "https://devpost.com/software/beeprepared",
+    "githubUrl": "https://github.com/SquaredPiano/beeprepared"
+  },
+  "flash-ai": {
+    "description": "Flash.AI turns lecture notes, PDFs, and slides into adaptive quizzes so commute time becomes study time. Upload your materials, get AI-generated questions with real-time feedback, and dial difficulty up as you improve.",
+    "team": "Dylan MacLeod, Jack Ma",
+    "techStack": [
+      "React",
+      "Node.js",
+      "Express",
+      "MongoDB",
+      "Gemini"
+    ],
+    "devpostUrl": "https://devpost.com/software/flash-ai-ulfqtp",
+    "githubUrl": "https://github.com/Macpickle/Hackathon_Project"
+  },
+  "rotify": {
+    "description": "Rotify turns dense reading into short, captioned videos paired with satisfying gameplay footage so Gen Z learners stay engaged. An AI chatbot and quizzes sit alongside each clip so you can dig deeper without opening another tab.",
+    "team": "Dominic Chen, Tristan Cheng, Joseph Leung, Kush Patel",
+    "techStack": [
+      "Node.js",
+      "Express",
+      "OpenAI",
+      "JavaScript"
+    ],
+    "devpostUrl": "https://devpost.com/software/rotify-jn7hul",
+    "githubUrl": "https://github.com/josephleungg/Rotify"
+  },
+  "nutriai": {
+    "description": "NutriAI builds personalized meal plans from your dietary preferences and calorie goals. It uses a language model on the backend to draft practical menus and a React front end that makes healthy planning feel quick instead of overwhelming.",
+    "team": "Ayaan Ahmed, Muhammad Usman",
+    "techStack": [
+      "React",
+      "Node.js",
+      "Express",
+      "Hugging Face"
+    ],
+    "devpostUrl": "https://devpost.com/software/nutriai",
+    "githubUrl": "https://github.com/ayaanahmed05/NutriAI/"
+  },
+  "pantrypal": {
+    "description": "PantryPal takes whatever ingredients you have and generates recipes you can actually cook tonight. It then walks you through the steps so nothing burns — a kitchen co-pilot built for busy students.",
+    "team": "Supriya Mutharasan, Rabia Chattha, Rosie Khurmi, Zara Farrukh",
+    "techStack": [
+      "React",
+      "Express",
+      "JavaScript",
+      "Azure",
+      "HTML",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/pantrypal-2e3pvm"
+  },
+  "ecosort": {
+    "description": "EcoSort classifies waste from a single photo, telling you in seconds whether something is recyclable, organic, or garbage. Built with Flutter and Azure Custom Vision, it was inspired by overflowing hackathon bins and the hope that sorting can become a snap decision.",
+    "team": "Owen Chung, Alexander Sawatzky, Mohammed Abdulaziz, Emmanuel Samouel",
+    "techStack": [
+      "Flutter",
+      "Dart",
+      "Flask",
+      "Azure Custom Vision",
+      "Python"
+    ],
+    "devpostUrl": "https://devpost.com/software/hackhive-24",
+    "githubUrl": "https://github.com/ogtc20/EcoSort"
+  },
+  "trash-it": {
+    "description": "Trash It uses computer vision to identify waste from a photo, then suggests how to recycle it and tracks your progress over time. The goal is to make every toss a more sustainable choice without turning recycling into homework.",
+    "team": "Vincent Wong, Shams Haroon, Muhammad Ajmal, Ethan Tzortzis, Tommy D.",
+    "techStack": [
+      "Python",
+      "OpenCV",
+      "Django",
+      "Azure Computer Vision",
+      "JavaScript"
+    ],
+    "devpostUrl": "https://devpost.com/software/hackhive-2024"
+  },
+  "nexus-ai": {
+    "description": "Nexus AI is a personal assistant and centralized productivity hub that keeps calendars, tasks, and notes in one place. It uses AI to summarize your day, surface what matters next, and cut the tab-hopping that slows students down.",
+    "team": "Vincent Wong, Shams Haroon, Tommy D. Michallidis, Jay Caithesan",
+    "techStack": [
+      "Electron",
+      "Node.js",
+      "Cohere",
+      "Firebase",
+      "Pinecone",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/nexus-ai-g2eq10",
+    "githubUrl": "https://github.com/Dunit05/nexus.ai-frontend"
+  },
+  "cairs-group-39": {
+    "description": "Cairs Group 39 built assistive robotics that move items from point A to point B for people who need a hand with everyday tasks. A Raspberry Pi brain and careful mechanical design keep the hardware approachable for a hackathon weekend.",
+    "team": "Kireesan Praisoody, Thanh phat Pham, Ma justina Madrid",
+    "techStack": [
+      "Python",
+      "Raspberry Pi"
+    ],
+    "devpostUrl": "https://devpost.com/software/cairs-group-39",
+    "githubUrl": "https://github.com/weeshan/CAIRS"
+  },
+  "goodsole": {
+    "description": "GoodSole is a cloud-ready retail inventory and POS system for first-time cloud projects. It tracks stock, barcode lookups, and transaction analytics so a small shop can grow without drowning in spreadsheets.",
+    "team": "Abinan Suthakaran, Ebrahim Shaikh, Aiden Etim-bassey, Jessica Leishman, Daniel Kamel",
+    "techStack": [
+      "Flask",
+      "Azure",
+      "PostgreSQL",
+      "MySQL",
+      "JavaScript",
+      "HTML",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/goodsole",
+    "githubUrl": "https://github.com/jesscleish/hackhive2024"
+  },
+  "levelup": {
+    "description": "LevelUp turns strength training into a game by embedding sensors in lifting weights and tracking sets in a shared forum for health questions. Lifters see progress as XP while a community thread answers form and recovery questions.",
+    "team": "Andrew McPherson, Grace McPherson",
+    "techStack": [
+      "Android",
+      "Java",
+      "HTML",
+      "Socket.io"
+    ],
+    "devpostUrl": "https://devpost.com/software/levelup"
+  },
+  "elva": {
+    "description": "ELVA supports Alzheimer's care with facial recognition and object detection so caregivers get timely prompts when something looks off. The system is designed to keep dignity and independence front of mind while reducing the constant watch caregivers have to keep.",
+    "team": "Hamza Ajmal, Safwan Sabbir, Wadee' Al Wahedy, Abdullah Sameer",
+    "techStack": [
+      "Python",
+      "Flask",
+      "OpenCV",
+      "DETR",
+      "AuraFace",
+      "T5",
+      "JavaScript",
+      "HTML",
+      "CSS"
+    ],
+    "devpostUrl": "https://devpost.com/software/mindguide-6bms3h",
+    "githubUrl": "https://github.com/MoeHamzaA/Elva"
+  },
+  "biodiversity-monitoring": {
+    "description": "An Azure-powered biodiversity monitoring system that pairs field robots with computer vision and dashboards. It captures wildlife observations, classifies species with AI, and turns raw sensor streams into insights conservation teams can act on.",
+    "team": "Clayton Cotter-wasmund, Moksh Bhavsar, Marco Ho Kong Ma, Noshen Atashe Habib, Maxwell McLaughlin",
+    "techStack": [
+      "Azure",
+      "Azure AI",
+      "Azure Cosmos DB",
+      "Azure IoT",
+      "Power BI",
+      "Python"
+    ],
+    "devpostUrl": "https://devpost.com/software/automated-ecosystem-monitoring"
+  }
+}
