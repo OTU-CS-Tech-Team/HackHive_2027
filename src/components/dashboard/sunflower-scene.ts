@@ -101,6 +101,7 @@ export interface SunflowerOptions {
 export interface SunflowerScene {
   readonly state: SceneState;
   /** [4] */ readonly passportMount: HTMLElement;
+  getFlowerClientCenter(): { x: number; y: number };
   zoomIn(): void;
   /** [5] */ zoomOut(): void;
   destroy(): void;
@@ -759,6 +760,24 @@ export function createSunflowerScene(
     };
   }
 
+  function getFlowerClientCenter(): { x: number; y: number } {
+    const v = viewMap();
+    return {
+      x: v.left + v.ox + headX * v.sc,
+      y: v.top + v.oy + headY * v.sc,
+    };
+  }
+
+  function centreFlower(): void {
+    const { y } = getFlowerClientCenter();
+    const delta = y - window.innerHeight / 2;
+    if (Math.abs(delta) < 4) return;
+    window.scrollBy({
+      top: delta,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
   function zoomIn(): void {
     if (state !== "idle") return;
     setState("zooming-in");
@@ -790,7 +809,10 @@ export function createSunflowerScene(
   };
   const onLeave = (): void => { parX = 0; parY = 0; hoverTarget = 0; cursorEl.style.cursor = ""; };
   const onDown = (ev: PointerEvent): void => {
-    if (state === "idle" && !isUi(ev) && nearFlower(toWorld(ev))) zoomIn();
+    if (state === "idle" && !isUi(ev) && nearFlower(toWorld(ev))) {
+      centreFlower();
+      zoomIn();
+    }
   };
   const onKey = (ev: KeyboardEvent): void => {
     // Escape belongs to an open dialog (QR, missions, socials) first.
@@ -807,6 +829,7 @@ export function createSunflowerScene(
   return {
     get state() { return state; },
     passportMount,
+    getFlowerClientCenter,
     zoomIn,
     zoomOut,
     destroy(): void {
