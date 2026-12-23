@@ -1,5 +1,5 @@
-// End of day Toronto time (EST is UTC-5 in December).
-export const APPLICATION_DEADLINE = new Date("2026-12-23T23:59:59-05:00");
+// End of day Toronto time (EST is UTC-5 in January).
+export const APPLICATION_DEADLINE = new Date("2027-01-17T23:59:59-05:00");
 
 export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA";
 

@@ -264,7 +264,7 @@ export function sendItemRequestReviewedEmail(
   return sendEmail(to, accepted ? 'Your HackHive item request was accepted ✅' : 'Your HackHive item request', html, text);
 }
 
-// The deadline the way the apply page shows it: "December 23, 2026 at 11:59 PM ET".
+// The deadline the way the apply page shows it: "January 17, 2027 at 11:59 PM ET".
 // nowrap (with non-breaking spaces as a backup, since Gmail turns those into plain
 // spaces) keeps it on one line, so "ET" never ends up alone on the next one.
 const formatDeadline = (deadline: string) =>
