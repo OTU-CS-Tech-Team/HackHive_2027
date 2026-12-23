@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- fixed design art (cropped by CSS) and Storage avatars */
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { webglAvailable } from "@/components/landing/meadow/quality";
 import type { Avatar } from "@/lib/avatar";
 import { HEX_COUNT, hexesFilled, shortName } from "@/lib/passport";
@@ -192,6 +192,34 @@ export function Passport({
   const cardRef = useRef<HTMLElement>(null);
   const [fit, setFit] = useState(1);
   const reveal = gated ? revealStyle(interactive, phase === "loading" || phase === "idle", fit) : undefined;
+
+  useLayoutEffect(() => {
+    const zoomedIn = phase === "zooming-in" || phase === "zoomed";
+    document.body.toggleAttribute("data-sunflower-zoomed", zoomedIn);
+
+    if (!zoomedIn) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+
+    const alignBackLink = () => {
+      const link = document.querySelector<HTMLElement>("[data-dashboard-back-profile]");
+      if (!link) return;
+
+      const target = Math.max(0, window.scrollY + link.getBoundingClientRect().top - 5);
+      const root = document.documentElement;
+      const previousBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollTo({ top: target, behavior: "instant" });
+      root.style.scrollBehavior = previousBehavior;
+    };
+
+    alignBackLink();
+    const timers = [50, 150, 500].map((delay) => window.setTimeout(alignBackLink, delay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [phase]);
+
+  useEffect(() => () => document.body.removeAttribute("data-sunflower-zoomed"), []);
 
   // Tell the scene where the card is and how big it naturally is, then scale it to fit
   // inside the zoomed center disc. Natural size = measured size / our own applied scale.

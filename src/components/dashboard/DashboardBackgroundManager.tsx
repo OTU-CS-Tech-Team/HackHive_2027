@@ -157,7 +157,7 @@ export function DashboardBackgroundManager() {
       document.querySelector<HTMLElement>(`[data-dashboard-background="${activeBackground}"]`)?.style.setProperty("visibility", "visible");
     }
   }, [activeBackground]);
- 
+
   if (pathname !== "/dashboard") return null;
  
   return (

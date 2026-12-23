@@ -109,7 +109,7 @@ async function Dashboard({
 
   return (
     <main
-      className={`${tab === "passport" ? "pt-2" : "pt-24"} pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `${beeStyles.page} relative z-10` : ""}`}
+      className={`${tab === "passport" ? "overflow-visible pt-2 pb-[60vh]" : "pt-24 pb-16"} md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${tab === "bee" ? `${beeStyles.page} relative z-10` : ""}`}
     >
       <DashboardBackgroundSelection tab={tab} requestKey={requestKey} />
       {huntOn && <PirateMapHunt />}
@@ -118,12 +118,15 @@ async function Dashboard({
 
       <div
         data-panel
-        className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
+        className={`relative z-10 mx-auto mt-6 w-fit max-w-4xl min-w-0 overflow-visible px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""
           }`}
       >
         {previewingHacker && <HackerPreviewBar exitHref={baseHref} />}
 
-        <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}>
+        <header
+          data-dashboard-header
+          className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${tab === "bee" ? "border-white/15 text-white" : "border-neutral-200"}`}
+        >
           <div className="flex min-w-0 items-center gap-3 md:mr-[150px]">
             <AvatarUpload avatarUrl={profile?.avatar_url ?? null} />
             <h1 className="truncate text-xl font-bold">Hey {profile?.full_name ?? "hacker"}</h1>
@@ -168,6 +171,7 @@ async function Dashboard({
           <>
             <Link
               href="/dashboard?tab=profile"
+              data-dashboard-back-profile
               className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-neutral-550 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
             >
               <ArrowLeft className="size-4" aria-hidden />
