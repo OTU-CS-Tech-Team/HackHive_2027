@@ -26,7 +26,7 @@ type OtherItem = { id: string; name: string; quantity: number };
 
 // The same focus ring, inputs and buttons as the rest of the dashboard and admin.
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
-const input = `w-full rounded-md border border-transparent bg-white px-3 py-2 ${ring}`;
+const input = `w-full rounded-md border border-neutral-300 bg-white px-3 py-2 ${ring}`;
 
 // Two to a row on a phone so the list isn't one long scroll, then as many as fit.
 const grid = "grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] sm:gap-4";
@@ -59,8 +59,8 @@ function ItemCard({
   const label = name.trim() || "of this item";
   return (
     <li
-      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-lg border p-2.5 transition-colors sm:gap-3 sm:p-4 ${
-        value > 0 ? "border-amber-300 bg-amber-50" : "border-neutral-200 bg-white hover:border-neutral-300"
+      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-lg p-2.5 transition-colors sm:gap-3 sm:p-4 ${
+        value > 0 ? "bg-amber-50" : "bg-white"
       }`}
     >
       {corner}
@@ -114,10 +114,10 @@ function HardwareTile({
         aria-pressed={picked}
         disabled={requested || disabled}
         onClick={onToggle}
-        className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-lg border p-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed sm:p-3 ${ring} ${
+        className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-lg p-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed sm:p-3 ${ring} ${
           picked
-            ? "border-amber-300 bg-amber-50 font-medium text-amber-900"
-            : "border-neutral-200 bg-white hover:border-neutral-300 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:hover:border-neutral-200"
+            ? "bg-amber-50 font-medium text-amber-900"
+            : "bg-white disabled:bg-neutral-50 disabled:text-neutral-400"
         }`}
       >
         <span
@@ -204,7 +204,7 @@ export function ItemRequestForm({ pendingCount, requestedHardware }: { pendingCo
           });
         }}
       >
-        <fieldset className="rounded-lg border !border-transparent p-3 sm:p-5">
+        <fieldset className="border-0 p-0">
           <legend className="px-1 font-semibold">Hardware</legend>
           <p className="mb-4 text-sm text-neutral-600">One of each item. Tap to pick it, tap again to remove it.</p>
           <div className="flex flex-col gap-5">
@@ -229,7 +229,7 @@ export function ItemRequestForm({ pendingCount, requestedHardware }: { pendingCo
         </fieldset>
 
         {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((category) => (
-          <fieldset key={category} className="rounded-lg border !border-transparent p-3 sm:p-5">
+          <fieldset key={category} className="rounded-lg border border-neutral-200 p-3 sm:p-5">
             <legend className="px-1 font-semibold capitalize">{category}</legend>
             <ul className={grid}>
               {PRESETS[category].map(({ name, image }) => (
@@ -247,7 +247,7 @@ export function ItemRequestForm({ pendingCount, requestedHardware }: { pendingCo
           </fieldset>
         ))}
 
-        <fieldset className="rounded-lg border border-transparent p-3 sm:p-5">
+        <fieldset className="rounded-lg border border-neutral-200 p-3 sm:p-5">
           <legend className="px-1 font-semibold">Other</legend>
           <ul className={grid}>
             {others.map((item) => (
