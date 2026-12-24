@@ -58,7 +58,13 @@ export const DASHBOARD_NAV_SKY_CSS = `
   to { opacity: 1; }
 }
 
-html[data-nav-sky] [data-navbar-shell]::before {
+html:not([data-nav-sky="on"]) [data-navbar-shell]::before {
+  content: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-nav-sky="on"] [data-navbar-shell]::before {
   content: "";
   background: linear-gradient(
     to bottom,
