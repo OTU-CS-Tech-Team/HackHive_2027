@@ -189,6 +189,7 @@ export function Passport({
   const wrapRef = useRef<HTMLDivElement>(null);
   const riderRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
+  const preZoomScrollRef = useRef<number | null>(null);
   const [fit, setFit] = useState(1);
   const fitRef = useRef(1);
   const reveal = gated ? gateStyle(interactive, phase === "loading" || phase === "idle") : undefined;
@@ -201,26 +202,17 @@ export function Passport({
     const zoomedIn = phase === "zooming-in" || phase === "zoomed";
     document.body.toggleAttribute("data-sunflower-zoomed", zoomedIn);
 
-    if (!zoomedIn) {
-      window.scrollTo({ top: 0, behavior: "instant" });
+    if (zoomedIn) {
+      if (preZoomScrollRef.current === null) preZoomScrollRef.current = window.scrollY;
       return;
     }
 
-    const alignBackLink = () => {
-      const link = document.querySelector<HTMLElement>("[data-dashboard-back-profile]");
-      if (!link) return;
-
-      const target = Math.max(0, window.scrollY + link.getBoundingClientRect().top - 5);
-      const root = document.documentElement;
-      const previousBehavior = root.style.scrollBehavior;
-      root.style.scrollBehavior = "auto";
-      window.scrollTo({ top: target, behavior: "instant" });
-      root.style.scrollBehavior = previousBehavior;
-    };
-
-    alignBackLink();
-    const timers = [50, 150, 500].map((delay) => window.setTimeout(alignBackLink, delay));
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
+    if ((phase === "idle" || phase === "off") && preZoomScrollRef.current !== null) {
+      const previousScroll = preZoomScrollRef.current;
+      preZoomScrollRef.current = null;
+      window.scrollTo({ top: previousScroll, behavior: "instant" });
+      return;
+    }
   }, [phase]);
 
   useEffect(() => () => document.body.removeAttribute("data-sunflower-zoomed"), []);
@@ -266,16 +258,37 @@ export function Passport({
       const r = outer.getBoundingClientRect();
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
-      const target = sunflowerBridge.discDiameter(window.innerWidth, window.innerHeight) / 2;
-      const k = Math.min(1, radius / target);
+      const card = cardRef.current;
+      const zoomPhase = sunflowerBridge.getPhase();
+      const zoomProgress = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--sunflower-e"),
+      ) || 0;
+      if (card && (zoomPhase === "zooming-in" || zoomPhase === "zoomed" || zoomPhase === "zooming-out")) {
+        const cardRect = card.getBoundingClientRect();
+        const target = Math.max(
+          0,
+          window.scrollY + cardRect.top + cardRect.height / 2 - window.innerHeight / 2,
+        );
+        if (zoomPhase === "zooming-out") {
+          const previousScroll = preZoomScrollRef.current ?? target;
+          window.scrollTo({
+            top: target + (previousScroll - target) * (1 - zoomProgress),
+            behavior: "instant",
+          });
+        } else if (preZoomScrollRef.current !== null) {
+          window.scrollTo({
+            top: preZoomScrollRef.current + (target - preZoomScrollRef.current) * zoomProgress,
+            behavior: "instant",
+          });
+        }
+      }
+      const discTarget = sunflowerBridge.discDiameter(window.innerWidth, window.innerHeight) / 2;
+      const k = Math.min(1, radius / discTarget);
       const s = fitRef.current * k;
       const sharp = smoothstep(0.15, 1, k);
       const blurPx = matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0
         : ((1 - sharp) * MAX_BLUR) / Math.max(s, 0.02);
-      const zoomProgress = Number.parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue("--sunflower-e"),
-      ) || 0;
       const fadeProgress = Math.min(1, Math.max(0, (zoomProgress - FADE_START) / (1 - FADE_START)));
       rider.style.translate = `${pistil.x - cx}px ${pistil.y - cy}px`;
       rider.style.scale = String(s);

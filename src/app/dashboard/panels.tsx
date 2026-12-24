@@ -146,7 +146,7 @@ function ItemRequests({ requests, queuePositions }: { requests: ItemRequestRow[]
   const positionOf = new Map(queuePositions.map((row) => [row.id, row.queue_position]));
 
   return (
-    <section className={`${card} mt-8`}>
+    <section className={`${card} mt-8 !border-transparent !ring-0 !shadow-none`}>
       <h3 className="mb-1 text-lg font-semibold">Request items</h3>
       <p className={`mb-4 ${muted}`}>
         Need hardware or forgot your toothbrush? Send a request and an organizer will email you once it&apos;s been reviewed.
