@@ -118,6 +118,8 @@ export interface ShopFrontOptions {
   prices?: number[];
   /** Render one still frame when the OS asks for reduced motion. Default true. */
   respectReducedMotion?: boolean;
+  /** Pixels to push the storefront right (the wall still fills the canvas). Default 150. */
+  offsetX?: number;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -905,7 +907,7 @@ interface Cell {
 }
 
 interface Layout {
-  w: number; h: number;
+  w: number; h: number; shift: number;
   signH: number; awnH: number; slopeH: number; valH: number;
   awnX: number; awnW: number; awnInset: number; stripes: number; scallop: number;
   winX: number; winY: number; winW: number; winH: number;
@@ -982,10 +984,11 @@ function spacedText(ctx: Ctx, text: string, cx: number, cy: number, spacing: num
 }
 
 function paintSign(ctx: Ctx, L: Layout, p: Pal, text: string): void {
-  const { w, signH } = L;
+  const { w, signH, shift } = L;
+  const areaW = w - shift;
   const bh = signH - 12;
-  const bw = clamp(w * 0.5, 210, 540);
-  const bx = (w - bw) / 2;
+  const bw = clamp(areaW * 0.5, 210, 540);
+  const bx = shift + (areaW - bw) / 2;
   const by = 6;
 
   rr(ctx, bx + 2, by + 4, bw, bh, 6);
@@ -1027,7 +1030,7 @@ function paintSign(ctx: Ctx, L: Layout, p: Pal, text: string): void {
   ctx.shadowColor = css(p.signText, 0.35);
   ctx.shadowBlur = 5;
   ctx.fillStyle = css(p.signText);
-  spacedText(ctx, text, w / 2, by + bh / 2 + 1, fs * 0.18);
+  spacedText(ctx, text, shift + areaW / 2, by + bh / 2 + 1, fs * 0.18);
   ctx.shadowBlur = 0;
   ctx.shadowColor = "transparent";
 }
@@ -1147,14 +1150,31 @@ function paintTags(ctx: Ctx, L: Layout, p: Pal, prices: number[]): void {
     ctx.fillText(label, x, y + h / 2 + 0.5);
   });
 }
+/** One soft shadow in the shape of the awning, eased on every side. */
+function paintAwningShadow(ctx: Ctx, L: Layout): void {
+  const { awnX: x, awnW: w, signH, slopeH, awnH } = L;
+  const rail = signH + slopeH;
+  const bottom = signH + awnH;
+  const dpr = ctx.getTransform().a; // shadow settings ignore the transform
+  const far = L.w * 2; // draw the shape off-screen so only its shadow shows
 
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 40 * dpr; // higher = softer
+  ctx.shadowOffsetX = far * dpr;
+  ctx.shadowOffsetY = 20 * dpr; // how far the shadow drops
+  const pull = 36; // keeps the blur from spilling past the sides
+  ctx.beginPath();
+  ctx.rect(x + pull - far, rail, w - pull * 2, bottom - rail);
+  ctx.fillStyle = "#000";
+  ctx.fill();
+  ctx.restore();
+}
 function paintGlassAndFrame(ctx: Ctx, L: Layout, p: Pal): void {
   const { innerX: x0, innerY: y0, innerW, innerH, f, m, paneW, cols } = L;
-  const awnBottom = L.signH + L.awnH;
 
-  // shadow thrown by the awning on the wall/window below it
-  ctx.fillStyle = lin(ctx, 0, awnBottom, 0, awnBottom + 70, [[0, "rgba(0,0,0,0.5)"], [1, "rgba(0,0,0,0)"]]);
-  ctx.fillRect(L.awnX, awnBottom, L.awnW, 70);
+
+  paintAwningShadow(ctx, L);
 
   // glass tint + recess shadow just inside the frame
   ctx.save();
@@ -1260,6 +1280,7 @@ export class PrizeWallBackground {
       seed: options.seed ?? 5,
       prices: options.prices ?? [],
       respectReducedMotion: options.respectReducedMotion ?? true,
+      offsetX: Math.max(0, options.offsetX ?? 150),
     };
     this.prices = options.prices ?? [];
     const merged: ShopPalette = { ...makeMonochromePalette(options.hue ?? 150), ...(options.colors ?? {}) };
@@ -1374,7 +1395,9 @@ export class PrizeWallBackground {
   }
 
   private computeLayout(rand: () => number): Layout {
-    const w = this.width;
+    // capped at 25% so narrow screens aren't crushed
+    const shift = Math.min(this.opts.offsetX, this.width * 0.25);
+    const w = this.width - shift; // width available to the storefront
     const h = this.height;
     const signH = clamp(h * 0.085, 44, 80);
     let awnH = clamp(h * 0.2, 90, 180);
@@ -1394,8 +1417,9 @@ export class PrizeWallBackground {
     const margin = clamp(w * 0.06, 20, 120);
     const f = clamp(w * 0.01, 7, 14);
     const m = f * 0.8;
-    const winX = margin;
-    const winW = w - margin * 2;
+    const winInset = margin + w * 0.01; // bigger number = narrower window
+    const winX = shift + winInset;
+    const winW = w - winInset * 2;
     const winY = signH + awnH + gap;
     const innerX = winX + f;
     const innerY = winY + f;
@@ -1412,8 +1436,9 @@ export class PrizeWallBackground {
     const shelfT = clamp(spacing * 0.085, 10, 20);
     const sd = clamp(spacing * 0.13, 18, 36);
 
-    const awnX = Math.max(0, margin * 0.3);
-    const awnW = w - awnX * 2;
+    const awnPad = margin * 0.3;
+    const awnX = shift + awnPad;
+    const awnW = w - awnPad * 2;
     const stripeTarget = clamp(awnW / 18, 34, 62);
     const stripes = Math.max(6, 2 * Math.round(awnW / (2 * stripeTarget)));
     const awnInset = clamp(awnW * 0.035, 12, 46);
@@ -1451,7 +1476,7 @@ export class PrizeWallBackground {
     }
 
     return {
-      w, h, signH, awnH, slopeH: awnH * 0.6, valH: awnH * 0.4,
+      w: this.width, h, shift, signH, awnH, slopeH: awnH * 0.6, valH: awnH * 0.4,
       awnX, awnW, awnInset, stripes, scallop,
       winX, winY, winW, winH, f, m, cols, rows, paneW,
       innerX, innerY, innerW, innerH, spacing, shelfT, sd,
@@ -1526,7 +1551,7 @@ export class PrizeWallBackground {
 
     // very slow sign glow
     ctx.save();
-    ctx.translate(w / 2, L.signH / 2);
+    ctx.translate((L.shift + w) / 2, L.signH / 2);
     ctx.scale(Math.min(w * 0.3, 280) / (L.signH * 0.5), 1);
     glow(ctx, 0, 0, L.signH * 0.5, p.signText, 0.05 + 0.04 * wave(t, 0.1));
     ctx.restore();
@@ -1557,11 +1582,6 @@ export class PrizeWallBackground {
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     };
 
-    // soft shadow the awning throws on the wall at its sides
-    ctx.fillStyle = lin(ctx, awnX, 0, awnX - 12, 0, [[0, "rgba(0,0,0,0.22)"], [1, "rgba(0,0,0,0)"]]);
-    ctx.fillRect(awnX - 12, signH, 12, slopeH + L.valH);
-    ctx.fillStyle = lin(ctx, right, 0, right + 12, 0, [[0, "rgba(0,0,0,0.22)"], [1, "rgba(0,0,0,0)"]]);
-    ctx.fillRect(right, signH, 12, slopeH + L.valH);
 
     // sloped top
     for (let i = 0; i < n; i++) {

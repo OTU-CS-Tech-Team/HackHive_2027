@@ -283,7 +283,7 @@ export function DashboardFrame({
       {/* Lifted out of the tab switch so the scene survives leaving Hunt. */}
       {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
-        data-panel
+        {...(!splitPanels ? { "data-panel": true } : {})}
         className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed && !splitPanels ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
