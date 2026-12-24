@@ -67,6 +67,7 @@ export interface PassportHooks {
   /** [3] */ onZoomComplete?: (ctx: PassportContext) => void;
   /** [6] */ onZoomOutStart?: () => void;
   /** [6] */ onZoomOutComplete?: () => void;
+  onFrame?: () => void;
 }
 
 export interface SunflowerOptions {
@@ -102,6 +103,8 @@ export interface SunflowerScene {
   readonly state: SceneState;
   /** [4] */ readonly passportMount: HTMLElement;
   getFlowerClientCenter(): { x: number; y: number };
+  getPistilClientCenter(): { x: number; y: number };
+  getPistilClientRadius(): number;
   zoomIn(): void;
   /** [5] */ zoomOut(): void;
   destroy(): void;
@@ -215,7 +218,7 @@ export function createSunflowerScene(
   const headBaseY = H * 0.4;
   const PETAL_REACH = 1.8; // head radius multiple incl. petals
   const DISC_RADIUS = 0.62; // center disc radius, in head radii
-
+  const pistilDiscWorldR = DISC_RADIUS * R;
   // ── state ────────────────────────────────────────────────────────────────
   let state: SceneState = "idle";
   let zoomRaw = 0; // 0..1 linear
@@ -224,6 +227,8 @@ export function createSunflowerScene(
   let parXs = 0, parYs = 0; // smoothed
   let hover = 0, hoverTarget = 0;
   let headX = cx, headY = headBaseY; // live head center (world px)
+  let pistilWorldX = headX, pistilWorldY = headY;
+  
   let raf = 0;
   let last = performance.now();
   let destroyed = false;
@@ -612,6 +617,8 @@ export function createSunflowerScene(
       rim.push(proj({ x: Math.cos(a) * 0.62, y: Math.sin(a) * 0.62, z: 0.16 }));
     }
     const dome = proj({ x: 0, y: 0, z: 0.32 });
+    pistilWorldX = dome.x;
+    pistilWorldY = dome.y;
     const dg = g.createRadialGradient(dome.x - R * 0.12, dome.y - R * 0.14, 0, dome.x, dome.y, R * 0.75);
     dg.addColorStop(0, rgba(PAL.discHi));
     dg.addColorStop(1, rgba(PAL.disc));
@@ -715,6 +722,7 @@ export function createSunflowerScene(
       readyFired = true;
       hooks.onReady?.();
     }
+    hooks.onFrame?.();
     raf = requestAnimationFrame(frame);
   }
 
@@ -766,6 +774,26 @@ export function createSunflowerScene(
       x: v.left + v.ox + headX * v.sc,
       y: v.top + v.oy + headY * v.sc,
     };
+  }
+
+  function getPistilClientCenter(): { x: number; y: number } {
+    const v = viewMap();
+    const cam = getCamera();
+    return {
+      x: v.left + v.ox + (cam.tx + pistilWorldX * cam.zoom) * v.sc,
+      y: v.top + v.oy + (cam.ty + pistilWorldY * cam.zoom) * v.sc,
+    };
+  }
+
+  function getPistilClientRadius(): number {
+    const v = viewMap();
+    const cam = getCamera();
+    const centre = getPistilClientCenter();
+    const edge = {
+      x: v.left + v.ox + (cam.tx + (pistilWorldX + pistilDiscWorldR) * cam.zoom) * v.sc,
+      y: v.top + v.oy + (cam.ty + pistilWorldY * cam.zoom) * v.sc,
+    };
+    return Math.hypot(edge.x - centre.x, edge.y - centre.y);
   }
 
   function centreFlower(): void {
@@ -830,6 +858,8 @@ export function createSunflowerScene(
     get state() { return state; },
     passportMount,
     getFlowerClientCenter,
+    getPistilClientCenter,
+    getPistilClientRadius,
     zoomIn,
     zoomOut,
     destroy(): void {

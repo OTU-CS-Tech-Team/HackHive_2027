@@ -77,29 +77,27 @@ const COMB_DECOS: Deco[] = [
 //                    (drives the fade/scale below with no re-renders)
 // "off" means there is no scene (failed to load, or not on this tab), so the
 // passport simply shows as it always did.
-const REVEAL_FROM = 0.55; // zoom progress at which the passport starts to appear
-const revealStyle = (interactive: boolean, hidden: boolean, fit: number): CSSProperties => ({
-  opacity: `clamp(0, calc((var(--sunflower-e, 0) - ${REVEAL_FROM}) * ${(1 / (1 - REVEAL_FROM)).toFixed(3)}), 1)`,
-  // fit shrinks the card so it sits fully inside the flower's center disc
-  scale: `calc(${fit.toFixed(3)} * (0.94 + 0.06 * var(--sunflower-e, 0)))`,
+const gateStyle = (interactive: boolean, hidden: boolean): CSSProperties => ({
   pointerEvents: interactive ? "auto" : "none",
   visibility: hidden ? "hidden" : "visible",
 });
 
-const controlStyle: CSSProperties = {
-  position: "fixed",
-  left: "50%",
-  bottom: 24,
-  translate: "-50% 0",
-  zIndex: 5,
-  padding: "10px 18px",
-  border: "2px solid #f5b731",
-  background: "rgba(0, 0, 0, 0.78)",
-  color: "#f5b731",
-  font: "inherit",
-  letterSpacing: "0.08em",
-  cursor: "pointer",
+const FADE_START = 0.6;
+const MAX_BLUR = 5;
+const smoothstep = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 };
+const EXP_FADE_RATE = 5;
+const exponentialFade = (progress: number): number => {
+  if (progress <= 0) return 0.01;
+  if (progress >= 1) return 1;
+  const curved = (1 - Math.exp(-EXP_FADE_RATE * progress)) /
+    (1 - Math.exp(-EXP_FADE_RATE));
+  return 0.1 + (1 - 0.1) * curved;
+};
+
+
 
 function Decos({ items }: { items: Deco[] }) {
   return items.map(([file, width, height, x, y, deg], i) => (
@@ -189,9 +187,15 @@ export function Passport({
   const gated = phase !== "off";
   const interactive = !gated || phase === "zoomed";
   const wrapRef = useRef<HTMLDivElement>(null);
+  const riderRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const [fit, setFit] = useState(1);
-  const reveal = gated ? revealStyle(interactive, phase === "loading" || phase === "idle", fit) : undefined;
+  const fitRef = useRef(1);
+  const reveal = gated ? gateStyle(interactive, phase === "loading" || phase === "idle") : undefined;
+
+  useEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
 
   useLayoutEffect(() => {
     const zoomedIn = phase === "zooming-in" || phase === "zoomed";
@@ -222,19 +226,20 @@ export function Passport({
   useEffect(() => () => document.body.removeAttribute("data-sunflower-zoomed"), []);
 
   // Tell the scene where the card is and how big it naturally is, then scale it to fit
-  // inside the zoomed center disc. Natural size = measured size / our own applied scale.
+  // inside the zoomed center disc. Layout size ignores emerge transforms.
   useLayoutEffect(() => {
-    const wrap = wrapRef.current;
+    const outer = wrapRef.current;
     const card = cardRef.current;
-    if (!gated || !wrap || !card) {
+    if (!gated || !outer || !card) {
       setFit(1);
       return;
     }
+    sunflowerBridge.registerAnchor(outer);
     sunflowerBridge.registerCard(card);
     const measure = () => {
-      const applied = parseFloat(getComputedStyle(wrap).scale) || 1;
-      const r = card.getBoundingClientRect();
-      if (r.width && r.height) sunflowerBridge.setCardDiag(Math.hypot(r.width, r.height) / applied);
+      const w = card.offsetWidth;
+      const h = card.offsetHeight;
+      if (w && h) sunflowerBridge.setCardDiag(Math.hypot(w, h));
       setFit(sunflowerBridge.cardFit(window.innerWidth, window.innerHeight));
     };
     measure();
@@ -245,6 +250,47 @@ export function Passport({
       ro.disconnect();
       window.removeEventListener("resize", measure);
       sunflowerBridge.registerCard(null);
+      sunflowerBridge.registerAnchor(null);
+    };
+  }, [gated]);
+
+  useLayoutEffect(() => {
+    const outer = wrapRef.current;
+    const rider = riderRef.current;
+    if (!gated || !outer || !rider) return;
+
+    const tick = () => {
+      const pistil = sunflowerBridge.getPistilClientCenter();
+      const radius = sunflowerBridge.getPistilClientRadius();
+      if (!pistil || !radius) return;
+      const r = outer.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const target = sunflowerBridge.discDiameter(window.innerWidth, window.innerHeight) / 2;
+      const k = Math.min(1, radius / target);
+      const s = fitRef.current * k;
+      const sharp = smoothstep(0.15, 1, k);
+      const blurPx = matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : ((1 - sharp) * MAX_BLUR) / Math.max(s, 0.02);
+      const zoomProgress = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--sunflower-e"),
+      ) || 0;
+      const fadeProgress = Math.min(1, Math.max(0, (zoomProgress - FADE_START) / (1 - FADE_START)));
+      rider.style.translate = `${pistil.x - cx}px ${pistil.y - cy}px`;
+      rider.style.scale = String(s);
+      rider.style.opacity = String(exponentialFade(fadeProgress));
+      rider.style.filter = blurPx > 0.4 ? `blur(${blurPx.toFixed(1)}px)` : "none";
+    };
+
+    sunflowerBridge.setFrameCallback(tick);
+    tick();
+    return () => {
+      sunflowerBridge.setFrameCallback(null);
+      rider.style.translate = "";
+      rider.style.scale = "";
+      rider.style.opacity = "";
+      rider.style.filter = "";
     };
   }, [gated]);
 
@@ -262,7 +308,8 @@ export function Passport({
         style={{ translate: `0 ${LIFT}`, ...reveal }}
         inert={!interactive}
       >
-        <div className={styles.stage}>
+        <div ref={riderRef} className={styles.rider}>
+          <div className={styles.stage}>
           <article ref={cardRef} className={styles.card} aria-label="HackHive passport">
             <Decos items={CARD_DECOS} />
             <img className={styles.logo} src="/passport/hackhive-logo.png" alt="HackHive" />
@@ -336,6 +383,7 @@ export function Passport({
             </button>
           </article>
           <Decos items={FRAME_DECOS} />
+          </div>
         </div>
 
         <Popup dialogRef={qrRef} title="Your hive badge" className={styles.popup}>
