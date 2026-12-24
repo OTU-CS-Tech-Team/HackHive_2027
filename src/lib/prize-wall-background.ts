@@ -72,7 +72,7 @@ export interface ShopPalette {
   productGlow: string;
   /** PRICE TAG CARD - background of the little price cards on each shelf edge. */
   tagCard: string;
-  /** PRICE TAG TEXT - the scribble and the PTS label on the price cards (the actual price is hidden). */
+  /** PRICE TAG TEXT - the point cost and PTS label on the price cards. */
   tagText: string;
 }
 
@@ -114,6 +114,8 @@ export interface ShopFrontOptions {
   dim?: number;
   /** Seed for repeatable prize placement / brick texture. Default 5. */
   seed?: number;
+  /** Point costs displayed on the six price tags. */
+  prices?: number[];
   /** Render one still frame when the OS asks for reduced motion. Default true. */
   respectReducedMotion?: boolean;
 }
@@ -1125,47 +1127,7 @@ function paintShelves(ctx: Ctx, L: Layout, p: Pal): void {
   }
 }
 
-/** A quick pen scribble that stands in for the price. Looks like a number was crossed out, but nothing is readable. */
-function scribble(
-  ctx: Ctx, x: number, y: number, w: number, h: number, rand: () => number,
-  blur = Math.max(2, h * 0.3)      // how far the soft edge spreads, in px
-): void {
-  const n = 16;
-  const layers = 6;                // more layers = smoother falloff, a bit more drawing
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  for (let pass = 0; pass < 2; pass++) {
-    const pts: V2[] = [];
-    for (let i = 0; i <= n; i++) {
-      const u = i / n;
-      // a wave with random wobble, so every tag gets a different squiggle
-      const wob = Math.sin(u * TAU * (2.2 + pass * 0.7) + rand() * 2) * 0.55 + (rand() - 0.5) * 0.9;
-      pts.push([x + u * w + (rand() - 0.5) * h * 0.25, y + wob * h * 0.42]);
-    }
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length - 1; i++) {
-      ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
-    }
-    ctx.lineTo(pts[n][0], pts[n][1]);
-
-    const baseWidth = Math.max(1, h * (pass === 0 ? 0.13 : 0.08));
-    const peak = pass === 0 ? 0.4 : 0.25;                  // opacity at the centre of the line
-    const perLayer = 1 - Math.pow(1 - peak, 1 / layers);   // layers stack up to `peak` in the middle
-
-    // widest, faintest layer first; the thin core is drawn last
-    for (let k = layers - 1; k >= 0; k--) {
-      const t = k / (layers - 1);                          // 1 = outer halo, 0 = core
-      ctx.lineWidth = baseWidth + blur * 2 * t;
-      ctx.globalAlpha = perLayer;
-      ctx.stroke();
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-function paintTags(ctx: Ctx, L: Layout, p: Pal): void {
+function paintTags(ctx: Ctx, L: Layout, p: Pal, prices: number[]): void {
   L.cells.forEach((c, i) => {
     const { tagX: x, tagY: y, tagW: w, tagH: h } = c;
     rr(ctx, x - w / 2, y, w, h, 2);
@@ -1174,20 +1136,15 @@ function paintTags(ctx: Ctx, L: Layout, p: Pal): void {
     ctx.strokeStyle = "rgba(0,0,0,0.45)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    
-    // the price is hidden: a scribble where the number would be, then the "PTS" label
+
     const fs = Math.max(7, Math.round(h * 0.68));
+    const price = prices[i];
+    const label = price === undefined ? "PTS" : `${price} PTS`;
     ctx.font = `bold ${fs}px "Courier New", monospace`;
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    const ptsW = ctx.measureText("PTS").width;
-    const sqW = fs * 3;
-    const gap = fs * 0.55;
-    const x0 = x - (sqW + gap + ptsW) / 2;
-    ctx.strokeStyle = css(p.tagText);
-    scribble(ctx, x0, y + h / 2, sqW, h, mulberry32(101 + i * 37));
+    ctx.textAlign = "center";
     ctx.fillStyle = css(p.tagText);
-    ctx.fillText("PTS", x0 + sqW + gap, y + h / 2 + 0.5);
+    ctx.fillText(label, x, y + h / 2 + 0.5);
   });
 }
 
@@ -1292,6 +1249,7 @@ export class PrizeWallBackground {
   private reduced = false;
   private resizeTimer = 0;
   private ro?: ResizeObserver;
+  private prices: number[] = [];
 
   constructor(container: HTMLElement = document.body, options: ShopFrontOptions = {}) {
     this.container = container;
@@ -1300,8 +1258,10 @@ export class PrizeWallBackground {
       speed: options.speed ?? 1,
       dim: clamp(options.dim ?? 0.1, 0, 1),
       seed: options.seed ?? 5,
+      prices: options.prices ?? [],
       respectReducedMotion: options.respectReducedMotion ?? true,
     };
+    this.prices = options.prices ?? [];
     const merged: ShopPalette = { ...makeMonochromePalette(options.hue ?? 150), ...(options.colors ?? {}) };
     const pal = {} as Pal;
     (Object.keys(merged) as Array<keyof ShopPalette>).forEach((k) => {
@@ -1361,6 +1321,11 @@ export class PrizeWallBackground {
     this.canvas.style.visibility = visible ? "visible" : "hidden";
     if (visible) this.resume();
     else this.pause();
+  }
+
+  setPrices(prices: number[]): void {
+    this.prices = prices.slice(0, this.L?.cells.length ?? 6);
+    if (this.L) this.paintLayers(mulberry32(this.opts.seed));
   }
 
   /** Pause the animation (the last frame stays visible). */
@@ -1508,7 +1473,7 @@ export class PrizeWallBackground {
       paintSign(b, L, p, this.opts.signText);
       paintInterior(b, L, p);
       paintShelves(b, L, p);
-      paintTags(b, L, p);
+      paintTags(b, L, p, this.prices);
     }
     const f = this.front.getContext("2d");
     if (f) {

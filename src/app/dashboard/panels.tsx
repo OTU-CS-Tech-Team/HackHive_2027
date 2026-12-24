@@ -18,6 +18,8 @@ import { Passport } from "./Passport";
 import { TeamHub } from "./team/TeamHub";
 import { TeamHero } from "./team/TeamHero";
 import styles from "./team/team.module.css";
+import type { ReactNode } from "react";
+import { ShopLayout } from "./ShopLayout";
 
 const card = "rounded-lg border border-neutral-200 p-5";
 const input = "w-full rounded border border-neutral-300 px-3 py-2";
@@ -257,31 +259,8 @@ export function HuntPanel({ full }: { full: FullHub }) {
   );
 }
 
-export function ShopPanel({ full }: { full: FullHub }) {
-  const points = full.balance;
-  return (
-    <section>
-      <h2 data-panel className="mb-1 text-2xl font-bold">Points shop</h2>
-      <p className={`mb-4 ${muted}`}>You have {points} pts. Redeem at the help desk. They scan your passport.</p>
-      {full.shop.length ? (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {full.shop.map((item) => (
-            <li key={item.id} className={`rounded border p-4 ${points < item.cost || item.stock === 0 ? "opacity-50" : ""}`}>
-              {item.image_url && <img src={item.image_url} alt="" className="mb-3 h-32 w-full rounded object-cover" />}
-              <h3 className="font-semibold">{item.name}</h3>
-              {item.description && <p className={muted}>{item.description}</p>}
-              <p className="mt-2 text-sm font-medium">
-                {item.cost} pts
-                {item.stock !== null && ` · ${item.stock === 0 ? "Sold out" : `${item.stock} left`}`}
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className={muted}>The shop opens closer to the event.</p>
-      )}
-    </section>
-  );
+export function ShopPanel({ full, lead }: { full: FullHub; lead?: ReactNode }) {
+  return <ShopLayout points={full.balance} shop={full.shop} lead={lead} />;
 }
 
 export function ProfilePanel({ hub }: { hub: HubSession }) {

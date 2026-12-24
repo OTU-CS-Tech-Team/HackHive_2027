@@ -1,7 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { Hexagon } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
@@ -16,6 +21,7 @@ import { huntIsLocked } from "@/lib/dashboard/hunt-lock";
 import type { HubSession } from "@/lib/dashboard/load-hub";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
 import teamStyles from "@/app/dashboard/team/team.module.css";
+import { ShopLayout } from "@/app/dashboard/ShopLayout";
 
 // Code-split the ~2k-line canvas scene so other tabs don't pay for it up front.
 const PirateMapHunt = dynamic(
@@ -113,6 +119,7 @@ export function DashboardFrame({
   const effectiveAdmin = hub.isAdmin && !previewing;
   const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
   const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
+  const splitPanels = gated.tab === "shop"; // the shop draws its own panels
   const huntLocked = useHuntLocked(hub.huntOpensAt, effectiveAdmin);
   const huntTabActive = gated.surface === "dashboard" && gated.tab === "hunt";
   // Keep the pirate map mounted after the first unlocked visit so later tab
@@ -216,7 +223,13 @@ export function DashboardFrame({
 
   const isPassportView = gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport";
   const dashboardHeader = (
-    <header className={`flex flex-wrap items-center gap-3 ${isPassportView ? "border-b-0 pb-0" : "mb-6 border-b border-neutral-200 pb-4"} ${beeTheme ? "border-white/15 text-white" : ""}`}>
+    <header
+      className={`flex flex-wrap items-center gap-3 ${
+        splitPanels
+          ? "mb-3 border-b border-neutral-200 pb-3"
+          : `${isPassportView ? "border-b-0 pb-0" : "mb-6 border-b border-neutral-200 pb-4"} ${beeTheme ? "border-white/15 text-white" : ""}`
+      }`}
+    >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
         <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
@@ -271,7 +284,7 @@ export function DashboardFrame({
       {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
         data-panel
-        className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
+        className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed && !splitPanels ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         {isPassportView ? (
@@ -286,24 +299,28 @@ export function DashboardFrame({
             </Link>
           </div>
         ) : (
-          dashboardHeader
+          !splitPanels && dashboardHeader
         )}
-        <DashboardPanel
-          tab={gated.tab}
-          profileView={gated.profileView}
-          previewing={previewing}
-          email={hub.user.email}
-          huntLocked={huntLocked}
-          huntOpensAt={hub.huntOpensAt}
-          schedule={schedule}
-          application={application}
-          passport={passport}
-          checkout={checkout}
-          hunt={hunt}
-          shop={shop}
-          profile={profile}
-          bee={bee}
-        />
+        {gated.tab === "shop" && hub.full ? (
+          <ShopLayout points={hub.full.balance} shop={hub.full.shop} lead={dashboardHeader} />
+        ) : (
+          <DashboardPanel
+            tab={gated.tab}
+            profileView={gated.profileView}
+            previewing={previewing}
+            email={hub.user.email}
+            huntLocked={huntLocked}
+            huntOpensAt={hub.huntOpensAt}
+            schedule={schedule}
+            application={application}
+            passport={passport}
+            checkout={checkout}
+            hunt={hunt}
+            shop={shop}
+            profile={profile}
+            bee={bee}
+          />
+        )}
       </div>
     </main>
   );
