@@ -140,19 +140,16 @@
   padding-top: 0.5rem;
 }
 
-@media (min-width: 48rem) and (max-width: 63.999rem) {
-  .sectionLinks {
+/* Hidden only where the bar's own link row takes over: these widths match its breakpoints in
+   Navbar.tsx. The row is centred on the screen and doesn't push the buttons aside, so it only
+   shows once it clears them: about 1100px signed out, 1410px signed in with Apply and Log out. */
+@media (min-width: 72rem) {
+  .menu:not([data-signed-in]) {
     display: none;
-  }
-
-  .accountLinks {
-    margin-top: 0;
-    border-top: 0;
-    padding-top: 0;
   }
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 90rem) {
   .menu {
     display: none;
   }

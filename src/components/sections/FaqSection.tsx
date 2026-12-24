@@ -78,6 +78,11 @@ const faqs: Faq[] = [
     question: "How many people can I have on my team?",
     answer: "The maximum amount of team members for this challenge is 4, so that's 3 other team members including you!",
   },
+  {
+    question: "Why is my indemnification form empty after submitting?",
+    answer:
+      "If you're an Ontario Tech student, that's expected! Current Ontario Tech students don't need to fill out the indemnification form, so yours will show as empty. Only participants from outside Ontario Tech need to complete it.",
+  },
 ];
 
 // The amber hexes clinging to the cards. There are only a couple for the whole
@@ -99,7 +104,7 @@ const HEX_LAYOUTS: Record<number, HexSpot[]> = {
   // One big hex on the first card's top-left corner.
   0: [{ top: -0.55, left: -0.45, size: 1.25 }],
   // And one on the last card's bottom-right corner.
-  5: [{ bottom: -0.45, right: -0.4, melt: true }],
+  6: [{ bottom: -0.45, right: -0.4, melt: true }],
 };
 
 // Numbers become multiples of the card's hex size.
@@ -662,7 +667,7 @@ export function FaqSection() {
   }, []);
 
   return (
-    <section ref={sectionRef} id="faq" aria-label="FAQ" className="faq-page scroll-mt-16">
+    <section ref={sectionRef} id="faq" data-nav-chapter="faq" aria-label="FAQ" className="faq-page scroll-mt-16">
       <HexStream />
       <h1>Frequently asked questions</h1>
       {/* Two independent columns, so opening one question doesn't push the other column around. */}

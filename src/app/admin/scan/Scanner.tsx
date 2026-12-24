@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import QrScanner from "qr-scanner";
 import { Avatar } from "@/components/Avatar";
+import { EVENT_DAY_KEYS, formatEventDayChip } from "@/lib/event-dates";
 import { awardEventPoints, awardPoints, lookupHacker, redeemItem, type ActionResult, type ScannedHacker } from "../actions";
 
 export type ScanEvent = {
@@ -17,7 +18,6 @@ export type ScanEvent = {
 type ItemOption = { id: string; name: string; cost: number; stock: number | null };
 
 const TIME_ZONE = "America/Toronto";
-const EVENT_DAYS = ["2027-01-29", "2027-01-30", "2027-01-31"];
 const LOCK_TIME = 500; // how long a code must stay in view before we lock onto it
 
 const field = "rounded border border-neutral-300 px-3 py-2";
@@ -25,13 +25,6 @@ const button = "rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
 
 const dayKey = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: TIME_ZONE }) : "";
-const dayChip = (key: string) =>
-  new Date(`${key}T12:00:00Z`).toLocaleDateString("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
 const timeLabel = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString("en-US", {
@@ -163,9 +156,9 @@ export function Scanner({ events, items }: { events: ScanEvent[]; items: ItemOpt
               <button className={chip(day === "all")} onClick={() => setDay("all")}>
                 All days
               </button>
-              {EVENT_DAYS.map((key) => (
+              {EVENT_DAY_KEYS.map((key) => (
                 <button key={key} className={chip(day === key)} onClick={() => setDay(key)}>
-                  {dayChip(key)}
+                  {formatEventDayChip(key)}
                 </button>
               ))}
                 <button

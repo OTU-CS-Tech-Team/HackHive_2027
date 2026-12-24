@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
+import { DashboardLoadTiming } from "@/components/dashboard/DashboardLoadTiming";
 import { Navbar } from "@/components/navbar/Navbar";
 import MobileNavMenu from "@/components/navbar/MobileNavMenu";
 import NavbarShell from "@/components/navbar/NavbarShell";
@@ -54,7 +55,7 @@ function NavbarFallback() {
         </Link>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-        <nav aria-label="Page sections" className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Page sections" className="hidden items-center gap-8 min-[72rem]:flex">
           {links.map((link) => (
             <Link key={link.href} href={link.href} className="text-sm font-medium whitespace-nowrap text-neutral-900">
               {link.label}
@@ -73,12 +74,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         {/* Picks the homepage intro phase before first paint. See decideScript.ts. */}
         <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE_SCRIPT }} />
+        <Suspense fallback={null}>
+          <DashboardLoadTiming />
+        </Suspense>
         <NavbarShell>
           <Suspense fallback={<NavbarFallback />}>
             <Navbar />
           </Suspense>
         </NavbarShell>
-        <Script src="/navbar-interactions.js?v=9" strategy="afterInteractive" />
+        <Script src="/navbar-interactions.js?v=10" strategy="afterInteractive" />
         {children}
         <Analytics />
       </body>

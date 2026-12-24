@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { filterTeammates, teamSchools, matchReasons, TEAM_ROLES, TEAM_GOALS, type TeamProfile, type Bookmark } from '@/lib/team/profiles';
 import { updateBookmark, type TeamActionResult } from './actions';
 import { updateTeamQuery } from './team-query';
-import { ProfileCard } from './ProfileCard';
+import { ProfileCard, ProfileRow } from './ProfileCard';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { SelectControl } from './SelectControl';
@@ -17,6 +17,7 @@ export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = 
   const params = useSearchParams();
   const router = useRouter();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<TeamActionResult | null>(null);
   const marks = useMemo(() => new Map(bookmarks.map(bookmark => [bookmark.target_id, bookmark])), [bookmarks]);
@@ -46,6 +47,7 @@ export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = 
   const shown = Math.min(Math.max(9, Math.floor(Number(params.get('shown'))) || 9), Math.max(filtered.length, 9));
   const visible = filtered.slice(0, shown);
   const nextBatch = Math.min(9, filtered.length - shown);
+  const selected = selectedId ? filtered.find(profile => profile.id === selectedId) ?? profiles.find(profile => profile.id === selectedId) ?? null : null;
   const change = (key: string, value: string) => updateTeamQuery({ [key]: value || null });
   const mutate = (work: () => Promise<TeamActionResult>) => {
     setFeedback(null);
@@ -72,15 +74,17 @@ export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = 
       <div className={styles.inlineActions}><div className={styles.sort}><span className={styles.desktopOnly}>Sort by</span><SelectControl label="Sort hackers" value={sort} onValueChange={value => change('sort', value)} options={[{value:'recommended',label:'Suggested for you'},{value:'recent',label:'Recently confirmed'},{value:'name',label:'Name'}]} /></div><button type="button" className={`${styles.secondary} ${styles.mobileOnly}`} onClick={() => setFiltersOpen(true)}><Icon name="filters" />Filters{activeCount ? ` (${activeCount})` : ''}</button></div>
     </div>
     {feedback && <p role={feedback.ok ? 'status' : 'alert'} className={styles.feedback}>{feedback.message}</p>}
-    {visible.length ? <ul className={`${styles.grid} ${styles.peopleGrid}`}>{visible.map(profile => <li className="flex min-w-0" key={profile.id}><ProfileCard profile={profile}
-      saved={marks.get(profile.id)?.saved} disabled={pending}
-      reasons={sort === 'recommended' ? matchReasons(own, profile) : []}
-      onSave={upgraded ? () => mutate(() => updateBookmark(profile.id, !marks.get(profile.id)?.saved)) : undefined} /></li>)}</ul> :
+    {visible.length ? <ul className={styles.peopleList}>{visible.map(profile => <li key={profile.id}><ProfileRow profile={profile} onOpen={() => setSelectedId(profile.id)} /></li>)}</ul> :
       <div className={styles.empty}><span aria-hidden="true">✦</span><h3>{activeCount ? 'Your people might be one filter away.' : savedOnly ? 'Make room for a few great possibilities.' : 'A great team could start with you.'}</h3>
         <p>{activeCount ? 'Try another skill or widen your search. Your next teammate could be from any school.' : savedOnly ? 'Save profiles as you browse. They will appear here while those hackers are discoverable.' : 'No other hackers are listed yet. Make yourself discoverable and check back as people join.'}</p>
         {activeCount ? <button className={styles.secondary} type="button" onClick={clear}>Show all hackers</button> : savedOnly ? <button className={styles.secondary} type="button" onClick={() => updateTeamQuery({ view: null })}>Explore hackers</button> : null}
       </div>}
     {shown < filtered.length && <div className={styles.loadMore}><button type="button" className={styles.secondary} onClick={() => updateTeamQuery({ shown: String(shown + 9) }, false)}>Show {nextBatch} more {nextBatch === 1 ? 'hacker' : 'hackers'}</button><span className={styles.small}>Keep exploring at your own pace.</span></div>}
+    {selected && <Modal title={selected.name} onClose={() => setSelectedId(null)}>
+      <ProfileCard profile={selected} saved={marks.get(selected.id)?.saved} disabled={pending}
+        reasons={sort === 'recommended' ? matchReasons(own, selected) : []}
+        onSave={upgraded ? () => mutate(() => updateBookmark(selected.id, !marks.get(selected.id)?.saved)) : undefined} />
+    </Modal>}
     {filtersOpen && <Modal title="Find your kind of team" onClose={() => setFiltersOpen(false)}><div className={styles.form}>
       <div className={styles.formGrid}>
         <label>Role<SelectControl label="Role" value={role} onValueChange={value => change('role', value)} options={[{value:'',label:'Any role'},...TEAM_ROLES.map(value=>({value,label:value}))]} /></label>

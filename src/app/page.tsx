@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { HeroCta, HeroCtaFallback } from "@/components/landing/HeroCta";
 import { HeroScroll } from "@/components/landing/HeroScroll";
 import { IntroOverlay } from "@/components/landing/intro/IntroOverlay";
+import { NavbarChapters } from "@/components/navbar/NavbarChapters";
 import { AboutSection } from "@/components/sections/about/AboutSection";
 import { CombEdge } from "@/components/sections/CombEdge";
 import { FaqSection } from "@/components/sections/FaqSection";
@@ -40,6 +41,8 @@ export default function Home() {
     // id="top" is where the navbar's Home link goes (components/navbar/links.ts).
     <main id="top">
       <IntroOverlay />
+      {/* The site bar follows the chapters below: data-nav-chapter on each section. */}
+      <NavbarChapters />
       <HeroScroll poster={HAS_POSTER} goldBand={false}>
         <Suspense fallback={<HeroCtaFallback />}>
           <HeroCta />

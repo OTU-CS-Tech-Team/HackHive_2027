@@ -52,7 +52,7 @@ describe('saving the bee', () => {
     const { query } = setup();
     await saveAvatar(DEFAULT_AVATAR, 'Buzz');
     expect(query.update).toHaveBeenCalledWith({ avatar: { ...DEFAULT_AVATAR, name: 'Buzz' } });
-    expect(redirect).toHaveBeenCalledWith('/dashboard?tab=passport');
+    expect(redirect).toHaveBeenCalledWith('/dashboard?tab=profile&view=passport');
   });
 
   it('still keeps the wardrobe save to accepted applicants', async () => {

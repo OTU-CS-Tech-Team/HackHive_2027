@@ -1,54 +1,40 @@
 "use client";
- 
+
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { sunflowerBridge } from "@/lib/sunflowerBridge";
 import type { SunflowerScene } from "@/components/dashboard/sunflower-scene";
 import { PcbBackdrop } from "./PcbBackdrop";
 import { PrizeWallBackdrop } from "./PrizeWallBackdrop";
-import { WaterfallBackdrop } from "./WaterfallBackdrop";
- 
+import { WaterfallRegion } from "./WaterfallHost";
+
 const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
 const subscribeNoop = () => () => {};
 const loadSunflower = () => import("@/components/dashboard/sunflower-scene");
- 
-type Selection = { tab: string; requestKey: string };
- 
-/**
- * Passport-tab background. This component owns everything about the scene's
- * lifecycle:
- *   - LOADING: the scene module is dynamically imported; until its first frame
- *     is drawn, a flat sky/field gradient shows and the passport stays hidden
- *     (phase "loading"). If the import fails the phase drops to "off" and the
- *     passport shows normally, so the tab never ends up empty.
- *   - ANIMATION: the scene reports zoom progress; it is mirrored into the
- *     --sunflower-e CSS variable (see sunflowerBridge) which Passport uses to
- *     fade in/out. Phase changes are published through the bridge.
- *   - CLEANUP: unmounting destroys the canvas + rAF loop and resets the bridge.
- */
+
+type Selection = { tab: string; surface: "dashboard" | "team" | "profile"; requestKey: string };
+
 function SunflowerBackground() {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const [hostRef, setHostRef] = useState<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
- 
+
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
+    if (!hostRef) return;
     let cancelled = false;
     let scene: SunflowerScene | null = null;
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
- 
+
     sunflowerBridge.setPhase("loading");
     sunflowerBridge.setProgress(0);
- 
+
     loadSunflower()
       .then(({ createSunflowerScene }) => {
         if (cancelled) return;
-        scene = createSunflowerScene(host, {
-          pointerTarget: "window", // this layer sits at z-index -1 with pointer-events: none
+        scene = createSunflowerScene(hostRef, {
+          pointerTarget: "window",
           zoomMs: reduceMotion ? 450 : 1800,
-          // zoom until the dark center disc holds the passport card, centered on it
           zoomDiscPx: (w, h) => sunflowerBridge.discDiameter(w, h),
           zoomAnchor: () => sunflowerBridge.getCardCenter(),
           hooks: {
@@ -75,14 +61,14 @@ function SunflowerBackground() {
       .catch(() => {
         if (!cancelled) sunflowerBridge.setPhase("off");
       });
- 
+
     return () => {
       cancelled = true;
       scene?.destroy();
       sunflowerBridge.reset();
     };
-  }, []);
- 
+  }, [hostRef]);
+
   return (
     <div
       data-dashboard-background="sunflower"
@@ -92,30 +78,24 @@ function SunflowerBackground() {
         inset: 0,
         zIndex: -1,
         overflow: "hidden",
-        // Shown while the scene loads. Swap for a real poster image if you like.
         background: "linear-gradient(#18203a 0%, #7a5f6a 30%, #12301a 30%, #0c1c10 100%)",
         pointerEvents: "none",
       }}
     >
       <div
-        ref={hostRef}
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: ready ? 1 : 0,
-          transition: "opacity 700ms ease",
-        }}
+        ref={setHostRef}
+        style={{ position: "absolute", inset: 0, opacity: ready ? 1 : 0, transition: "opacity 700ms ease" }}
       />
     </div>
   );
 }
- 
+
 export function DashboardBackgroundManager() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [selection, setSelection] = useState<Selection | null>(null);
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
- 
+
   useLayoutEffect(() => {
     const handleSelection = (event: Event) => {
       setSelection((event as CustomEvent<Selection>).detail);
@@ -123,13 +103,14 @@ export function DashboardBackgroundManager() {
     window.addEventListener(SELECTION_EVENT, handleSelection);
     return () => window.removeEventListener(SELECTION_EVENT, handleSelection);
   }, []);
- 
+
   const requestedTab = searchParams.get("tab");
-  const requestedPreview = searchParams.get("preview");
-  const requestKey = `${requestedTab ?? ""}|${requestedPreview ?? ""}`;
-  const resolvedTab = selection?.requestKey === requestKey ? selection.tab : requestedTab;
-  const tab = TABS.find((candidate) => candidate === resolvedTab) ?? "schedule";
-  const activeBackground = pathname !== "/dashboard"
+  const requestedView = searchParams.get("view");
+  const urlTab = requestedTab === "profile" && requestedView === "passport" ? "passport" : requestedTab;
+  const tab = TABS.find((candidate) => candidate === (selection?.tab ?? urlTab)) ?? "schedule";
+  const surface = selection?.surface
+    ?? (pathname.startsWith("/dashboard/team/profile") ? "profile" : pathname === "/dashboard/team" ? "team" : "dashboard");
+  const activeBackground = surface !== "dashboard"
     ? null
     : tab === "schedule" ? "waterfall-top"
       : tab === "application" ? "waterfall-middle"
@@ -137,11 +118,9 @@ export function DashboardBackgroundManager() {
           : tab === "shop" ? "prize"
             : tab === "passport" ? "sunflower"
               : null;
- 
-  // Warm the scene's code once the dashboard is idle, so opening the passport
-  // tab doesn't wait on the network.
+
   useEffect(() => {
-    if (pathname !== "/dashboard") return;
+    if (surface !== "dashboard" || tab !== "passport") return;
     const warm = () => void loadSunflower().catch(() => {});
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(warm);
@@ -149,43 +128,42 @@ export function DashboardBackgroundManager() {
     }
     const id = setTimeout(warm, 1500);
     return () => clearTimeout(id);
-  }, [pathname]);
- 
+  }, [surface, tab]);
+
   useLayoutEffect(() => {
     const backgrounds = document.querySelectorAll<HTMLElement>("[data-dashboard-background]");
     backgrounds.forEach((background) => {
-      background.style.visibility = "hidden";
+      background.style.visibility =
+        activeBackground !== null && background.dataset.dashboardBackground === activeBackground
+          ? "visible"
+          : "hidden";
     });
-    if (activeBackground) {
-      document.querySelector<HTMLElement>(`[data-dashboard-background="${activeBackground}"]`)?.style.setProperty("visibility", "visible");
-    }
   }, [activeBackground]);
 
-  if (pathname !== "/dashboard") return null;
- 
+  if (surface === "team") return <WaterfallRegion region="bottom" />;
+  if (surface !== "dashboard") return null;
+
   return (
     <>
-      <WaterfallBackdrop region="top" active={tab === "schedule"} />
-      <WaterfallBackdrop region="middle" active={tab === "application"} />
+      <WaterfallRegion region={tab === "schedule" ? "top" : tab === "application" ? "middle" : null} />
       <PcbBackdrop active={tab === "checkout"} />
       <PrizeWallBackdrop active={tab === "shop"} />
       {mounted && tab === "passport" && createPortal(<SunflowerBackground />, document.body)}
     </>
   );
 }
- 
-export function DashboardBackgroundSelection({ tab, requestKey }: Selection) {
+
+export function DashboardBackgroundSelection({ tab, surface, requestKey }: Selection) {
   useLayoutEffect(() => {
-    const beeTab = tab === "bee";
-    document.body.toggleAttribute("data-dashboard-bee", beeTab);
-    // Hide the passport from the very first client paint on this tab, so it
-    // doesn't flash before the sunflower scene has mounted.
+    document.body.toggleAttribute("data-dashboard-bee", tab === "bee");
+    const skyNav = surface === "dashboard" && tab === "schedule";
+    document.documentElement.setAttribute("data-nav-sky", skyNav ? "on" : "off");
     if (tab === "passport" && sunflowerBridge.getPhase() === "off") sunflowerBridge.setPhase("loading");
-    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, requestKey } }));
+    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, surface, requestKey } }));
     return () => {
       document.body.removeAttribute("data-dashboard-bee");
+      document.documentElement.removeAttribute("data-nav-sky");
     };
-  }, [requestKey, tab]);
+  }, [requestKey, surface, tab]);
   return null;
 }
- 

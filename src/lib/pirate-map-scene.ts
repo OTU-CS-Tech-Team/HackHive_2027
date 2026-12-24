@@ -1,3 +1,4 @@
+import { EVENT_DAY_KEYS } from "./event-dates";
 import { COMPASS_SEQUENCE, type CompassLetter } from "./hunt-sequence";
 
 /**
@@ -20,7 +21,7 @@ import { COMPASS_SEQUENCE, type CompassLetter } from "./hunt-sequence";
  *   // bg.destroy();
  * ---------------------------------------------------------------------------
  */
-export const HUNT_OPENS_AT = new Date(process.env.HUNT_OPENS_AT ?? "2027-01-29T00:00:00-05:00");
+export const HUNT_OPENS_AT = new Date(process.env.HUNT_OPENS_AT ?? `${EVENT_DAY_KEYS[0]}T00:00:00-05:00`);
 export const isHuntOpen = (now: Date = new Date()): boolean => now >= HUNT_OPENS_AT;
 export type EasterEggKind =
     | "compass"
@@ -298,8 +299,9 @@ export class PolonskyPirateMapScene {
     start(): void {
         if (this.running) return;
         this.running = true;
-        this.resize();
-        window.addEventListener("resize", this.onResize);
+        // Warm mounts may have already built the static layer; don't rebuild on every resume.
+        if (!this.staticLayer) this.resize();
+        else window.addEventListener("resize", this.onResize);
 
         const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
         if (reduce) {
@@ -605,6 +607,8 @@ export class PolonskyPirateMapScene {
         return out;
     }
     draw(t: number): void {
+        // Guard: setters (and a late mount while inactive) must not paint before build().
+        if (!this.staticLayer) return;
         const c = this.ctx;
         const { W, H, dpr } = this;
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -644,7 +648,8 @@ export class PolonskyPirateMapScene {
             c.translate(rl.x, rl.y);
             if (this.rotated) c.rotate(-Math.PI / 2);
             c.globalAlpha = 0.9 + 0.1 * Math.sin(t * 2.1 + rl.phase);
-            c.drawImage(this.relicSprites[i], -rl.size / 2, -rl.size / 2, rl.size, rl.size);
+            const sprite = this.relicSprites[i];
+            if (sprite) c.drawImage(sprite, -rl.size / 2, -rl.size / 2, rl.size, rl.size);
             c.restore();
         }
         this.drawMotes(c, t);

@@ -10,13 +10,15 @@ function browser(initialY = 0) {
   class Element {
     inNavbar = false;
     scrollTop = 0;
-    closest(selector: string) { return selector === '[data-navbar-shell]' && this.inNavbar ? navbar : null; }
+    closest(selector: string): unknown { return selector === '[data-navbar-shell]' && this.inNavbar ? navbar : null; }
   }
   const navbar = {
     dataset: { hidden: 'false' },
     contains: (element: Element | null) => Boolean(element?.inNavbar),
   };
+  const sections: Record<string, { scrolled: boolean; scrollIntoView(): void }> = {};
   const document = {
+    getElementById: (id: string) => sections[id] ?? null,
     activeElement: null as Element | null,
     documentElement: { scrollTop: 0 },
     body: { scrollTop: 0 },
@@ -25,9 +27,22 @@ function browser(initialY = 0) {
   };
   const window = { scrollY: initialY, addEventListener: () => {} };
   const location = { href: 'http://site/' };
-  vm.runInNewContext(script, { window, document, location, Element, HTMLElement: Element });
+  vm.runInNewContext(script, { window, document, location, Element, HTMLElement: Element, URL });
   return {
     navbar,
+    section(id: string) {
+      const section = { scrolled: false, scrollIntoView() { section.scrolled = true; } };
+      sections[id] = section;
+      return section;
+    },
+    // A plain left click on a link, while the address is already `location.href`.
+    click(href: string) {
+      const target = new Element();
+      target.closest = (selector: string) => selector === "a[href*='#']" ? { href, target: '' } : null;
+      const event = { target, button: 0, defaultPrevented: false, preventDefault() { event.defaultPrevented = true; } };
+      handlers.click(event);
+      return event;
+    },
     scroll(y: number) {
       window.scrollY = y;
       // Browsers deliver the document scroll through both registered listeners.
@@ -109,6 +124,28 @@ describe('navbar interaction regressions', () => {
     expect(page.navbar.dataset.hidden).toBe('true');
     page.navigate('http://site/#faq', 7240);
     expect(page.navbar.dataset.hidden).toBe('false');
+  });
+
+  it('scrolls to the section again when its link is clicked with its #hash already in the address', () => {
+    const page = browser();
+    const faq = page.section('faq');
+    page.navigate('http://site/#faq', 7240);
+    expect(page.click('http://site/#faq').defaultPrevented).toBe(true);
+    expect(faq.scrolled).toBe(true);
+  });
+
+  it('does not throw on a link whose #hash has a broken percent-escape', () => {
+    for (const hash of ['#%E0%A4', '#%']) {
+      const page = browser();
+      page.navigate(`http://site/${hash}`, 0);
+      expect(() => page.click(`http://site/${hash}`)).not.toThrow();
+    }
+    // The raw text still finds a section with that literal id.
+    const page = browser();
+    const odd = page.section('%');
+    page.navigate('http://site/#%', 0);
+    page.click('http://site/#%');
+    expect(odd.scrolled).toBe(true);
   });
 
   it('does not hide on a swipe up at the top of a page', () => {

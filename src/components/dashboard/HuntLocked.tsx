@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
+import { EVENT_OPENS_DAY_LABEL } from "@/lib/event-dates";
 
 const subscribe = (tick: () => void): (() => void) => {
   const id = window.setInterval(tick, 1000);
@@ -28,7 +29,7 @@ export function HuntLocked({ opensAt }: { opensAt: number }) {
   return (
     <section className="mx-auto max-w-md py-10 text-center">
       <Lock className="mx-auto mb-4 size-12 text-neutral-400" aria-hidden />
-      <h2 className="mb-1 text-2xl font-bold">The hunt opens January 29</h2>
+      <h2 className="mb-1 text-2xl font-bold">The hunt opens {EVENT_OPENS_DAY_LABEL}</h2>
       <p className="mb-4 text-sm text-neutral-600">Come back then to start the Scavenger Hunt.</p>
       {now !== 0 && (
         <p className="font-mono text-xl tabular-nums" aria-live="off">

@@ -83,7 +83,7 @@ export function AdminNav() {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-hive-line bg-hive-panel md:flex">
+      <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 flex-col border-r border-hive-line bg-hive-panel md:flex">
         <div className="border-b border-hive-line px-5 pt-6 pb-5">
           <Link href="/" className={`-ml-1 inline-flex items-center gap-2 rounded-lg ${ring}`}>
             <Image src="/Images/HackhiveLogo.png" alt="" width={40} height={40} />

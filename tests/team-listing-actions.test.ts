@@ -74,24 +74,16 @@ describe('teammate publishing entry points', () => {
     expect(hidden.session.from).not.toHaveBeenCalled();
   });
 
-  it('blocks the dashboard checkbox from publishing an incomplete stored card', async () => {
-    const { query } = setup({ ...complete, team_bio: '' });
-    expect(await saveProfile(form())).toContain('10 characters');
-    expect(query.update).not.toHaveBeenCalled();
-  });
-
-  it('checks effective dashboard edits instead of only the stored name and Slack link', async () => {
-    const { query } = setup();
-    const data = form(); data.set('slack_url', '');
-    expect(await saveProfile(data)).toContain('Slack');
-    data.set('slack_url', complete.slack_url); data.set('full_name', ' ');
-    expect(await saveProfile(data)).toContain('name');
-    expect(query.update).not.toHaveBeenCalled();
-  });
-
-  it('still allows ordinary dashboard edits while a profile is hidden', async () => {
+  it('saves personal info without touching looking_for_team', async () => {
     const { query } = setup(null);
     expect(await saveProfile(form(false))).toBe('Saved.');
-    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({ looking_for_team: false }));
+    expect(query.update).toHaveBeenCalledWith(expect.not.objectContaining({ looking_for_team: expect.anything() }));
+    expect(query.update).toHaveBeenCalledWith(expect.objectContaining({ full_name: complete.full_name }));
+  });
+
+  it('ignores a stray looking_for_team field on personal info saves', async () => {
+    const { query } = setup();
+    expect(await saveProfile(form(true))).toBe('Saved.');
+    expect(query.update).toHaveBeenCalledWith(expect.not.objectContaining({ looking_for_team: expect.anything() }));
   });
 });

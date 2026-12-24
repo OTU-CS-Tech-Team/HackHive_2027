@@ -59,10 +59,13 @@ export function PirateMapHunt({
   seed = 0,
   easterEggs = 30,
   hintAfterMs = 60_000, // how long stage 2 runs before the relics start to glimmer
+  active = true,
 }: {
   seed?: number;
   easterEggs?: number;
   hintAfterMs?: number;
+  /** When false, keep the scene warm but hide UI and pause the rAF loop. */
+  active?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<PolonskyPirateMapScene | null>(null);
@@ -91,13 +94,26 @@ export function PirateMapHunt({
       setTargets(scene.getHuntTargets());
       setRelicIcons(scene.getRelicIcons());
     };
-    scene.start();
+    // Always build the static layer on mount so a late chunk load (user already left
+    // Hunt) cannot draw before resize/build, and so resume is just starting the loop.
+    scene.resize();
+    if (active) scene.start();
     return () => {
       scene.onLayout = undefined;
       scene.stop();
       sceneRef.current = null;
     };
+    // `active` is handled below so toggling tabs does not rebuild the scene.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once per seed/easterEggs
   }, [mounted, seed, easterEggs]);
+
+  // Pause the backdrop while another dashboard tab is showing, without tearing it down.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    if (active) scene.start();
+    else scene.stop();
+  }, [active]);
 
   // Stage 2 hint: if the player is still hunting after `hintAfterMs`, the relics left on the map start
   // giving off glimmering particles. The timer starts when stage 2 starts and is cancelled (and the
@@ -125,7 +141,11 @@ export function PirateMapHunt({
     if (ac.state === "suspended") void ac.resume();
     return ac;
   }, []);
-  const { playing, toggle } = useChillMusic(getAudio, 0.5);
+  const { playing, toggle, stop: stopMusic } = useChillMusic(getAudio, 0.5);
+
+  useEffect(() => {
+    if (!active) stopMusic();
+  }, [active, stopMusic]);
 
   // Compass chime: a softer, woodier "ping" than the bell. The pitch climbs with each
   // correct letter (G4 -> B4 -> D5 -> G5), so progress is audible.
@@ -294,85 +314,98 @@ export function PirateMapHunt({
 
   // relic counter: appears when stage 2 starts and ticks up with every relic that is clicked
   const relicTotal = targets?.relics.length ?? 6;
-  const showCounter = cleared === 1 || cleared === 2;
+  const showCounter = active && (cleared === 1 || cleared === 2);
   return (
     <>
-      {/* The scene canvas, portaled into <body> so no layout wrapper can clip or cover it */}
+      {/* The scene canvas, portaled into <body> so no layout wrapper can clip or cover it.
+          Stays mounted across dashboard tab switches so returning to Hunt is instant. */}
       {createPortal(
         <canvas
           ref={canvasRef}
           data-polonsky-backdrop=""
           aria-hidden
-          style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: -1, pointerEvents: "none" }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            zIndex: -1,
+            pointerEvents: "none",
+            visibility: active ? "visible" : "hidden",
+          }}
         />,
         document.body,
       )}
 
-      <button type="button" className={styles.soundToggle} onClick={toggle} aria-pressed={playing}>
-        {playing ? "🔊 Music on" : "🔇 Music off"}
-      </button>
+      {active && (
+        <>
+          <button type="button" className={styles.soundToggle} onClick={toggle} aria-pressed={playing}>
+            {playing ? "🔊 Music on" : "🔇 Music off"}
+          </button>
 
-      {/* Invisible click targets. Each exists only during its own stage, so nothing can be done out of order. */}
-      {targets && (
-        <div className={styles.layer} data-enabled={panelsHidden ? "" : undefined}>
-          {cleared === 0 && (
-            <button
-              type="button"
-              className={`${styles.hit} ${styles.rect}`}
-              style={{ left: targets.lavender.x, top: targets.lavender.y, width: targets.lavender.w, height: targets.lavender.h }}
-              onClick={onX}
-              tabIndex={-1}
-              aria-label="Marked spot"
-            />
+          {/* Invisible click targets. Each exists only during its own stage, so nothing can be done out of order. */}
+          {targets && (
+            <div className={styles.layer} data-enabled={panelsHidden ? "" : undefined}>
+              {cleared === 0 && (
+                <button
+                  type="button"
+                  className={`${styles.hit} ${styles.rect}`}
+                  style={{ left: targets.lavender.x, top: targets.lavender.y, width: targets.lavender.w, height: targets.lavender.h }}
+                  onClick={onX}
+                  tabIndex={-1}
+                  aria-label="Marked spot"
+                />
+              )}
+
+              {cleared === 1 &&
+                targets.relics
+                  .filter((relic) => !collected.includes(relic.id))
+                  .map((relic) => (
+                    <button
+                      key={relic.id}
+                      type="button"
+                      className={styles.hit}
+                      style={{ left: relic.x - relic.r, top: relic.y - relic.r, width: relic.r * 2, height: relic.r * 2 }}
+                      onClick={() => onRelic(relic.id)}
+                      tabIndex={-1}
+                      aria-label="Odd relic"
+                    />
+                  ))}
+
+              {cleared === 2 &&
+                targets.compass.map((letter) => (
+                  <button
+                    key={letter.letter}
+                    type="button"
+                    className={styles.hit}
+                    style={{ left: letter.x - letter.r, top: letter.y - letter.r, width: letter.r * 2, height: letter.r * 2 }}
+                    onClick={() => onLetter(letter.letter)}
+                    tabIndex={-1}
+                    aria-label={`Compass point ${letter.letter}`}
+                  />
+                ))}
+            </div>
           )}
 
-          {cleared === 1 &&
-            targets.relics
-              .filter((relic) => !collected.includes(relic.id))
-              .map((relic) => (
-                <button
-                  key={relic.id}
-                  type="button"
-                  className={styles.hit}
-                  style={{ left: relic.x - relic.r, top: relic.y - relic.r, width: relic.r * 2, height: relic.r * 2 }}
-                  onClick={() => onRelic(relic.id)}
-                  tabIndex={-1}
-                  aria-label="Odd relic"
-                />
-              ))}
+          {showCounter && (
+            <div className={styles.counter} role="status" aria-live="polite">
+              <span className={styles.counterLabel}>Relics</span>
+              {/* keyed on the count so the number pops each time it changes */}
+              <span key={collected.length} className={styles.counterNum}>
+                {collected.length}/{relicTotal}
+              </span>
+            </div>
+          )}
 
-          {cleared === 2 &&
-            targets.compass.map((letter) => (
-              <button
-                key={letter.letter}
-                type="button"
-                className={styles.hit}
-                style={{ left: letter.x - letter.r, top: letter.y - letter.r, width: letter.r * 2, height: letter.r * 2 }}
-                onClick={() => onLetter(letter.letter)}
-                tabIndex={-1}
-                aria-label={`Compass point ${letter.letter}`}
-              />
-            ))}
-        </div>
+          <RiddleScroll
+            stages={STAGES}
+            completed={cleared}
+            footer={footer}
+            collectedKinds={collectedKinds}
+            relicIcons={relicIcons}
+          />
+        </>
       )}
-
-      {showCounter && (
-        <div className={styles.counter} role="status" aria-live="polite">
-          <span className={styles.counterLabel}>Relics</span>
-          {/* keyed on the count so the number pops each time it changes */}
-          <span key={collected.length} className={styles.counterNum}>
-            {collected.length}/{relicTotal}
-          </span>
-        </div>
-      )}
-
-      <RiddleScroll
-        stages={STAGES}
-        completed={cleared}
-        footer={footer}
-        collectedKinds={collectedKinds}
-        relicIcons={relicIcons}
-      />
     </>
   );
 }

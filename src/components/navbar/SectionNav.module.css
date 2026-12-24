@@ -1,0 +1,171 @@
+/* ---------- The homepage's honey tag ----------
+   The section links on a piece of honeycomb hanging from the top of the screen. The drop-shadow
+   is on this wrapper, so it follows the skin's chamfers and the drips; the tag itself isn't
+   clipped, so the drips can hang below it. Hide-on-scroll: NavbarShell.module.css. */
+.tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: none;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 8px 14px rgb(20 17 11 / 0.35));
+}
+
+/* Only where it clears the Sign up chip and the MLH badge: about 785px wide signed out, 920px
+   with Dashboard and the extra Log out button. Below that, the mobile menu. */
+@media (min-width: 80rem) {
+  .tag {
+    display: block;
+  }
+}
+
+@media (max-width: 99.999rem) {
+  .tag[data-signed-in] {
+    display: none;
+  }
+}
+
+.nav {
+  position: relative;
+  display: flex;
+  height: 68px;
+  align-items: stretch;
+  gap: 48px;
+  padding: 0 48px 0 36px;
+  color: #14110b;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Just past the breakpoint the full gaps leave the tag about 20px from Sign up: close them a
+   little until there's room. */
+@media (max-width: 89.999rem) {
+  .nav {
+    gap: 40px;
+  }
+}
+
+/* Clipped on its own layer, so the bottom corners chamfer like the MLH badge's. */
+.skin {
+  position: absolute;
+  inset: 0;
+  background: #f5b83d;
+  box-shadow: inset 0 -3px rgb(160 100 10 / 0.3);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 22px) 100%, 22px 100%, 0 70%);
+}
+
+.hexes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The logo's hexagon is the same honey as the tag: its ink outline carries it. A little larger
+   than the cells, and the gap after it is shared with the links. */
+.logo {
+  flex-shrink: 0;
+}
+
+/* max-width: none, or the global img rule's 100% resolves against the link's own auto width
+   and collapses it to nothing. */
+.logo img {
+  display: block;
+  width: 52px;
+  max-width: none;
+  height: 52px;
+}
+
+/* The hexagon-ended cell. Its padding is taken back by the margin, so it hangs into the gaps
+   and the links don't shift as the current one changes. Geist Mono's 600 is as wide as its 500. */
+.cell {
+  margin: 0 -18px;
+  padding: 8px 18px;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.link[aria-current="location"] .cell {
+  background: #14110b;
+  color: #f5b83d;
+  font-weight: 600;
+}
+
+.link:not([aria-current="location"]):hover .cell {
+  background: rgb(20 17 11 / 0.14);
+}
+
+/* The cell's clip-path would cut an outline on it, so the ring is drawn around it instead. */
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 12px -20px;
+  border-radius: 4px;
+  outline: 2px solid #14110b;
+  pointer-events: none;
+}
+
+/* ---------- Honey drips ---------- */
+.drip {
+  position: absolute;
+  top: 100%;
+  width: 7px;
+  border-radius: 0 0 4px 4px;
+  background: #f5b83d;
+  pointer-events: none;
+}
+
+.drip::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  border-radius: 50%;
+  background: #f5b83d;
+}
+
+.dripLeft {
+  left: 12%;
+  height: 7px;
+}
+
+.dripRight {
+  left: 69%;
+  height: 11px;
+}
+
+/* Under the current link: SectionNav.tsx moves it there, centred by the -3.5px. Hidden until
+   it has been placed, and placed the first time without the slide. */
+.dripCurrent {
+  left: -3.5px;
+  height: 20px;
+  transition: transform 300ms ease;
+}
+
+.dripCurrent:not([data-placed]) {
+  opacity: 0;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell,
+  .dripCurrent {
+    transition: none;
+  }
+}

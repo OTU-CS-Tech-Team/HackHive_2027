@@ -3,22 +3,19 @@
 import { useEffect, useRef } from "react";
 import { PCBBackground } from "@/lib/pcb-background";
 
-// Full-page animated circuit board. PCBBackground adds its own fixed canvas to <body>
-// (z-index -1, behind all content, clicks pass through), so this renders nothing itself.
-export function PcbBackdrop({ active = true }: { active?: boolean }) {
-  const background = useRef<PCBBackground | null>(null);
-  const activeRef = useRef(active);
+export function PcbBackdrop({ active }: { active: boolean }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const backgroundRef = useRef<PCBBackground | null>(null);
 
   useEffect(() => {
-    activeRef.current = active;
-  }, [active]);
+    const host = hostRef.current;
+    if (!host) return;
 
-  useEffect(() => {
-    const bg = new PCBBackground(document.body, {
-      traceWidth: 3.5, // thicker copper (default 2)
-      cell: 16,        // slightly bigger routing grid so the fatter traces keep their spacing
+    const bg = new PCBBackground(host, {
+      traceWidth: 3.5,
+      cell: 16,
       colors: {
-        board: "#0f2c24",         // brighter base (default #07130f)
+        board: "#0f2c24",
         trace: "#16805f",
         traceHighlight: "#3cc79b",
         pad: "#1ca67c",
@@ -28,17 +25,39 @@ export function PcbBackdrop({ active = true }: { active?: boolean }) {
         signal: "#5dffc4",
       },
     });
-    background.current = bg;
-    bg.setVisible(activeRef.current);
+    backgroundRef.current = bg;
+
     return () => {
-      background.current = null;
+      backgroundRef.current = null;
       bg.destroy();
     };
   }, []);
 
+  // Keep the background instance's visibility in sync with the active tab prop
   useEffect(() => {
-    background.current?.setVisible(active);
+    backgroundRef.current?.setVisible(active);
   }, [active]);
 
-  return null;
+  return (
+    <div
+      data-dashboard-background="pcb"
+      aria-hidden
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: -1,
+        overflow: "hidden",
+        pointerEvents: "none",
+        visibility: active ? "visible" : "hidden",
+      }}
+    >
+      <div
+        ref={hostRef}
+        style={{
+          position: "absolute",
+          inset: 0,
+        }}
+      />
+    </div>
+  );
 }

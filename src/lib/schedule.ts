@@ -1,3 +1,4 @@
+import { EVENT_DAY_KEYS, overlapsEventWindow, type EventDayKey } from './event-dates';
 import { formatDay, fromLocalInput, toLocalInput } from './time';
 
 // Colours an admin can give a schedule category. The key is what event_categories.color
@@ -22,7 +23,14 @@ export const colorOf = (key: string | undefined) => COLORS[key ?? ""] ?? COLORS.
 
 type Timed = { starts_at: string; ends_at: string };
 
-type ScheduleDay<T> = { label: string; start: number; end: number; events: T[] };
+export type ScheduleDay<T> = { label: string; start: number; end: number; events: T[] };
+
+function emptyDay<T>(date: string): ScheduleDay<T> {
+  const midnight = Date.parse(fromLocalInput(`${date}T00:00`));
+  const nextDate = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const nextMidnight = Date.parse(fromLocalInput(`${nextDate}T00:00`));
+  return { label: formatDay(new Date(midnight).toISOString()), start: midnight, end: nextMidnight, events: [] };
+}
 
 // Use Toronto calendar midnights, including 23/25-hour DST days. Preserve the
 // original events for details; only their placement is clipped to each day.
@@ -36,14 +44,26 @@ export function scheduleDays<T extends Timed>(events: T[]) {
       const midnight = Date.parse(fromLocalInput(`${date}T00:00`));
       if (midnight >= end) break; // An end exactly at midnight belongs to the prior day.
       const nextDate = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-      const nextMidnight = Date.parse(fromLocalInput(`${nextDate}T00:00`));
-      const entry: ScheduleDay<T> = days.get(date) ?? { label: formatDay(new Date(midnight).toISOString()), start: midnight, end: nextMidnight, events: [] };
+      const entry: ScheduleDay<T> = days.get(date) ?? emptyDay(date);
       entry.events.push(event);
       days.set(date, entry);
       date = nextDate;
     }
   }
   return new Map([...days].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * Participant schedule: always the three hackathon days. Events outside that
+ * window are ignored so leftover test data cannot invent extra day tabs.
+ */
+export function hackathonScheduleDays<T extends Timed>(events: T[]) {
+  const placed = scheduleDays(events.filter((event) => overlapsEventWindow(event.starts_at, event.ends_at)));
+  const days = new Map<EventDayKey, ScheduleDay<T>>();
+  for (const key of EVENT_DAY_KEYS) {
+    days.set(key, placed.get(key) ?? emptyDay(key));
+  }
+  return days;
 }
 
 // Google Calendar-style placement: events that overlap in one column sit side by side,

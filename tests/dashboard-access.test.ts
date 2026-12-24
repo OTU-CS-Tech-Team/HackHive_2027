@@ -52,7 +52,7 @@ describe('dashboard actions', () => {
     expect(updates).toHaveLength(1);
   });
 
-  it("never lists an accepted mentor or volunteer in the teammate finder", async () => {
+  it('does not change looking_for_team from personal info saves', async () => {
     client.state.hasHubAccess = true;
     client.state.hasTeamAccess = false;
     const { saveProfile } = await import('../src/app/dashboard/actions');
@@ -60,6 +60,6 @@ describe('dashboard actions', () => {
     form.set('looking_for_team', 'on');
 
     await expect(saveProfile(form)).resolves.toBe('Saved.');
-    expect(updates).toEqual([expect.objectContaining({ looking_for_team: false })]);
+    expect(updates).toEqual([expect.not.objectContaining({ looking_for_team: expect.anything() })]);
   });
 });

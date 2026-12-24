@@ -8,8 +8,8 @@ import { setTeamListing, type TeamActionResult } from './actions';
 import { updateTeamQuery } from './team-query';
 import styles from './team.module.css';
 
-export function ListingControl({ profile, listed, found, upgraded, hasTeam, editorHref }: {
-  profile: TeamProfile; listed: boolean; found: boolean; upgraded: boolean; hasTeam: boolean; editorHref: string;
+export function ListingControl({ profile, listed, found, upgraded, hasTeam, hasTeamPost, editorHref }: {
+  profile: TeamProfile; listed: boolean; found: boolean; upgraded: boolean; hasTeam: boolean; hasTeamPost: boolean; editorHref: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<TeamActionResult | null>(null);
@@ -32,7 +32,9 @@ export function ListingControl({ profile, listed, found, upgraded, hasTeam, edit
       </div></div>
       <div className={styles.ownActions}>
         {upgraded ? <Link href={editorHref} className={styles.secondary}>Edit profile</Link> : <Link href="/dashboard?tab=profile" className={styles.secondary}>Edit links</Link>}
-        {hasTeam ? <button type="button" className={styles.quiet} onClick={() => updateTeamQuery({ view: 'mine' })}>Your team</button> : <details ref={menu} className={styles.availabilityMenu} onBlur={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}><summary className={styles.secondary}>Availability</summary><div>{controls}</div></details>}
+        {hasTeamPost ? <button type="button" className={styles.quiet} onClick={() => updateTeamQuery({ view: 'teams', focus: 'mine' })}>Your team</button>
+          : hasTeam ? null
+          : <details ref={menu} className={styles.availabilityMenu} onBlur={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}><summary className={styles.secondary}>Availability</summary><div>{controls}</div></details>}
       </div>
     </section>
     {result && <p role={result.ok ? 'status' : 'alert'} className={styles.feedback}>{result.message}</p>}

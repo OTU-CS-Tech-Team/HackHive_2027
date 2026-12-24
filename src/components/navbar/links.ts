@@ -2,12 +2,12 @@
 export const links = [
   { href: "/#top", label: "Home" },
   { href: "/#about", label: "About" },
-  { href: "/hackhive/archive", label: "HackHive History" },
   { href: "/#sponsors", label: "Sponsors" },
   { href: "/#judges", label: "Judges" },
+  { href: "/hackhive/archive", label: "HackHive History" },
   { href: "/#faq", label: "FAQs" },
 ] as const;
 
 export function getAccountLinks(isSignedIn: boolean) {
-  return isSignedIn ? [{ href: "/dashboard", label: "Dashboard" }] : [];
+  return isSignedIn ? [{ href: "/dashboard?tab=schedule", label: "Dashboard" }] : [];
 }

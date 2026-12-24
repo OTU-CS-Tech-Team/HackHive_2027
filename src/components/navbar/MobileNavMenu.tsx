@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChapterLink } from "@/components/navbar/ChapterParts";
 import styles from "./MobileNavMenu.module.css";
 
 type NavLink = {
@@ -14,7 +15,8 @@ export default function MobileNavMenu({
   accountLinks?: readonly NavLink[];
 }) {
   return (
-    <details data-mobile-menu className={`${styles.menu} lg:hidden`}>
+    // Signed in, the bar's link row is wider, so the menu stays to a wider screen (the CSS).
+    <details data-mobile-menu data-signed-in={accountLinks.length > 0 || undefined} className={styles.menu}>
       <summary
         aria-label="Toggle navigation menu"
         aria-controls="mobile-page-navigation"
@@ -36,15 +38,15 @@ export default function MobileNavMenu({
         data-mobile-page-navigation
         className={styles.drawer}
       >
-        <div className={styles.sectionLinks}>
+        <div data-section-links className={styles.sectionLinks}>
           {links.map((link) => (
-            <Link
+            <ChapterLink
               key={link.href}
               href={link.href}
               className={styles.link}
             >
               {link.label}
-            </Link>
+            </ChapterLink>
           ))}
         </div>
         {accountLinks.length > 0 && (

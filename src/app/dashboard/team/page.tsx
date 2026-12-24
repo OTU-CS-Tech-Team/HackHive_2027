@@ -11,12 +11,10 @@ import { WaterfallBackdrop } from "@/components/dashboard/WaterfallBackdrop";
 import { BackgroundToggle} from "@/components/dashboard/BackgroundToggle";
 export const metadata: Metadata = { title: 'Find your hive | HackHive 2027', description: 'Meet hackers, discover complementary skills, and build your HackHive team.' };
 
+// The directory is part of the dashboard shell, so opening this route does not
+// fetch it again. Access still comes from that shell.
 export default function TeamPage() {
-  return (
-    <Suspense fallback={<main className="mx-auto max-w-6xl px-4 pt-24">Loading…</main>}>
-      <TeamShell />
-    </Suspense>
-  );
+  return null;
 }
 
 async function TeamShell() {

@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { sendDecisionEmail } from "@/lib/application/decision-email";
 import { after } from "next/server";
 import { firstNameOf, sendDraftReminderEmail, sendItemRequestReviewedEmail } from "@/lib/email";
+import { EVENT_DATE_LABEL, isFullyWithinEventWindow } from "@/lib/event-dates";
 import { formatDateTime, fromLocalInput } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
 import { APPLICATION_DEADLINE } from "@/lib/constants";
@@ -342,6 +343,9 @@ export async function saveEvent(formData: FormData): Promise<string> {
     return "Start and end times are required.";
   }
   if (ends_at <= starts_at) return "End time has to be after the start.";
+  if (!isFullyWithinEventWindow(starts_at, ends_at)) {
+    return `Events must fall within ${EVENT_DATE_LABEL} (Eastern). Overnight into Monday 12:00 AM is OK.`;
+  }
 
   const row = {
     title,
