@@ -62,11 +62,14 @@ function SunflowerBackground() {
             onZoomComplete: () => sunflowerBridge.setPhase("zoomed"),
             onZoomOutStart: () => sunflowerBridge.setPhase("zooming-out"),
             onZoomOutComplete: () => sunflowerBridge.setPhase("idle"),
+            onFrame: () => sunflowerBridge.frame(),
           },
         });
         sunflowerBridge.register({
           zoomIn: () => scene?.zoomIn(),
           zoomOut: () => scene?.zoomOut(),
+          getPistilClientCenter: () => scene?.getPistilClientCenter(),
+          getPistilClientRadius: () => scene?.getPistilClientRadius(),
         });
       })
       .catch(() => {

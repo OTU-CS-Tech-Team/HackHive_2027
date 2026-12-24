@@ -16,6 +16,8 @@ export type SunflowerPhase =
 interface Controls {
   zoomIn: () => void;
   zoomOut: () => void;
+  getPistilClientCenter?: () => { x: number; y: number } | undefined;
+  getPistilClientRadius?: () => number | undefined;
 }
 
 // Zoom geometry shared by the scene (how far to zoom) and Passport (how small to
@@ -30,9 +32,11 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role="button"
 
 let cardDiag = 0; // the card's natural (unscaled) diagonal, CSS px
 let cardEl: HTMLElement | null = null;
+let anchorEl: HTMLElement | null = null;
 
 let phase: SunflowerPhase = "off";
 let controls: Controls | null = null;
+let frameCb: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void): (() => void) => {
@@ -81,13 +85,17 @@ export const sunflowerBridge = {
   registerCard: (el: HTMLElement | null): void => {
     cardEl = el;
   },
+  registerAnchor: (el: HTMLElement | null): void => {
+    anchorEl = el;
+  },
   setCardDiag: (diag: number): void => {
     cardDiag = diag;
   },
   /** Where the zoom should center the flower: the card's center on screen. */
   getCardCenter: (): { x: number; y: number } | null => {
-    if (!cardEl) return null;
-    const r = cardEl.getBoundingClientRect();
+    const el = anchorEl ?? cardEl;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
     return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   },
   /** On-screen diameter (CSS px) the center disc zooms to. */
@@ -102,11 +110,23 @@ export const sunflowerBridge = {
   register: (next: Controls | null): void => {
     controls = next;
   },
+  getPistilClientCenter: (): { x: number; y: number } | null =>
+    controls?.getPistilClientCenter?.() ?? null,
+  getPistilClientRadius: (): number | null =>
+    controls?.getPistilClientRadius?.() ?? null,
+  setFrameCallback: (cb: (() => void) | null): void => {
+    frameCb = cb;
+  },
+  frame: (): void => {
+    frameCb?.();
+  },
   zoomIn: (): void => controls?.zoomIn(),
   zoomOut: (): void => controls?.zoomOut(),
   reset: (): void => {
     controls = null;
     cardEl = null;
+    anchorEl = null;
+    frameCb = null;
     document.documentElement.style.removeProperty("--sunflower-e");
     setPhase("off");
   },
