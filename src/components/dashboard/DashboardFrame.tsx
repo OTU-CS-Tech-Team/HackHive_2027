@@ -197,7 +197,7 @@ export function DashboardFrame({
         {selection}
         {toggle}
         {sidebar}
-        <div data-panel className="mx-auto mt-6 w-full max-w-6xl overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mt-0">
+        <div data-panel className="mx-4 mt-6 max-w-6xl overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mx-auto md:mt-0 md:w-full">
           <main data-panel className={`${teamStyles.page} min-w-0`}>
             <div className={teamStyles.container}>{team}</div>
           </main>
@@ -231,47 +231,49 @@ export function DashboardFrame({
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
+        <div className="ml-[8px]">
+          <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
+        </div>
         <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
       </div>
-      {hub.allowed.includes("profile") && (
-        <Link
-          href={profileHref("passport", { preview: previewing })}
-          prefetch={false}
-          aria-current={gated.profileView === "passport" ? "page" : undefined}
-          className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-            gated.profileView === "passport"
-              ? "border-amber-300 bg-amber-50 text-amber-900"
-              : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
-          }`}
-        >
-          <Hexagon
-            className={`size-5 shrink-0 ${gated.profileView === "passport" ? "text-amber-600" : "text-neutral-500"}`}
-            aria-hidden
-          />
-          HackHive Badge
-        </Link>
-      )}
-      {hub.isAdmin && (
-        <Link
-          href={previewing ? "/dashboard?tab=schedule" : "/dashboard?preview=hacker"}
-          prefetch={false}
-          aria-pressed={previewing}
-          className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-            previewing ? "border-amber-400 bg-amber-100 text-amber-950" : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
-          }`}
-        >
-          {previewing ? "Exit hacker view" : "View as hacker"}
-        </Link>
-      )}
-      {effectiveAdmin && (
-        <Link
-          href="/admin"
-          className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-        >
-          Admin
-        </Link>
-      )}
+      <div className="mr-[8px] ml-auto flex flex-wrap items-center justify-end gap-3">
+        {hub.allowed.includes("profile") && (
+          <Link
+            href={profileHref("passport", { preview: previewing })}
+            prefetch={false}
+            aria-current={gated.profileView === "passport" ? "page" : undefined}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+              gated.profileView === "passport"
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
+            }`}
+          >
+            <Hexagon
+              className={`size-5 shrink-0 ${gated.profileView === "passport" ? "text-amber-600" : "text-neutral-500"}`}
+              aria-hidden
+            />
+            HackHive Badge
+          </Link>
+        )}
+        {hub.isAdmin && !previewing && (
+          <Link
+            href="/dashboard?preview=hacker"
+            prefetch={false}
+            aria-pressed={false}
+            className="rounded border border-neutral-300 px-3 py-2 text-sm font-medium whitespace-nowrap text-neutral-550 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+          >
+            View as hacker
+          </Link>
+        )}
+        {effectiveAdmin && (
+          <Link
+            href="/admin"
+            className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+          >
+            Admin
+          </Link>
+        )}
+      </div>
     </header>
   );
 
@@ -284,7 +286,7 @@ export function DashboardFrame({
       {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
         {...(!splitPanels ? { "data-panel": true } : {})}
-        className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed && !splitPanels ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
+        className={`relative z-10 mx-4 mt-6 min-w-0 md:mx-auto md:mt-0 md:w-full md:max-w-6xl md:px-8 ${framed && !splitPanels ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         {isPassportView ? (
