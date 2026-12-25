@@ -366,7 +366,7 @@ export function Scanner({ events, items }: { events: ScanEvent[]; items: ItemOpt
 }
 
 /** Camera with the old hold-steady lock. Pauses on lock; resumes when `locked` goes back to false. */
-function Camera({
+export function Camera({
   locked,
   hidden,
   onLock,
