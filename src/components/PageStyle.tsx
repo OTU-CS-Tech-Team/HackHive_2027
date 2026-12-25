@@ -53,11 +53,28 @@ html [data-navbar-shell]:is(:not([data-chapter]), [data-chapter="hero"])::before
 // hazy dark strip. Keep the glass off unless Schedule sets data-nav-sky="on".
 // Lives in its own PageStyle sheet so homepage Activity caches don't keep matching.
 export const DASHBOARD_NAV_SKY_CSS = `
+@keyframes dashboard-navbar-bleed-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 html:not([data-nav-sky="on"]) [data-navbar-shell]::before {
   content: none;
-  background: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+html[data-nav-sky="on"] [data-navbar-shell]::before {
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+  backdrop-filter: blur(14px) saturate(1.08);
   -webkit-mask-image: none;
   mask-image: none;
+  animation: dashboard-navbar-bleed-in 700ms ease-out both;
+  transform-origin: top;
 }`;

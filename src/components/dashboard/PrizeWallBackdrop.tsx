@@ -19,8 +19,18 @@ export function PrizeWallBackdrop({ active = true }: { active?: boolean }) {
       dim: 0.15, // 0..1 dark overlay (default 0.2). Lower = brighter wall.
     });
     background.current = bg;
+    const syncPrices = () => {
+      const prices = Array.from(document.querySelectorAll<HTMLElement>("[data-shop-cost]"))
+        .map((item) => Number(item.dataset.shopCost))
+        .filter((cost) => Number.isFinite(cost));
+      bg.setPrices(prices);
+    };
+    syncPrices();
+    const observer = new MutationObserver(syncPrices);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-shop-cost"] });
     bg.setVisible(activeRef.current);
     return () => {
+      observer.disconnect();
       background.current = null;
       bg.destroy();
     };

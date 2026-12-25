@@ -1,8 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
+import { Hexagon } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { BackgroundToggle } from "@/components/dashboard/BackgroundToggle";
 import { DashboardBackgroundSelection } from "@/components/dashboard/DashboardBackgroundManager";
@@ -15,6 +21,7 @@ import { huntIsLocked } from "@/lib/dashboard/hunt-lock";
 import type { HubSession } from "@/lib/dashboard/load-hub";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
 import teamStyles from "@/app/dashboard/team/team.module.css";
+import { ShopLayout } from "@/app/dashboard/ShopLayout";
 
 // Code-split the ~2k-line canvas scene so other tabs don't pay for it up front.
 const PirateMapHunt = dynamic(
@@ -112,6 +119,7 @@ export function DashboardFrame({
   const effectiveAdmin = hub.isAdmin && !previewing;
   const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
   const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
+  const splitPanels = gated.tab === "shop"; // the shop draws its own panels
   const huntLocked = useHuntLocked(hub.huntOpensAt, effectiveAdmin);
   const huntTabActive = gated.surface === "dashboard" && gated.tab === "hunt";
   // Keep the pirate map mounted after the first unlocked visit so later tab
@@ -189,7 +197,7 @@ export function DashboardFrame({
         {selection}
         {toggle}
         {sidebar}
-        <div data-panel className="mx-auto mt-6 w-full max-w-6xl overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mt-0">
+        <div data-panel className="mx-4 mt-6 max-w-6xl overflow-hidden rounded-2xl bg-white/75 shadow-lg backdrop-blur-sm md:mx-auto md:mt-0 md:w-full">
           <main data-panel className={`${teamStyles.page} min-w-0`}>
             <div className={teamStyles.container}>{team}</div>
           </main>
@@ -213,6 +221,62 @@ export function DashboardFrame({
     );
   }
 
+  const isPassportView = gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport";
+  const dashboardHeader = (
+    <header
+      className={`flex flex-wrap items-center gap-3 ${
+        splitPanels
+          ? "mb-3 border-b border-neutral-200 pb-3"
+          : `${isPassportView ? "border-b-0 pb-0" : "mb-6 border-b border-neutral-200 pb-4"} ${beeTheme ? "border-white/15 text-white" : ""}`
+      }`}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="ml-[8px]">
+          <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
+        </div>
+        <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
+      </div>
+      <div className="mr-[8px] ml-auto flex flex-wrap items-center justify-end gap-3">
+        {hub.allowed.includes("profile") && (
+          <Link
+            href={profileHref("passport", { preview: previewing })}
+            prefetch={false}
+            aria-current={gated.profileView === "passport" ? "page" : undefined}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+              gated.profileView === "passport"
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-neutral-200 text-neutral-550 hover:bg-neutral-100 hover:text-neutral-900"
+            }`}
+          >
+            <Hexagon
+              className={`size-5 shrink-0 ${gated.profileView === "passport" ? "text-amber-600" : "text-neutral-500"}`}
+              aria-hidden
+            />
+            HackHive Badge
+          </Link>
+        )}
+        {hub.isAdmin && !previewing && (
+          <Link
+            href="/dashboard?preview=hacker"
+            prefetch={false}
+            aria-pressed={false}
+            className="rounded border border-neutral-300 px-3 py-2 text-sm font-medium whitespace-nowrap text-neutral-550 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+          >
+            View as hacker
+          </Link>
+        )}
+        {effectiveAdmin && (
+          <Link
+            href="/admin"
+            className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+          >
+            Admin
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+
   return (
     <main className={`pt-24 pb-16 md:grid md:grid-cols-[17rem_minmax(0,1fr)] ${beeTheme ? `${beeStyles.page} relative z-10` : ""}`}>
       {selection}
@@ -221,52 +285,44 @@ export function DashboardFrame({
       {/* Lifted out of the tab switch so the scene survives leaving Hunt. */}
       {keepPirateMap && !huntLocked && <PirateMapHunt active={huntTabActive} />}
       <div
-        data-panel
-        className={`relative z-10 mx-auto mt-6 w-full max-w-6xl min-w-0 px-4 md:mt-0 md:px-8 ${framed ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
+        {...(!splitPanels ? { "data-panel": true } : {})}
+        className={`relative z-10 mx-4 mt-6 min-w-0 md:mx-auto md:mt-0 md:w-full md:max-w-6xl md:px-8 ${framed && !splitPanels ? "rounded-2xl bg-white/75 py-4 shadow-lg backdrop-blur-sm" : ""}`}
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
-        <header className={`mb-6 flex flex-wrap items-center gap-3 border-b pb-4 ${beeTheme ? "border-white/15 text-white" : "border-neutral-200"}`}>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <AvatarUpload avatarUrl={hub.header?.avatar_url ?? null} />
-            <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
-          </div>
-          {hub.isAdmin && (
+        {isPassportView ? (
+          <div className="relative z-20 -mt-16 mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/20 px-4 py-3 shadow-lg backdrop-blur-xl">
+            {dashboardHeader}
             <Link
-              href={previewing ? "/dashboard?tab=schedule" : "/dashboard?preview=hacker"}
+              href={profileHref("info", { preview: previewing })}
               prefetch={false}
-              aria-pressed={previewing}
-              className={`rounded border px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                previewing ? "border-amber-400 bg-amber-100 text-amber-950" : "border-neutral-300 text-neutral-550 hover:bg-neutral-100"
-              }`}
+              className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
             >
-              {previewing ? "Exit hacker view" : "View as hacker"}
+              {"<- Edit Profile"}
             </Link>
-          )}
-          {effectiveAdmin && (
-            <Link
-              href="/admin"
-              className="rounded border px-4 py-2 transition-colors hover:border-neutral-900 hover:bg-neutral-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-            >
-              Admin
-            </Link>
-          )}
-        </header>
-        <DashboardPanel
-          tab={gated.tab}
-          profileView={gated.profileView}
-          previewing={previewing}
-          email={hub.user.email}
-          huntLocked={huntLocked}
-          huntOpensAt={hub.huntOpensAt}
-          schedule={schedule}
-          application={application}
-          passport={passport}
-          checkout={checkout}
-          hunt={hunt}
-          shop={shop}
-          profile={profile}
-          bee={bee}
-        />
+          </div>
+        ) : (
+          !splitPanels && dashboardHeader
+        )}
+        {gated.tab === "shop" && hub.full ? (
+          <ShopLayout points={hub.full.balance} shop={hub.full.shop} lead={dashboardHeader} />
+        ) : (
+          <DashboardPanel
+            tab={gated.tab}
+            profileView={gated.profileView}
+            previewing={previewing}
+            email={hub.user.email}
+            huntLocked={huntLocked}
+            huntOpensAt={hub.huntOpensAt}
+            schedule={schedule}
+            application={application}
+            passport={passport}
+            checkout={checkout}
+            hunt={hunt}
+            shop={shop}
+            profile={profile}
+            bee={bee}
+          />
+        )}
       </div>
     </main>
   );
@@ -335,12 +391,15 @@ function DashboardPanel({
     case "shop":
       return shop;
     case "profile":
+      if (profileView === "passport") {
+        return passport;
+      }
       return (
         <section>
           <h2 className="mb-1 text-2xl font-bold">Profile</h2>
           <p className="mb-4 text-sm text-neutral-600">{email}</p>
           <ProfileNav active={profileView} previewingHacker={previewing} />
-          <ProfileBody view={profileView} info={profile} passport={passport} />
+          {profile}
         </section>
       );
     case "bee":
@@ -352,15 +411,3 @@ function DashboardPanel({
   }
 }
 
-function ProfileBody({ view, info, passport }: { view: ProfileView; info: ReactNode; passport: ReactNode }) {
-  switch (view) {
-    case "info":
-      return info;
-    case "passport":
-      return passport;
-    default: {
-      const leftover: never = view;
-      return leftover;
-    }
-  }
-}
