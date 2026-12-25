@@ -71,6 +71,8 @@ export interface PassportHooks {
 }
 
 export interface SunflowerOptions {
+  /** Canvas pixels per scene pixel. 1 = original chunky look, 4/3 = one step finer (default), 2 = much finer. */
+  resolution?: number;
   /** Internal (low-res) canvas width. Default 384. */
   width?: number;
   /** Internal (low-res) canvas height. Default 216. */
@@ -87,6 +89,8 @@ export interface SunflowerOptions {
   zoomAnchor?: () => { x: number; y: number } | null;
   /** Click radius around the head, in head-radii. Default 5. */
   clickRadius?: number;
+  /** Hint under the main flower. Pass false to hide it. Default "Click/Tap to Open Badge". */
+  hint?: string | false;
   /**
    * "canvas" (default): only the canvas listens for pointer events.
    * "window": listen on window, so a fixed pointer-events:none background that
@@ -155,7 +159,28 @@ const PAL = {
   tree: [12, 20, 20] as RGB,
   ground: [18, 44, 26] as RGB,
 };
-
+// 3x5 pixel glyphs for the hint label (uppercase only).
+// If you change the hint text to use other letters, add their glyphs here.
+const GLYPHQ: Record<string, string[]> = {
+  A: [".#.", "#.#", "###", "#.#", "#.#"],
+  B: ["##.", "#.#", "##.", "#.#", "##."],
+  C: ["###", "#..", "#..", "#..", "###"],
+  D: ["##.", "#.#", "#.#", "#.#", "##."],
+  E: ["###", "#..", "###", "#..", "###"],
+  G: ["###", "#..", "#.#", "#.#", "###"],
+  I: ["###", ".#.", ".#.", ".#.", "###"],
+  K: ["#.#", "#.#", "##.", "#.#", "#.#"],
+  L: ["#..", "#..", "#..", "#..", "###"],
+  N: ["#.#", "###", "###", "#.#", "#.#"],
+  O: ["###", "#.#", "#.#", "#.#", "###"],
+  P: ["###", "#.#", "###", "#..", "#.."],
+  T: ["###", ".#.", ".#.", ".#.", ".#."],
+  "/": ["..#", "..#", ".#.", "#..", "#.."],
+  " ": ["..", "..", "..", "..", ".."],
+};
+const glyphOf = (ch: string): string[] => GLYPHQ[ch] ?? GLYPHQ[" "];
+const lineW = (s: string): number =>
+  Array.from(s).reduce((w, ch, i) => w + glyphOf(ch)[0].length + (i ? 1 : 0), 0);
 // ───────────────────────────────────────────────────────────────────────────
 // scene
 // ───────────────────────────────────────────────────────────────────────────
@@ -173,9 +198,17 @@ export function createSunflowerScene(
 ): SunflowerScene {
   const W = options.width ?? 384;
   const H = options.height ?? 216;
+  const RES = options.resolution ?? 4 / 3;
+  const HINT_PX = 1; // canvas px per hint pixel: 1 = current size, 2 = double, 3 = triple
+  const HQ = HINT_PX / RES; // that, in scene px
+  const CW = Math.round(W * RES);
+  const CH = Math.round(H * RES);
+  const HU = Math.max(1, Math.round(RES)); // canvas px per "pixel-art" pixel (hint, motes)
+  
+  const snap = (v: number): number => Math.round(v * RES) / RES; // align to the canvas pixel grid
   const zoomMs = options.zoomMs ?? 1400;
   const discFill = options.discFill ?? 0.94;
-  const clickRadius = options.clickRadius ?? 5;
+  const clickRadius = options.clickRadius ?? 6;
   const hooks: PassportHooks = options.hooks ?? {};
   const pointerOnWindow = options.pointerTarget === "window";
   const fit = options.fit ?? (pointerOnWindow ? "cover" : "natural");
@@ -190,8 +223,8 @@ export function createSunflowerScene(
   container.dataset.state = "idle";
 
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = CW;
+  canvas.height = CH;
   canvas.style.cssText =
     fit === "cover"
       ? "display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;"
@@ -228,7 +261,9 @@ export function createSunflowerScene(
   let hover = 0, hoverTarget = 0;
   let headX = cx, headY = headBaseY; // live head center (world px)
   let pistilWorldX = headX, pistilWorldY = headY;
-  
+  let stemMidWorldX = cx;
+  let stemMidWorldY = (H + 8 + headBaseY) / 2;
+
   let raf = 0;
   let last = performance.now();
   let destroyed = false;
@@ -282,8 +317,9 @@ export function createSunflowerScene(
   const BEAM_TOP = 14, BEAM_BOT = 84, BEAM_GROUND = H * 0.9;
   const beam = (() => {
     const c = document.createElement("canvas");
-    c.width = W; c.height = H;
+    c.width = CW; c.height = CH;
     const b = c.getContext("2d")!;
+    b.scale(RES, RES);
     b.beginPath();
     b.moveTo(cx - BEAM_TOP, 0); b.lineTo(cx + BEAM_TOP, 0);
     b.lineTo(cx + BEAM_BOT, BEAM_GROUND); b.lineTo(cx - BEAM_BOT, BEAM_GROUND);
@@ -423,14 +459,14 @@ export function createSunflowerScene(
     g.save();
     g.globalCompositeOperation = "lighter";
     g.globalAlpha = clamp(flicker + hover * 0.12, 0, 1);
-    g.drawImage(beam, 0, 0);
+    g.drawImage(beam, 0, 0, W, H);
     g.globalAlpha = 1;
     for (const m of motes) {
       const y = (m.y - time * m.speed * motion + H * 4) % (H * 0.85);
       const half = lerp(BEAM_TOP, BEAM_BOT, y / BEAM_GROUND);
       const x = cx + m.u * half * 0.9 + Math.sin(time * 0.7 + m.phase) * 2 * motion;
       g.fillStyle = `rgba(255,240,190,${0.25 + 0.25 * Math.sin(time * 2 + m.phase)})`;
-      g.fillRect(Math.round(x), Math.round(y), 1, 1);
+      g.fillRect(snap(x), snap(y), HQ, HQ);
     }
     g.restore();
   }
@@ -501,6 +537,9 @@ export function createSunflowerScene(
     const p0: Pt = { x: cx, y: H + 8 };
     const p1: Pt = { x: cx - bendX * 0.1, y: lerp(p0.y, headY, 0.55) };
     const p2: Pt = { x: headX, y: headY + R * 0.25 };
+    const stemMid = quad(p0, p1, p2, 0.5);
+    stemMidWorldX = stemMid.x;
+    stemMidWorldY = stemMid.y = 300;
 
     // head orientation follows stem tangent + cursor
     const tangent = Math.atan2(p2.x - p1.x, p1.y - p2.y);
@@ -640,8 +679,8 @@ export function createSunflowerScene(
           : i % 2
             ? rgba(PAL.discHi, 0.8)
             : rgba(PAL.disc, 1.4);
-      const sz = yellow ? 1.5 : 1;
-      g.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
+      const sz = (yellow ? 2 : 1) / RES;
+      g.fillRect(snap(p.x - sz / 2), snap(p.y - sz / 2), sz, sz);
     }
     // soft yellow glow in the pistil
     g.save();
@@ -664,6 +703,102 @@ export function createSunflowerScene(
     g.fillStyle = hg;
     g.fillRect(headX - R * 4, headY - R * 4, R * 8, R * 8);
     g.restore();
+  }
+  const HINT_Y = 30; // scene px below the petals; raise to move the hint lower
+  const hintText = options.hint === false ? null : (options.hint ?? "Click/Tap to Open Badge").toUpperCase();
+  let hintSprite: HTMLCanvasElement | null = null;
+  let hintSpriteKey = "";
+  let hintClock = 0;
+  let hintRect: { x: number; y: number; w: number; h: number } | null = null;
+
+  function hintLines(): string[] {
+    if (!hintText) return [];
+    const v = viewMap();
+    if (v.rw / v.sc >= lineW(hintText) * HQ + 16) return [hintText];
+    let best = -1;
+    for (let i = 0; i < hintText.length; i++) {
+      if (hintText[i] === " " && (best < 0 || Math.abs(i - hintText.length / 2) < Math.abs(best - hintText.length / 2))) best = i;
+    }
+    return best < 0 ? [hintText] : [hintText.slice(0, best), hintText.slice(best + 1)];
+  }
+
+    function buildHint(lines: string[]): HTMLCanvasElement {
+    const textW = Math.max(...lines.map(lineW));
+    const w = textW + 8;
+    const h = lines.length * 5 + (lines.length - 1) * 2 + 8;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const s = c.getContext("2d")!;
+
+    // dark plate
+    s.fillStyle = "rgba(8,10,16,0.8)";
+    s.fillRect(1, 1, w - 2, h - 2);
+
+    // yellow border (corners left out for a chamfered pixel look)
+    s.fillStyle = rgba(PAL.pistil, 1, 0.9);
+    s.fillRect(1, 0, w - 2, 1);
+    s.fillRect(1, h - 1, w - 2, 1);
+    s.fillRect(0, 1, 1, h - 2);
+    s.fillRect(w - 1, 1, 1, h - 2);
+
+    // yellow text
+    s.fillStyle = rgba(PAL.pistil);
+    lines.forEach((line, li) => {
+      let x = Math.floor((w - lineW(line)) / 2);
+      const y = 4 + li * 7;
+      for (const ch of line) {
+        const rows = glyphOf(ch);
+        rows.forEach((row, gy) => {
+          for (let gx = 0; gx < row.length; gx++) if (row[gx] === "#") s.fillRect(x + gx, y + gy, 1, 1);
+        });
+        x += rows[0].length + 1;
+      }
+    });
+
+    if (HINT_PX === 1) return c;
+    const out = document.createElement("canvas"); // upscale by whole canvas pixels so it stays crisp
+    out.width = w * HINT_PX;
+    out.height = h * HINT_PX;
+    const o = out.getContext("2d")!;
+    o.imageSmoothingEnabled = false;
+    o.drawImage(c, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  function drawHint(time: number, e: number, dt: number): void {
+    if (!hintText) return;
+    hintClock += dt;
+    const alpha = clamp((hintClock - 0.8) * 1.5, 0, 1) * clamp(1 - e * 5, 0, 1);
+    if (alpha <= 0.01) {
+      hintRect = null;
+      return;
+    }
+    const lines = hintLines();
+    const key = lines.join("|");
+    if (!hintSprite || key !== hintSpriteKey) {
+      hintSprite = buildHint(lines);
+      hintSpriteKey = key;
+    }
+    const sp = hintSprite;
+    const sw = sp.width / RES; // sprite size in scene px
+    const sh = sp.height / RES;
+    const baseY = snap(headBaseY + R * PETAL_REACH + HINT_Y);
+    const bob = Math.round(Math.sin(time * 3.2) * 1.5 * motion) * HQ; // stepped, one pixel per step
+    const left = snap(cx - sw / 2);
+    const top = snap(baseY + 9 * HQ);
+    const x = snap(cx);
+    const tri = (tx: number, ty: number, color: string): void => {
+      g.fillStyle = color;
+      for (let i = 0; i < 4; i++) g.fillRect(snap(tx - i * HQ), snap(ty + i * HQ), (1 + i * 2) * HQ, HQ);
+    };
+    g.save();
+    g.globalAlpha = alpha * (0.9 + 0.1 * hover);
+    tri(x + HQ, baseY + bob + HQ, "rgba(0,0,0,0.5)");
+    tri(x, baseY + bob, rgba(PAL.pistil, 1 + hover * 0.1));
+    g.drawImage(sp, left, top, sw, sh);
+    g.restore();
+    hintRect = alpha > 0.3 ? { x: left, y: baseY - 2, w: sw, h: top + sh - (baseY - 2) } : null;
   }
 
   // ── frame ────────────────────────────────────────────────────────────────
@@ -700,7 +835,7 @@ export function createSunflowerScene(
     const cam = getCamera();
     const e = cam.e;
 
-    g.setTransform(cam.zoom, 0, 0, cam.zoom, cam.tx, cam.ty);
+    g.setTransform(cam.zoom * RES, 0, 0, cam.zoom * RES, cam.tx * RES, cam.ty * RES);
     g.clearRect(-W, -H, W * 3, H * 3);
 
     drawSky(time);
@@ -709,9 +844,10 @@ export function createSunflowerScene(
     for (const f of field) drawFieldFlower(f, time);
     drawBeam(time);
     drawMainFlower(time);
+    drawHint(time, e, dt);
 
     // screen-space focus vignette while zoomed
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(RES, 0, 0, RES, 0, 0);
     const vig = g.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.95);
     vig.addColorStop(0, "rgba(0,0,0,0)");
     vig.addColorStop(1, `rgba(0,0,0,${0.18 + e * 0.45})`);
@@ -739,7 +875,30 @@ export function createSunflowerScene(
   }
   const isUi = (ev: Event): boolean =>
     pointerOnWindow && ev.target instanceof Element && ev.target.closest(UI_SELECTOR) !== null;
-  const nearFlower = (p: Pt): boolean => Math.hypot(p.x - headX, p.y - headY) <= R * clickRadius;
+  const compactPointerLayout = (): boolean => window.innerWidth < 1024;
+  const pointerInCompactHitArea = (ev: PointerEvent): boolean =>
+    !compactPointerLayout() ||
+    ev.clientY >= Math.max(window.innerHeight * 0.25, 96);
+  const pointToSegmentDistance = (p: Pt, a: Pt, b: Pt): number => {
+    const abX = b.x - a.x;
+    const abY = b.y - a.y;
+    const lengthSq = abX * abX + abY * abY;
+    if (!lengthSq) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = clamp(((p.x - a.x) * abX + (p.y - a.y) * abY) / lengthSq, 0, 1);
+    return Math.hypot(p.x - (a.x + t * abX), p.y - (a.y + t * abY));
+  };
+  const nearFlower = (p: Pt, ev: PointerEvent): boolean => {
+    if (!pointerInCompactHitArea(ev)) return false;
+    if (hintRect && p.x >= hintRect.x && p.x <= hintRect.x + hintRect.w && p.y >= hintRect.y && p.y <= hintRect.y + hintRect.h) return true;
+    if (!compactPointerLayout()) {
+      return Math.hypot(p.x - headX, p.y - headY) <= R * clickRadius;
+    }
+    const compactRadius = R * 1.35;
+    return (
+      Math.hypot(p.x - headX, p.y - headY) <= compactRadius ||
+      pointToSegmentDistance(p, { x: headX, y: headY }, { x: stemMidWorldX, y: stemMidWorldY }) <= compactRadius
+    );
+  };
 
   /** Camera: zooms until the center disc is `zoomDiscPx` wide and lands it on the anchor. */
   function getCamera(): { e: number; zoom: number; tx: number; ty: number } {
@@ -831,13 +990,13 @@ export function createSunflowerScene(
     const r = canvas.getBoundingClientRect();
     parX = clamp(((ev.clientX - r.left) / r.width) * 2 - 1, -1, 1);
     parY = clamp(((ev.clientY - r.top) / r.height) * 2 - 1, -1, 1);
-    const near = state === "idle" && !isUi(ev) && nearFlower(toWorld(ev));
+    const near = state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev);
     hoverTarget = near ? 1 : 0;
     cursorEl.style.cursor = near ? "pointer" : "";
   };
   const onLeave = (): void => { parX = 0; parY = 0; hoverTarget = 0; cursorEl.style.cursor = ""; };
   const onDown = (ev: PointerEvent): void => {
-    if (state === "idle" && !isUi(ev) && nearFlower(toWorld(ev))) {
+    if (state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev)) {
       centreFlower();
       zoomIn();
     }

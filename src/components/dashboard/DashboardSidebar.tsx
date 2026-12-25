@@ -16,14 +16,13 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
   return (
     <aside
       data-panel
-      className={`${
-        beeTheme ? "bg-[#0a0a0c] px-4 text-white md:border-white/10" : "bg-white/75 px-4 backdrop-blur-sm md:border-neutral-200"
-      } md:sticky md:top-[7.5rem] md:-mb-16 md:h-[calc(100dvh-7.5rem)] md:flex md:flex-col md:border-r md:px-5 md:pb-4 rounded-2xl`}
+      className={`${beeTheme ? "bg-[#0a0a0c] px-4 text-white md:border-white/10" : "bg-white/75 px-4 backdrop-blur-sm md:border-neutral-200"
+        } mx-4 rounded-2xl py-2 md:sticky md:top-[7.5rem] md:-mb-16 md:mx-0 md:h-[calc(100dvh-7.5rem)] md:flex md:flex-col md:border-r md:px-5 md:pt-0 md:pb-4`}
     >
       <p className={`hidden pt-4 pb-3 text-xs font-bold tracking-wider uppercase md:block ${beeTheme ? "text-neutral-400" : "text-neutral-500"}`}>
         Dashboard
       </p>
-      <nav aria-label="Dashboard" className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
+      <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto rounded-lg md:min-h-0 md:flex-col md:overflow-x-hidden md:overflow-y-auto">
         {allowed.map((key) => {
           const Icon = ICONS[key];
           const isActive = active === key;
@@ -34,26 +33,24 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
               // The shell already rendered this panel. Prefetch would start the server navigation these clicks skip.
               prefetch={false}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-                isActive
+              className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-600 ${isActive
                   ? beeTheme
                     ? "bg-amber-400/10 text-amber-300"
                     : "bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-300"
                   : beeTheme
                     ? "text-neutral-400 hover:bg-white/5 hover:text-white"
                     : idle
-              }`}
+                }`}
             >
               <Icon
-                className={`size-6 shrink-0 ${
-                  isActive
+                className={`size-6 shrink-0 ${isActive
                     ? beeTheme
                       ? "text-amber-400"
                       : "text-amber-600 dark:text-amber-400"
                     : beeTheme
                       ? "text-neutral-500"
                       : idleIcon
-                }`}
+                  }`}
                 aria-hidden
               />
               {TABS[key]}
@@ -63,14 +60,13 @@ export function DashboardSidebar({ allowed, active }: { allowed: Tab[]; active: 
       </nav>
 
       {/* Phones already get Log out in the top navbar. */}
-      <div className="mt-auto hidden pt-8 md:block">
+      <div className="mt-auto hidden shrink-0 pt-8 md:block">
         <p className={`${sidebarLabel} ${beeTheme ? "text-neutral-400" : ""}`}>Account</p>
         <form action={signOut}>
           <button
             type="submit"
-            className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
-              beeTheme ? "text-neutral-400 hover:bg-white/5 hover:text-white" : idle
-            }`}
+            className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-600 ${beeTheme ? "text-neutral-400 hover:bg-white/5 hover:text-white" : idle
+              }`}
           >
             <LogOut className={`size-6 shrink-0 ${beeTheme ? "text-neutral-500" : idleIcon}`} aria-hidden />
             Log out
