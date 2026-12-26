@@ -25,6 +25,25 @@ export type ApplicantListRow = {
   indemnification_path: string | null;
 };
 
+export const APPLICANT_FILTERS = {
+  applied: "Pending",
+  accepted: "Accepted",
+  waitlisted: "Waitlisted",
+  rejected: "Rejected",
+  draft: "Drafts",
+} as const;
+
+export type ApplicantFilter = keyof typeof APPLICANT_FILTERS;
+
+function isApplicantFilter(value: string): value is ApplicantFilter {
+  return Object.hasOwn(APPLICANT_FILTERS, value);
+}
+
+/** Shared by the server page (SSR) and the client browser — must stay out of "use client" modules. */
+export function parseApplicantFilter(status: string | string[] | undefined): ApplicantFilter {
+  return typeof status === "string" && isApplicantFilter(status) ? status : "applied";
+}
+
 type Decision = NonNullable<Application["decision"]>;
 
 /** Admin Applicants tab: a staged decision wins over the released one. Emails nobody. */
