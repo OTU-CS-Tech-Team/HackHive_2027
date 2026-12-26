@@ -1,41 +1,23 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ApplicationView, applicantStatus } from "@/components/ApplicationView";
-import { bySubmittedAt, loadAllByKeyset } from "@/lib/admin/applicants";
+import { applicantStatus } from "@/components/ApplicationView";
+import {
+  APPLICANTS_LIST_COLUMNS,
+  bySubmittedAt,
+  loadAllByKeyset,
+  type ApplicantListRow,
+} from "@/lib/admin/applicants";
 import { requireAdmin } from "@/lib/admin/require-admin";
-import type { Application } from "@/lib/application/schema";
-import type { Decision } from "@/lib/application/decision-email";
 import { STAGED_LOAD_FAILED, loadStagedMap } from "@/lib/decisions/staged";
 import { displayTier, type HiveScore } from "@/lib/hive/view";
-import type { Tier } from "@/lib/hive/tier";
 import { formatDateTime } from "@/lib/time";
-import { deleteApplicants } from "../actions";
-import { DeleteButton, SelectBox, Selection } from "../Selection";
-import { MinorPill, TierBadge } from "../hive/TierBadge";
-import { DecisionControls, ReviewNotice } from "./DecisionControls";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
+import { ApplicantsBrowser, parseApplicantFilter } from "./ApplicantsBrowser";
+import { ReviewNotice } from "./DecisionControls";
 import { DraftReminder } from "./DraftReminder";
 
 export const metadata: Metadata = { title: "Applicants | HackHive 2027" };
-
-const FILTERS = {
-  applied: "Pending",
-  accepted: "Accepted",
-  waitlisted: "Waitlisted",
-  rejected: "Rejected",
-  draft: "Drafts",
-} as const;
-type Filter = keyof typeof FILTERS;
-
-const EMPTY: Record<Filter, string> = {
-  applied: "Nobody is waiting for a decision.",
-  accepted: "Nobody has been accepted yet.",
-  waitlisted: "Nobody is on the waitlist.",
-  rejected: "Nobody has been rejected.",
-  draft: "No unfinished drafts.",
-};
 
 type SearchParams = Promise<{ status?: string | string[]; q?: string | string[] }>;
 
@@ -52,18 +34,18 @@ export default function ApplicantsPage({ searchParams }: { searchParams: SearchP
   );
 }
 
-const fullName = (app: Application) => [app.first_name, app.last_name].filter(Boolean).join(" ");
+const fullName = (app: ApplicantListRow) => [app.first_name, app.last_name].filter(Boolean).join(" ");
 
-function matches(app: Application, query: string) {
+function matches(app: ApplicantListRow, query: string) {
   return [fullName(app), app.email, app.university].some((value) => value?.toLowerCase().includes(query));
 }
 
 const PAGE_SIZE = 1000;
 
 function loadAllApplications(session: Awaited<ReturnType<typeof requireAdmin>>) {
-  return loadAllByKeyset<Application>(
+  return loadAllByKeyset<ApplicantListRow>(
     (afterId) => {
-      const query = session.from("applications").select("*").order("id").limit(PAGE_SIZE);
+      const query = session.from("applications").select(APPLICANTS_LIST_COLUMNS).order("id").limit(PAGE_SIZE);
       return afterId ? query.gt("id", afterId) : query;
     },
     { sort: bySubmittedAt },
@@ -82,17 +64,19 @@ async function loadTiers(session: Awaited<ReturnType<typeof requireAdmin>>) {
     },
     { key: "application_id" },
   );
-  return new Map((data ?? []).map((row) => [row.application_id, { tier: displayTier(row as HiveScore), overridden: !!row.tier_override }]));
+  return Object.fromEntries(
+    (data ?? []).map((row) => [row.application_id, { tier: displayTier(row as HiveScore), overridden: !!row.tier_override }]),
+  );
 }
 
 async function Applicants({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireAdmin("/admin/applicants");
   const { status, q } = await searchParams;
-  const filter: Filter = typeof status === "string" && Object.hasOwn(FILTERS, status) ? (status as Filter) : "applied";
+  const filter = parseApplicantFilter(status);
   const search = typeof q === "string" ? q.trim() : "";
 
-  // Loads everyone in pages (Supabase returns at most 1000 rows per query), oldest
-  // submission first, and filters here.
+  // Slim columns only (no essay answers). Tab counts and search need everyone;
+  // ApplicantsBrowser paints one batch at a time and filters tabs in the browser.
   const [{ data, error }, tiers, staged] = await Promise.all([loadAllApplications(session), loadTiers(session), loadStagedMap(session)]);
   if (error) {
     return (
@@ -103,11 +87,8 @@ async function Applicants({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  // Counts follow the search, so the tabs show where a match landed.
-  const found = ((data ?? []) as Application[]).filter((app) => !search || matches(app, search.toLowerCase()));
-  const count = (key: Filter) => found.filter((app) => applicantStatus(app) === key).length;
-  const shown = found.filter((app) => applicantStatus(app) === filter);
-  const href = (key: Filter) => `/admin/applicants?${new URLSearchParams({ status: key, ...(search && { q: search }) })}`;
+  const found = (data ?? []).filter((app) => !search || matches(app, search.toLowerCase()));
+  const stagedRecord = Object.fromEntries(staged.map);
 
   return (
     <ReviewNotice>
@@ -116,64 +97,20 @@ async function Applicants({ searchParams }: { searchParams: SearchParams }) {
           {STAGED_LOAD_FAILED}
         </p>
       )}
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <nav aria-label="Filter applicants" className="flex gap-1 overflow-x-auto">
-          {(Object.keys(FILTERS) as Filter[]).map((key) => (
-            <Link
-              key={key}
-              href={href(key)}
-              aria-current={key === filter ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${key === filter ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`}
-            >
-              {FILTERS[key]}
-              <span className="tabular-nums opacity-70">{count(key)}</span>
-            </Link>
-          ))}
-        </nav>
-        <form action="/admin/applicants" className="flex gap-2">
-          <input type="hidden" name="status" value={filter} />
-          <label className="sr-only" htmlFor="applicant-search">Search by name, email or school</label>
-          <input
-            id="applicant-search"
-            type="search"
-            name="q"
-            defaultValue={search}
-            placeholder="Name, email or school"
-            className="min-h-11 w-full min-w-0 rounded-md border border-neutral-300 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 lg:w-64 lg:text-sm"
-          />
-          <button type="submit" className="inline-flex min-h-11 items-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600">
-            Search
-          </button>
-        </form>
-      </div>
-
-      {filter === "draft" && (
-        <>
-          {/* Every draft, not just the ones matching the search. */}
+      <ApplicantsBrowser
+        key={`${filter}:${search}`}
+        applications={found}
+        tiers={tiers}
+        staged={stagedRecord}
+        initialFilter={filter}
+        search={search}
+        draftPanel={
           <Reminders
             session={session}
-            ids={((data ?? []) as Application[]).filter((app) => applicantStatus(app) === "draft").map((app) => app.id)}
+            ids={(data ?? []).filter((app) => applicantStatus(app) === "draft").map((app) => app.id)}
           />
-        </>
-      )}
-
-      {shown.length ? (
-        <Selection
-          items={shown.map((app) => ({ id: app.id, label: fullName(app) || app.email }))}
-          onDelete={deleteApplicants}
-          warning="This removes their account, application and resume for good (for admins, just the application). It can't be undone."
-        >
-          <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
-            {shown.map((app) => (
-              <ApplicantRow key={app.id} app={app} tier={tiers.get(app.id)} staged={staged.map.get(app.id) ?? null} />
-            ))}
-          </ul>
-        </Selection>
-      ) : (
-        <p className="rounded-lg border border-neutral-200 p-5 text-neutral-600">
-          {search ? `Nobody in ${FILTERS[filter]} matches “${search}”.` : EMPTY[filter]}
-        </p>
-      )}
+        }
+      />
     </ReviewNotice>
   );
 }
@@ -236,68 +173,5 @@ async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof 
         )}
       </section>
     </>
-  );
-}
-
-const fileButton =
-  "inline-flex min-h-11 items-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
-
-function ApplicantRow({ app, tier, staged }: { app: Application; tier?: { tier: Tier | null; overridden: boolean }; staged: Decision | null }) {
-  const name = fullName(app) || app.email;
-  const school = [app.university, app.program].filter(Boolean).join(" · ");
-
-  return (
-    <li className="flex gap-3 py-4 has-[[data-select]:checked]:bg-amber-50/60">
-      <SelectBox id={app.id} label={name} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold break-words">{name}</h2>
-              {app.status === "submitted" && (
-                <Link
-                  href={`/admin/hive?${new URLSearchParams({ ...(tier?.tier ? { tier: tier.tier } : { tier: "unscored" }), q: app.email })}`}
-                  className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-                  title="Open in Hive Mind"
-                >
-                  <TierBadge tier={tier?.tier ?? null} overridden={tier?.overridden} />
-                </Link>
-              )}
-              {app.age !== null && app.age < 18 && <MinorPill age={app.age} />}
-            </div>
-            <p className="text-sm break-words text-neutral-600">{app.email}</p>
-            {school && <p className="text-sm break-words text-neutral-600">{school}</p>}
-            {app.submitted_at && <p className="text-sm text-neutral-600">Submitted {formatDateTime(app.submitted_at)}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            {app.status === "submitted" && <DecisionControls id={app.id} name={name} decision={app.decision} staged={staged} />}
-            <DeleteButton id={app.id} label={name} />
-          </div>
-        </div>
-        <details className="group mt-2">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-2">
-            <span className="group-open:hidden">View application</span>
-            <span className="hidden group-open:inline">Close application</span>
-          </summary>
-          <div className="mt-3">
-            {(app.resume_path || app.indemnification_path) && (
-              <div className="mb-4 flex flex-wrap gap-2">
-                {app.resume_path && (
-                  <a href={`/admin/applicants/${app.id}/resume`} target="_blank" rel="noreferrer" className={fileButton}>
-                    Open resume
-                  </a>
-                )}
-                {app.indemnification_path && (
-                  <a href={`/admin/applicants/${app.id}/indemnification`} target="_blank" rel="noreferrer" className={fileButton}>
-                    View indemnification form
-                  </a>
-                )}
-              </div>
-            )}
-            <ApplicationView application={app} />
-          </div>
-        </details>
-      </div>
-    </li>
   );
 }

@@ -1,6 +1,28 @@
 type Row = { id: string; submitted_at: string | null };
 type Page<T> = { data: T[] | null; error: unknown };
 
+// How many applicant cards /admin/applicants paints per "Show more" step.
+export const APPLICANTS_LIST_BATCH = 25;
+
+// List + tab counts only need these columns. Essay answers load when a row is opened.
+export const APPLICANTS_LIST_COLUMNS =
+  "id, email, first_name, last_name, university, program, age, status, decision, submitted_at, resume_path, indemnification_path" as const;
+
+export type ApplicantListRow = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  university: string | null;
+  program: string | null;
+  age: number | null;
+  status: "draft" | "submitted";
+  decision: "accepted" | "waitlisted" | "rejected" | null;
+  submitted_at: string | null;
+  resume_path: string | null;
+  indemnification_path: string | null;
+};
+
 // Keyset paging (Supabase returns at most 1000 rows per query): rows inserted
 // mid-load can't shift the pages, so nobody is duplicated or skipped. Stops on
 // an empty page, so a server cap lower than the page size can't end the loop

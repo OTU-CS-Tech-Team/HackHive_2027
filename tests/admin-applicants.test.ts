@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bySubmittedAt, loadAllByKeyset } from '../src/lib/admin/applicants';
+import { APPLICANTS_LIST_BATCH, bySubmittedAt, loadAllByKeyset } from '../src/lib/admin/applicants';
 
 type Row = { id: string; submitted_at: string | null };
 
@@ -60,5 +60,12 @@ describe('bySubmittedAt', () => {
     ];
 
     expect(rows.sort(bySubmittedAt).map((r) => r.id)).toEqual(['b', 'c', 'd', 'a', 'e']);
+  });
+});
+
+describe('APPLICANTS_LIST_BATCH', () => {
+  it('keeps each painted batch in the 25–50 range', () => {
+    expect(APPLICANTS_LIST_BATCH).toBeGreaterThanOrEqual(25);
+    expect(APPLICANTS_LIST_BATCH).toBeLessThanOrEqual(50);
   });
 });
