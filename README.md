@@ -11,8 +11,12 @@ name, email or school. **View application** shows the full application and resum
 not sent yet", with **Undo**); nobody is emailed. Staged decisions go out together
 when an admin releases a wave on `/admin/decisions`: the decisions are saved, the
 emails go out through Resend in batches, and rejections are held back until the
-final wave. Only accepted applicants (and admins) get the full `/dashboard`; the
-email to accepted applicants links to it. If an email fails, the wave history shows
+final wave. Accepted hackers then have 7 days to RSVP on their `/dashboard`
+(the email links to it): **I'm coming** unlocks the full dashboard, **I can't make
+it** gives their seat back (final; confirmed hackers can still back out later).
+Nothing expires on its own: `/admin/confirmed` (Confirmed Hackers) lists who's
+confirmed, declined, not answered and overdue, with a CSV export, and declined
+seats drop off the Decisions page's trackers so you can promote from the waitlist. If an email fails, the wave history shows
 it; use **Retry** there. **Resend email** on an applicant only works once their wave
 email has gone (otherwise it would email them twice).
 
@@ -26,7 +30,7 @@ the waitlist: blind review's waitlist order first, then Hive Mind rank.
 
 Migrations, in order: `20261121000000_blind_review.sql`,
 `20261122000000_release_waves.sql`, `20261123000000_review_decisions.sql`,
-`20261124000000_staged_clock_and_votes.sql`.
+`20261124000000_staged_clock_and_votes.sql`, then for RSVPs `20261209000000_rsvp.sql`.
 
 **Delete** permanently removes someone's account, application, profile, points,
 team posts and uploaded files, after you type `DELETE` to confirm. It can't be

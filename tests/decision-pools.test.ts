@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignPools, compareAcceptance, isLowerYear, isOtu, tallyPools, targetsFrom, totalSeats, type Accept } from '@/lib/decisions/pools';
+import { assignPools, compareAcceptance, holdsSeat, isLowerYear, isOtu, tallyPools, targetsFrom, totalSeats, type Accept } from '@/lib/decisions/pools';
 
 const TARGETS = targetsFrom({ otu_seats: 113, lower_years_seats: 56, general_seats: 206 });
 const SMALL = targetsFrom({ otu_seats: 2, lower_years_seats: 1, general_seats: 5 });
@@ -101,5 +101,14 @@ describe('tallyPools', () => {
       lower_years: { sent: 1, staged: 0, review: 0, target: 56 },
       general: { sent: 1, staged: 0, review: 1, target: 206 },
     });
+  });
+});
+
+describe('holdsSeat (same rule as review_pool_counts())', () => {
+  it('frees the seat of an accepted hacker who declined', () => {
+    expect(holdsSeat({ decision: 'accepted', rsvp: null })).toBe(true);
+    expect(holdsSeat({ decision: 'accepted', rsvp: 'confirmed' })).toBe(true);
+    expect(holdsSeat({ decision: 'accepted', rsvp: 'declined' })).toBe(false);
+    expect(holdsSeat({ decision: 'waitlisted', rsvp: null })).toBe(false);
   });
 });

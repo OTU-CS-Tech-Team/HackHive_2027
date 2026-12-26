@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// ApplicationView pulls in the RSVP server action (and with it the server-only Supabase client).
+vi.mock('server-only', () => ({}));
+
 import { roleAffiliation } from '@/components/RoleApplicationView';
 import { expertiseLabel, taskLabel } from '@/lib/application/role-schema';
 

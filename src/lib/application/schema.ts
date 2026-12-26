@@ -403,12 +403,19 @@ export type PreviewIndemnificationResult =
   | { ok: true; pdfBase64: string }
   | { ok: false; code: ErrorCode; error: string };
 
+export type Rsvp = 'confirmed' | 'declined';
+
 export type Application = {
   id: string;
   user_id: string;
   email: string;
   status: 'draft' | 'submitted';
   decision: 'accepted' | 'waitlisted' | 'rejected' | null; // null = applied, no decision yet
+  /** Accepted hackers only: null = not answered yet. Set through rsvp_application(). */
+  rsvp: Rsvp | null;
+  rsvp_at: string | null;
+  /** 7 days from when they were accepted. Nothing happens on its own when it passes. */
+  rsvp_deadline: string | null;
   submitted_at: string | null;
   created_at: string;
   updated_at: string;

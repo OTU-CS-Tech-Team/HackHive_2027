@@ -9,20 +9,28 @@ export type DashboardAccess = {
   fullName: string | null;
   avatarUrl: string | null;
   isAdmin: boolean;
+  /** Accepted and RSVP'd yes. */
   accepted: boolean;
   allowed: Tab[];
 };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** Same access rule as the dashboard shell: admins and accepted hackers get every tab. */
+/**
+ * Accepted hackers get the hub once they've RSVP'd yes; until then (and after
+ * declining) only their application. Same rule as is_accepted() in SQL.
+ */
+export const isConfirmedHacker = (application: { decision: string | null; rsvp?: string | null } | null | undefined) =>
+  application?.decision === "accepted" && application.rsvp === "confirmed";
+
+/** Same access rule as the dashboard shell: admins and confirmed hackers get every tab. */
 export async function getAccess(supabase: Supabase, userId: string) {
   const [{ data: admin }, { data: application }] = await Promise.all([
     supabase.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle(),
-    supabase.from("applications").select("decision").eq("user_id", userId).maybeSingle(),
+    supabase.from("applications").select("decision, rsvp").eq("user_id", userId).maybeSingle(),
   ]);
   const allowed =
-    admin || application?.decision === "accepted"
+    admin || isConfirmedHacker(application)
       ? (Object.keys(TABS) as Tab[])
       : (["application"] as Tab[]);
   return { admin, allowed };
@@ -46,12 +54,12 @@ export async function getDashboardAccess(): Promise<DashboardAccess | null> {
   const [{ data: profile }, { data: admin }, { data: application }] = await Promise.all([
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
     supabase.from("admin_users").select("user_id").eq("user_id", user.id).maybeSingle(),
-    supabase.from("applications").select("decision").eq("user_id", user.id).maybeSingle(),
+    supabase.from("applications").select("decision, rsvp").eq("user_id", user.id).maybeSingle(),
   ]);
 
   const isAdmin = Boolean(admin);
-  const accepted = application?.decision === "accepted";
-  // Same rule as before: accepted hackers and admins get the whole hub.
+  const accepted = isConfirmedHacker(application);
+  // Same rule as getAccess: confirmed hackers and admins get the whole hub.
   const allowed =
     isAdmin || accepted ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
 

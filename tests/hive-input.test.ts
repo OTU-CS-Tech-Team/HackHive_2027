@@ -5,7 +5,7 @@ import { HiveGradeSchema, formatAnswers } from '@/lib/hive/prompt';
 
 // Every field on the form, filled with a value that must never reach the AI.
 const full: Application = {
-  id: 'app-id', user_id: 'user-id', email: 'ada@example.com', status: 'submitted', decision: null,
+  id: 'app-id', user_id: 'user-id', email: 'ada@example.com', status: 'submitted', decision: null, rsvp: null, rsvp_at: null, rsvp_deadline: null,
   submitted_at: '2026-11-01', created_at: '2026-11-01', updated_at: '2026-11-01',
   first_name: 'Ada', last_name: 'Lovelace', preferred_name: 'Countess', phone: '905-555-0100', age: 16,
   pronouns: 'she/her', city: 'Oshawa', country: 'Canada', university: 'Ontario Tech University',

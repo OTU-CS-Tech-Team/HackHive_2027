@@ -14,6 +14,16 @@ describe('decisionEmail', () => {
     expect(email.html).toContain('href="https://hackhive.test/dashboard"');
   });
 
+  it('asks accepted hackers to confirm their spot within 7 days', async () => {
+    const { decisionEmail } = await import('../src/lib/application/decision-email');
+
+    const email = decisionEmail('accepted', 'Sam', SITE);
+
+    expect(email.text).toContain('within 7 days');
+    expect(email.html).toContain('Confirm your spot');
+    expect(email.text).toContain('waitlist');
+  });
+
   it.each(['waitlisted', 'rejected'] as const)('does not offer %s applicants the dashboard', async (decision) => {
     const { decisionEmail } = await import('../src/lib/application/decision-email');
 
