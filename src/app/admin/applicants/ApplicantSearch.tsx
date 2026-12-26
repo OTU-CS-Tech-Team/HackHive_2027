@@ -13,12 +13,13 @@ export function submitClearedApplicantSearch(input: Pick<HTMLInputElement, "valu
   return true;
 }
 
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
+
 type ApplicantSearchProps = {
-  status: string;
   defaultQuery: string;
 };
 
-export function ApplicantSearch({ status, defaultQuery }: ApplicantSearchProps) {
+export function ApplicantSearch({ defaultQuery }: ApplicantSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -33,26 +34,14 @@ export function ApplicantSearch({ status, defaultQuery }: ApplicantSearchProps) 
   }, []);
 
   return (
-    <form action="/admin/applicants" className="flex gap-2" role="search">
-      <input type="hidden" name="status" value={status} />
-      <label className="sr-only" htmlFor="applicant-search">
-        Search by name, email or school
-      </label>
-      <input
-        ref={inputRef}
-        id="applicant-search"
-        type="search"
-        name="q"
-        defaultValue={defaultQuery}
-        placeholder="Name, email or school"
-        className="min-h-11 w-full min-w-0 rounded-md border border-neutral-300 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 lg:w-64 lg:text-sm"
-      />
-      <button
-        type="submit"
-        className="inline-flex min-h-11 items-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-      >
-        Search
-      </button>
-    </form>
+    <input
+      ref={inputRef}
+      id="applicant-search"
+      type="search"
+      name="q"
+      defaultValue={defaultQuery}
+      placeholder="Name, email or school"
+      className={`min-h-11 w-full min-w-0 rounded-md border border-neutral-300 px-3 py-2 text-base lg:w-64 lg:text-sm ${focusRing}`}
+    />
   );
 }
