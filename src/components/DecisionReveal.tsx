@@ -165,7 +165,15 @@ export function DecisionCard({
         {letter.paragraphs.map((paragraph, index) => (
           <p key={index}>{paragraph}</p>
         ))}
-        <p className="text-neutral-500">The HackHive team</p>
+        <p>
+          {decision === "accepted" && (
+            <>
+              Looking forward to seeing you!
+              <br />
+            </>
+          )}
+          <span className="text-neutral-500">The HackHive team</span>
+        </p>
       </div>
 
       {decision === "accepted" && (
