@@ -38,6 +38,8 @@ beforeAll(async () => {
     '20261124000000_staged_clock_and_votes',
     '20261209000000_rsvp',
     '20261209000000_rsvp', // safe to run twice
+    '20261210000000_rsvp_end_of_day',
+    '20261210000000_rsvp_end_of_day', // safe to run twice
   ]) {
     await db.exec(await readFile(`supabase/migrations/${file}.sql`, 'utf8'));
   }
@@ -97,11 +99,36 @@ async function counts() {
 }
 
 describe('release', () => {
-  it('gives a newly accepted hacker 7 days to RSVP', async () => {
+  it('gives a newly accepted hacker until 11:59 PM Toronto time, 7 days out', async () => {
     await release(1);
     const accepted = await row(1);
     expect(accepted).toMatchObject({ decision: 'accepted', rsvp: null, rsvp_at: null });
-    expect(Number(accepted.days)).toBeCloseTo(7, 2);
+    const [{ local, expected }] = (
+      await db.query<{ local: string; expected: string }>(
+        `select to_char(rsvp_deadline at time zone 'America/Toronto', 'YYYY-MM-DD HH24:MI:SS') as local,
+                to_char((now() at time zone 'America/Toronto')::date + 7, 'YYYY-MM-DD') || ' 23:59:59' as expected
+         from public.applications where id = $1`,
+        [app(1)],
+      )
+    ).rows;
+    expect(local).toBe(expected);
+    expect(Number(accepted.days)).toBeGreaterThan(7);
+    expect(Number(accepted.days)).toBeLessThan(8);
+  });
+
+  it('moves a deadline already handed out to the end of its day', async () => {
+    await release(1);
+    await db.exec(`reset role; update public.applications set rsvp_deadline = '2027-01-02 09:53:00-05' where id = '${app(1)}';`);
+    // The migration again, without its own begin/commit so the test's transaction still rolls back.
+    const migration = await readFile('supabase/migrations/20261210000000_rsvp_end_of_day.sql', 'utf8');
+    await db.exec(migration.replace(/^(begin|commit);$/gm, ''));
+    const [{ local }] = (
+      await db.query<{ local: string }>(
+        `select to_char(rsvp_deadline at time zone 'America/Toronto', 'YYYY-MM-DD HH24:MI:SS') as local from public.applications where id = $1`,
+        [app(1)],
+      )
+    ).rows;
+    expect(local).toBe('2027-01-02 23:59:59');
   });
 
   it('keeps hackers out of the hub until they confirm', async () => {
