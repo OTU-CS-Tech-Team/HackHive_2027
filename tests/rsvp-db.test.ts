@@ -40,6 +40,7 @@ beforeAll(async () => {
     '20261209000000_rsvp', // safe to run twice
     '20261210000000_rsvp_end_of_day',
     '20261210000000_rsvp_end_of_day', // safe to run twice
+    '20261211000000_rsvp_deadline_grant',
   ]) {
     await db.exec(await readFile(`supabase/migrations/${file}.sql`, 'utf8'));
   }
