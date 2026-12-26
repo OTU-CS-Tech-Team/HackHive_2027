@@ -203,8 +203,10 @@ next HackHive build/deployment; this is not a live API connection.
 The sync script resolves CS Club's latest `main` commit, reads the literal
 `ARCHIVE_YEARS` and `hackhiveProjects` exports, validates the content, and downloads
 thumbnails from that same commit. It never executes upstream code. Source data
-must remain literal arrays/objects. Network failures or invalid content stop
-the build rather than silently publishing stale data.
+must remain literal arrays/objects. Transient GitHub/network failures are
+retried with backoff. If retries still fail and a usable generated dataset
+already exists on disk, the sync keeps that data and warns instead of failing
+the build. Invalid content and non-transient errors still fail the build.
 
 `src/data/generated/hackhive.json` and `public/museum/projects/` are generated and
 gitignored. The JSON records its source commit. Do not edit generated files.
