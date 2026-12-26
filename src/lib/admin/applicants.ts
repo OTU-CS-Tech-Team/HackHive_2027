@@ -1,3 +1,5 @@
+import type { Application } from "@/lib/application/schema";
+
 type Row = { id: string; submitted_at: string | null };
 type Page<T> = { data: T[] | null; error: unknown };
 
@@ -22,6 +24,16 @@ export type ApplicantListRow = {
   resume_path: string | null;
   indemnification_path: string | null;
 };
+
+type Decision = NonNullable<Application["decision"]>;
+
+/** Admin Applicants tab: a staged decision wins over the released one. Emails nobody. */
+export type ApplicantTab = "draft" | "applied" | Decision;
+
+export function applicantTab(app: Pick<Application, "status" | "decision">, staged: Decision | null): ApplicantTab {
+  if (app.status === "draft") return "draft";
+  return staged ?? app.decision ?? "applied";
+}
 
 // Keyset paging (Supabase returns at most 1000 rows per query): rows inserted
 // mid-load can't shift the pages, so nobody is duplicated or skipped. Stops on
