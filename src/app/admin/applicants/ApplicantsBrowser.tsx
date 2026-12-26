@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/time";
 import { deleteApplicants } from "../actions";
 import { DeleteButton, SelectBox, Selection } from "../Selection";
 import { MinorPill, TierBadge } from "../hive/TierBadge";
+import { ApplicantSearch } from "./ApplicantSearch";
 import { DecisionControls } from "./DecisionControls";
 import { ExpandableApplication } from "./ExpandableApplication";
 
@@ -109,14 +110,7 @@ export function ApplicantsBrowser({
           <label className="sr-only" htmlFor="applicant-search">
             Search by name, email or school
           </label>
-          <input
-            id="applicant-search"
-            type="search"
-            name="q"
-            defaultValue={search}
-            placeholder="Name, email or school"
-            className={`min-h-11 w-full min-w-0 rounded-md border border-neutral-300 px-3 py-2 text-base lg:w-64 lg:text-sm ${focusRing}`}
-          />
+          <ApplicantSearch defaultQuery={search} />
           <button type="submit" className={`inline-flex min-h-11 items-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 ${focusRing}`}>
             Search
           </button>
