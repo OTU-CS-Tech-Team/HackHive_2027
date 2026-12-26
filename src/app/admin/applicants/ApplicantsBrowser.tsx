@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { APPLICANTS_LIST_BATCH, applicantTab, type ApplicantListRow } from "@/lib/admin/applicants";
+import {
+  APPLICANT_FILTERS,
+  APPLICANTS_LIST_BATCH,
+  applicantTab,
+  type ApplicantFilter,
+  type ApplicantListRow,
+} from "@/lib/admin/applicants";
 import type { Decision } from "@/lib/application/decision-email";
 import type { Tier } from "@/lib/hive/tier";
 import { formatDateTime } from "@/lib/time";
@@ -13,16 +19,7 @@ import { ApplicantSearch } from "./ApplicantSearch";
 import { DecisionControls } from "./DecisionControls";
 import { ExpandableApplication } from "./ExpandableApplication";
 
-const FILTERS = {
-  applied: "Pending",
-  accepted: "Accepted",
-  waitlisted: "Waitlisted",
-  rejected: "Rejected",
-  draft: "Drafts",
-} as const;
-type Filter = keyof typeof FILTERS;
-
-const EMPTY: Record<Filter, string> = {
+const EMPTY: Record<ApplicantFilter, string> = {
   applied: "Nobody is waiting for a decision.",
   accepted: "Nobody has been accepted yet.",
   waitlisted: "Nobody is on the waitlist.",
@@ -34,11 +31,7 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 
 type TierInfo = { tier: Tier | null; overridden: boolean };
 
-function isFilter(value: string): value is Filter {
-  return Object.hasOwn(FILTERS, value);
-}
-
-function syncUrl(filter: Filter, search: string) {
+function syncUrl(filter: ApplicantFilter, search: string) {
   const params = new URLSearchParams();
   params.set("status", filter);
   if (search) params.set("q", search);
@@ -62,26 +55,26 @@ export function ApplicantsBrowser({
   applications: ApplicantListRow[];
   tiers: Record<string, TierInfo>;
   staged: Record<string, Decision>;
-  initialFilter: Filter;
+  initialFilter: ApplicantFilter;
   search: string;
   draftPanel: ReactNode;
 }) {
-  const [filter, setFilter] = useState<Filter>(initialFilter);
+  const [filter, setFilter] = useState<ApplicantFilter>(initialFilter);
   const [limit, setLimit] = useState(APPLICANTS_LIST_BATCH);
 
-  const counts = (Object.keys(FILTERS) as Filter[]).reduce(
+  const counts = (Object.keys(APPLICANT_FILTERS) as ApplicantFilter[]).reduce(
     (acc, key) => {
       acc[key] = applications.filter((app) => applicantTab(app, staged[app.id] ?? null) === key).length;
       return acc;
     },
-    {} as Record<Filter, number>,
+    {} as Record<ApplicantFilter, number>,
   );
   const matched = applications.filter((app) => applicantTab(app, staged[app.id] ?? null) === filter);
   const visible = matched.slice(0, limit);
   const remaining = matched.length - visible.length;
   const nextBatch = Math.min(APPLICANTS_LIST_BATCH, remaining);
 
-  const choose = (key: Filter) => {
+  const choose = (key: ApplicantFilter) => {
     setFilter(key);
     setLimit(APPLICANTS_LIST_BATCH);
     syncUrl(key, search);
@@ -91,7 +84,7 @@ export function ApplicantsBrowser({
     <>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label="Filter applicants" className="flex gap-1 overflow-x-auto">
-          {(Object.keys(FILTERS) as Filter[]).map((key) => (
+          {(Object.keys(APPLICANT_FILTERS) as ApplicantFilter[]).map((key) => (
             <button
               key={key}
               type="button"
@@ -99,7 +92,7 @@ export function ApplicantsBrowser({
               aria-current={key === filter ? "page" : undefined}
               className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${focusRing} ${key === filter ? "bg-neutral-900 text-white" : "hover:bg-neutral-100"}`}
             >
-              {FILTERS[key]}
+              {APPLICANT_FILTERS[key]}
               <span className="tabular-nums opacity-70">{counts[key]}</span>
             </button>
           ))}
@@ -147,15 +140,11 @@ export function ApplicantsBrowser({
         </Selection>
       ) : (
         <p className="rounded-lg border border-neutral-200 p-5 text-neutral-600">
-          {search ? `Nobody in ${FILTERS[filter]} matches “${search}”.` : EMPTY[filter]}
+          {search ? `Nobody in ${APPLICANT_FILTERS[filter]} matches “${search}”.` : EMPTY[filter]}
         </p>
       )}
     </>
   );
-}
-
-export function parseApplicantFilter(status: string | string[] | undefined): Filter {
-  return typeof status === "string" && isFilter(status) ? status : "applied";
 }
 
 function ApplicantRow({ app, tier, staged }: { app: ApplicantListRow; tier?: TierInfo; staged: Decision | null }) {

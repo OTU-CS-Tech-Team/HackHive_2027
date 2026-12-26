@@ -1,7 +1,105 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APPLICANTS_LIST_BATCH, applicantTab, bySubmittedAt, loadAllByKeyset } from '../src/lib/admin/applicants';
+import {
+  APPLICANT_FILTERS,
+  APPLICANTS_LIST_BATCH,
+  APPLICANTS_LIST_COLUMNS,
+  applicantTab,
+  bySubmittedAt,
+  loadAllByKeyset,
+  parseApplicantFilter,
+  type ApplicantListRow,
+} from '../src/lib/admin/applicants';
+import type { Application } from '../src/lib/application/schema';
 
 type Row = { id: string; submitted_at: string | null };
+
+describe('parseApplicantFilter', () => {
+  it('defaults to applied for missing, empty, or unknown status values', () => {
+    expect(parseApplicantFilter(undefined)).toBe('applied');
+    expect(parseApplicantFilter(['accepted'])).toBe('applied');
+    expect(parseApplicantFilter('')).toBe('applied');
+    expect(parseApplicantFilter('nope')).toBe('applied');
+  });
+
+  it('accepts each applicants tab key', () => {
+    for (const key of Object.keys(APPLICANT_FILTERS) as (keyof typeof APPLICANT_FILTERS)[]) {
+      expect(parseApplicantFilter(key)).toBe(key);
+    }
+  });
+});
+
+describe('/admin/applicants server/client boundary', () => {
+  const page = readFileSync(new URL('../src/app/admin/applicants/page.tsx', import.meta.url), 'utf8');
+  const browser = readFileSync(new URL('../src/app/admin/applicants/ApplicantsBrowser.tsx', import.meta.url), 'utf8');
+  const shared = readFileSync(new URL('../src/lib/admin/applicants.ts', import.meta.url), 'utf8');
+
+  it('keeps ApplicantsBrowser as a client module and parseApplicantFilter in shared lib', () => {
+    expect(browser.trimStart().startsWith('"use client"') || browser.trimStart().startsWith("'use client'")).toBe(true);
+    // Directive must be absent at module top (comments mentioning it are fine).
+    expect(shared.trimStart().startsWith('"use client"') || shared.trimStart().startsWith("'use client'")).toBe(false);
+    expect(shared).toMatch(/export function parseApplicantFilter/);
+    expect(browser).not.toMatch(/export function parseApplicantFilter/);
+  });
+
+  it('does not import or call non-component helpers from "use client" modules on the server page', () => {
+    // Next throws at request time if a Server Component calls a plain function
+    // exported from a "use client" module (typecheck/build can still pass).
+    const clientImports = [...page.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'](\.\/[^"']+)["']/g)].map((match) => ({
+      names: match[1].split(',').map((part) => part.trim().split(/\s+as\s+/).pop()!.trim()).filter(Boolean),
+      from: match[2],
+    }));
+
+    const clientModules = new Map(
+      ['ApplicantsBrowser', 'DecisionControls', 'DraftReminder', 'ApplicantSearch', 'ExpandableApplication'].map((name) => [
+        `./${name}`,
+        readFileSync(new URL(`../src/app/admin/applicants/${name}.tsx`, import.meta.url), 'utf8'),
+      ]),
+    );
+
+    for (const { names, from } of clientImports) {
+      const source = clientModules.get(from);
+      expect(source, `unexpected relative import ${from}`).toBeTruthy();
+      expect(source!.trimStart().startsWith('"use client"') || source!.trimStart().startsWith("'use client'")).toBe(true);
+
+      for (const name of names) {
+        // React components are PascalCase; calling lowercase helpers from client modules crashes SSR.
+        expect(name[0]).toBe(name[0].toUpperCase());
+        expect(name).not.toBe('parseApplicantFilter');
+      }
+    }
+
+    expect(page).toMatch(/parseApplicantFilter/);
+    expect(page).toMatch(/from ["']@\/lib\/admin\/applicants["']/);
+    expect(page).not.toMatch(/parseApplicantFilter[^;\n]*from ["']\.\/ApplicantsBrowser["']/);
+  });
+
+  it('only selects Application columns that exist on the schema type', () => {
+    const columns = APPLICANTS_LIST_COLUMNS.split(',').map((part) => part.trim());
+    // ApplicantListRow fields are a Pick of Application — every select column must exist there.
+    type ListKey = keyof ApplicantListRow;
+    type AppKey = keyof Application;
+    type Missing = Exclude<ListKey, AppKey>;
+    const missingCheck: Missing extends never ? true : never = true;
+    expect(missingCheck).toBe(true);
+
+    const listKeys = [
+      'id',
+      'email',
+      'first_name',
+      'last_name',
+      'university',
+      'program',
+      'age',
+      'status',
+      'decision',
+      'submitted_at',
+      'resume_path',
+      'indemnification_path',
+    ] as const satisfies readonly ListKey[];
+    expect(columns.sort()).toEqual([...listKeys].sort());
+  });
+});
 
 describe('applicantTab', () => {
   const draft = { status: 'draft' as const, decision: null };

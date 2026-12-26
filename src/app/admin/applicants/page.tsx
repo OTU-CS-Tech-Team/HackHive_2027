@@ -6,6 +6,7 @@ import {
   APPLICANTS_LIST_COLUMNS,
   bySubmittedAt,
   loadAllByKeyset,
+  parseApplicantFilter,
   type ApplicantListRow,
 } from "@/lib/admin/applicants";
 import { requireAdmin } from "@/lib/admin/require-admin";
@@ -13,7 +14,7 @@ import { STAGED_LOAD_FAILED, loadStagedMap } from "@/lib/decisions/staged";
 import { displayTier, type HiveScore } from "@/lib/hive/view";
 import { formatDateTime } from "@/lib/time";
 import { nextReminderAt } from "@/lib/admin/draft-reminders";
-import { ApplicantsBrowser, parseApplicantFilter } from "./ApplicantsBrowser";
+import { ApplicantsBrowser } from "./ApplicantsBrowser";
 import { ReviewNotice } from "./DecisionControls";
 import { DraftReminder } from "./DraftReminder";
 
