@@ -8,6 +8,7 @@ import { StatusBadge, Tracker, trackerSteps } from "@/components/application-sta
 import type { Rsvp } from "@/lib/application/schema";
 import { formatDateTime, formatDay } from "@/lib/time";
 import { burstConfetti } from "@/lib/confetti";
+import { EVENT_DATE_LABEL } from "@/lib/event-dates";
 
 // A released decision on the hacker's status card. It starts sealed ("Your
 // decision is here"), opens with a little ceremony (confetti for accepts),
@@ -57,12 +58,19 @@ function markOpened(key: string) {
   listeners.forEach((listener) => listener());
 }
 
-const LETTERS: Record<Decision, { headline: (name: string | null) => string; paragraphs: string[] }> = {
+const LETTERS: Record<Decision, { headline: (name: string | null) => string; paragraphs: ReactNode[] }> = {
   accepted: {
     headline: (name) => (name ? `You're in, ${name}! 🎉` : "You're in! 🎉"),
     paragraphs: [
-      "Thank you for applying to HackHive 2027. We read every application this year, and yours really stood out.",
-      "We're thrilled to invite you to join us as a hacker, and we can't wait to see what you build.",
+      "Thank you for applying to HackHive 2027. We read every application this year, and yours in particular stood out.",
+      <>
+        We&apos;re thrilled to invite you to join us as a hacker on{" "}
+        <strong className="font-semibold text-neutral-900">
+          {EVENT_DATE_LABEL} at Ontario Tech University
+        </strong>
+        , and we can&apos;t wait to see what you build.
+      </>,
+      "Once you confirm your spot, you'll get access to your personalized hacker dashboard.",
     ],
   },
   waitlisted: {
@@ -154,8 +162,8 @@ export function DecisionCard({
 
       <div className={`mt-4 max-w-prose space-y-3 text-neutral-700 ${justOpened ? `${reveal} motion-safe:delay-150 motion-safe:fill-mode-backwards` : ""}`}>
         <p>Hi {firstName ?? "there"},</p>
-        {letter.paragraphs.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
+        {letter.paragraphs.map((paragraph, index) => (
+          <p key={index}>{paragraph}</p>
         ))}
         <p className="text-neutral-500">The HackHive team</p>
       </div>
