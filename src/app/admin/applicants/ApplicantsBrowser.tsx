@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { applicantStatus } from "@/components/ApplicationView";
-import { APPLICANTS_LIST_BATCH, type ApplicantListRow } from "@/lib/admin/applicants";
+import { APPLICANTS_LIST_BATCH, applicantTab, type ApplicantListRow } from "@/lib/admin/applicants";
 import type { Decision } from "@/lib/application/decision-email";
 import type { Tier } from "@/lib/hive/tier";
 import { formatDateTime } from "@/lib/time";
@@ -72,12 +71,12 @@ export function ApplicantsBrowser({
 
   const counts = (Object.keys(FILTERS) as Filter[]).reduce(
     (acc, key) => {
-      acc[key] = applications.filter((app) => applicantStatus(app) === key).length;
+      acc[key] = applications.filter((app) => applicantTab(app, staged[app.id] ?? null) === key).length;
       return acc;
     },
     {} as Record<Filter, number>,
   );
-  const matched = applications.filter((app) => applicantStatus(app) === filter);
+  const matched = applications.filter((app) => applicantTab(app, staged[app.id] ?? null) === filter);
   const visible = matched.slice(0, limit);
   const remaining = matched.length - visible.length;
   const nextBatch = Math.min(APPLICANTS_LIST_BATCH, remaining);

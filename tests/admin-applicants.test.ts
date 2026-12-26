@@ -1,7 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { APPLICANTS_LIST_BATCH, bySubmittedAt, loadAllByKeyset } from '../src/lib/admin/applicants';
+import { APPLICANTS_LIST_BATCH, applicantTab, bySubmittedAt, loadAllByKeyset } from '../src/lib/admin/applicants';
 
 type Row = { id: string; submitted_at: string | null };
+
+describe('applicantTab', () => {
+  const draft = { status: 'draft' as const, decision: null };
+  const pending = { status: 'submitted' as const, decision: null };
+  const accepted = { status: 'submitted' as const, decision: 'accepted' as const };
+  const waitlisted = { status: 'submitted' as const, decision: 'waitlisted' as const };
+
+  it('puts drafts on the Drafts tab even if something is staged', () => {
+    expect(applicantTab(draft, 'accepted')).toBe('draft');
+  });
+
+  it('keeps undecided submitted applicants on Pending until something is staged', () => {
+    expect(applicantTab(pending, null)).toBe('applied');
+  });
+
+  it('moves Accept / Waitlist / Reject into that tab as soon as they are staged', () => {
+    expect(applicantTab(pending, 'accepted')).toBe('accepted');
+    expect(applicantTab(pending, 'waitlisted')).toBe('waitlisted');
+    expect(applicantTab(pending, 'rejected')).toBe('rejected');
+  });
+
+  it('lets a staged decision override a released one (and Undo falls back to released)', () => {
+    expect(applicantTab(waitlisted, 'accepted')).toBe('accepted');
+    expect(applicantTab(accepted, null)).toBe('accepted');
+    expect(applicantTab(waitlisted, null)).toBe('waitlisted');
+  });
+});
 
 const row = (id: string, submitted_at: string | null = null): Row => ({ id, submitted_at });
 
