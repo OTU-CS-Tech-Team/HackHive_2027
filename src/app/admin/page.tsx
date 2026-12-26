@@ -88,7 +88,7 @@ async function AdminContent() {
     <div className="flex flex-col gap-6">
       <section className={card}>
         <h2 className="mb-1 text-lg font-semibold">Applicant status</h2>
-        <p className="mb-4 text-sm text-neutral-600">Applied = submitted, no decision yet. Only accepted people (hackers, judges, mentors, volunteers) get the full dashboard.</p>
+        <p className="mb-4 text-sm text-neutral-600">Applied = submitted, no decision yet. Only accepted judges, mentors and volunteers, and accepted hackers who have confirmed their spot, get the full dashboard.</p>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {applicants.map(([label, value, status]) => (
             <li key={label}>

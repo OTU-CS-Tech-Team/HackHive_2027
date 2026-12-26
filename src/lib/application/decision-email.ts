@@ -32,8 +32,11 @@ const CONTENT: Record<Decision, { subject: string; paragraphs: (mark: Mark) => s
   },
 };
 
-const DASHBOARD_HEADING = 'Your dashboard is unlocked 🔓';
-const DASHBOARD_BODY = 'Your hacker dashboard now has the schedule, your passport, teammates, hardware and points.';
+// Accepted hackers RSVP on their dashboard (see 20261209000000_rsvp.sql).
+const DASHBOARD_HEADING = 'Confirm your spot within 7 days 🎟️';
+const DASHBOARD_BODY =
+  "Open your dashboard and let us know you're coming. Confirming unlocks your hacker dashboard: the schedule, your passport, teammates, hardware and points.";
+const DECLINE_BODY = "Can't make it? Tell us there too, so we can offer your spot to someone on the waitlist.";
 
 // Returns the body only; sendDecisionEmail wraps it in the branded shell.
 export function decisionEmail(decision: Decision, firstName: string | null, siteUrl: string) {
@@ -44,7 +47,7 @@ export function decisionEmail(decision: Decision, firstName: string | null, site
   const text = [
     `Hi ${name},`,
     ...paragraphs((t) => t),
-    ...(dashboardUrl ? [DASHBOARD_BODY, `Click this link to access your dashboard: ${dashboardUrl}`] : []),
+    ...(dashboardUrl ? [DASHBOARD_HEADING, DASHBOARD_BODY, `Confirm your spot here: ${dashboardUrl}`, DECLINE_BODY] : []),
     'The HackHive team',
   ].join('\n\n');
 
@@ -52,7 +55,13 @@ export function decisionEmail(decision: Decision, firstName: string | null, site
     emailParagraph(`<strong style="color:#ffffff;">Hi ${escapeHtml(name)}! 👋</strong>`),
     ...paragraphs(emailHighlight).map(emailParagraph),
     ...(dashboardUrl
-      ? [emailDivider, emailHeading(DASHBOARD_HEADING), emailParagraph(DASHBOARD_BODY), emailButton(dashboardUrl, 'Go to your dashboard')]
+      ? [
+          emailDivider,
+          emailHeading(DASHBOARD_HEADING),
+          emailParagraph(DASHBOARD_BODY),
+          emailButton(dashboardUrl, 'Confirm your spot'),
+          emailParagraph(DECLINE_BODY),
+        ]
       : []),
     emailParagraph('The HackHive team'),
   ].join('\n');
