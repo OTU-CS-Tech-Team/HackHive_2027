@@ -39,7 +39,7 @@ for (const [index, person] of roster.entries()) {
   let user = demos.find(candidate => candidate.email === email);
   if (!user) user = (await required(admin.auth.admin.createUser({ email, email_confirm: true, app_metadata: { fixture: SEED }, user_metadata: { full_name: `${person[0]} (TEST)` } }), 'Create demo account')).user;
   accounts.push({ ...user, email });
-  await required(admin.from('applications').upsert({ user_id: user.id, email, status: 'submitted', decision: 'accepted', submitted_at: new Date().toISOString(), first_name: person[0].split(' ')[0], last_name: `${person[0].split(' ').slice(1).join(' ')} (TEST)` }, { onConflict: 'user_id' }), 'Set demo-only application access');
+  await required(admin.from('applications').upsert({ user_id: user.id, email, status: 'submitted', decision: 'accepted', rsvp: 'confirmed', rsvp_at: new Date().toISOString(), submitted_at: new Date().toISOString(), first_name: person[0].split(' ')[0], last_name: `${person[0].split(' ').slice(1).join(' ')} (TEST)` }, { onConflict: 'user_id' }), 'Set demo-only application access');
   await required(admin.from('profiles').update({ full_name: `${person[0]} (TEST)`, school: schools[index % schools.length], team_bio: `Fictional test profile. ${person[6]}`, team_roles: [person[1]], team_skills: person[2], team_seeking: person[3], team_interests: person[4], team_goal: person[5], team_experience: index % 3 ? 'returning' : 'first', slack_url:`https://hackhive-demo.slack.com/team/UDEMO${String(index + 1).padStart(5,'0')}`, github_url: `https://example.com/#hackhive-test-${index + 1}`, looking_for_team: index < 12, team_confirmed_at: new Date().toISOString() }).eq('id', user.id), 'Populate demo profile');
 }
 async function sessionFor(index) {

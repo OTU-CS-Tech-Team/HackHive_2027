@@ -6,7 +6,7 @@ import { loadAllByKeyset } from "@/lib/admin/applicants";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import type { Decision } from "@/lib/application/decision-email";
 import type { Application } from "@/lib/application/schema";
-import { tallyPools, targetsFrom, totalSeats, type Accept, type PoolTally } from "@/lib/decisions/pools";
+import { holdsSeat, tallyPools, targetsFrom, totalSeats, type Accept, type PoolTally } from "@/lib/decisions/pools";
 import { loadStagedDecisions } from "@/lib/decisions/staged";
 import { POOLS, POOL_LABELS } from "@/lib/review/pools";
 import { loadOutcomes } from "@/lib/review/summary";
@@ -34,12 +34,12 @@ export default function DecisionsPage() {
 }
 
 type Session = Awaited<ReturnType<typeof requireAdmin>>;
-type App = Pick<Application, "id" | "email" | "first_name" | "last_name" | "preferred_name" | "university" | "year_of_study" | "decision" | "submitted_at">;
+type App = Pick<Application, "id" | "email" | "first_name" | "last_name" | "preferred_name" | "university" | "year_of_study" | "decision" | "rsvp" | "submitted_at">;
 type Wave = { id: number; includes_rejections: boolean; released_by: string | null; released_at: string };
 type WaveEmail = { wave_id: number; application_id: string; decision: Decision; sent_at: string | null; error: string | null };
 
 const PAGE_SIZE = 1000;
-const APP_COLUMNS = "id, email, first_name, last_name, preferred_name, university, year_of_study, decision, submitted_at";
+const APP_COLUMNS = "id, email, first_name, last_name, preferred_name, university, year_of_study, decision, rsvp, submitted_at";
 
 async function loadDecisions(session: Session) {
   const [apps, staged, waves, outcomes, settings] = await Promise.all([
@@ -122,6 +122,8 @@ async function Decisions() {
     const stagedRow = stagedById.get(app.id);
     const effective = stagedRow?.decision ?? app.decision ?? (reviewPool.has(app.id) ? "accepted" : null);
     if (effective !== "accepted") return [];
+    // Declined their spot: the seat is free again.
+    if (!stagedRow && app.decision === "accepted" && !holdsSeat(app)) return [];
     const state = stagedRow ? "staged" : app.decision ? "sent" : "review";
     return [{ ...poolFields(app), state, reviewPool: reviewPool.get(app.id) ?? null, stagedAt: stagedRow?.staged_at ?? null }];
   });
@@ -145,6 +147,7 @@ async function Decisions() {
   });
   const stuck = waves.filter((wave) => wave.unsent > 0);
   const acceptedTotal = accepts.length;
+  const declined = loaded.apps.filter((app) => app.decision === "accepted" && app.rsvp === "declined" && !stagedById.has(app.id)).length;
 
   return (
     <ReviewNotice>
@@ -218,6 +221,16 @@ async function Decisions() {
             </span>
             <span>Targets are the blind review seats. Accepting by hand uses up seats too.</span>
           </p>
+          {declined > 0 && (
+            <p className="mt-2 text-sm text-neutral-600">
+              <span className="tabular-nums">{declined === 1 ? "1 hacker" : `${declined} hackers`}</span> declined their spot, so{" "}
+              {declined === 1 ? "that seat is" : "those seats are"} free again. See{" "}
+              <Link href="/admin/confirmed" className={link}>
+                Confirmed Hackers
+              </Link>
+              .
+            </p>
+          )}
         </section>
 
         <section aria-labelledby="waitlist-heading" className="flex flex-col gap-3 border-t border-neutral-200 pt-6 sm:flex-row sm:items-end sm:justify-between">
