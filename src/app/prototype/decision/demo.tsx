@@ -16,8 +16,6 @@ export default function DecisionDemo() {
   const params = useSearchParams();
   const [decision, setDecision] = useState<Decision>(() => DECISIONS.find((d) => d === params.get("decision")) ?? "accepted");
   const [name, setName] = useState(params.get("name") ?? "Maya");
-  // A new id each time seals the card again.
-  const [run, setRun] = useState(0);
 
   useEffect(() => {
     Object.assign(window, { gsap });
@@ -32,10 +30,7 @@ export default function DecisionDemo() {
               key={d}
               type="button"
               aria-pressed={d === decision}
-              onClick={() => {
-                setDecision(d);
-                setRun(run + 1);
-              }}
+              onClick={() => setDecision(d)}
               className="min-h-11 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium capitalize aria-pressed:border-neutral-900 aria-pressed:bg-neutral-900 aria-pressed:text-white"
             >
               {d}
@@ -45,21 +40,18 @@ export default function DecisionDemo() {
             Name{" "}
             <input value={name} onChange={(e) => setName(e.target.value)} className="min-h-11 rounded-lg border border-neutral-300 bg-white px-3" />
           </label>
-          <button type="button" onClick={() => setRun(run + 1)} className="min-h-11 rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium">
-            Seal it again
-          </button>
         </div>
-        <DemoCard key={`${decision}-${run}`} decision={decision} name={name} />
+        <DemoCard key={decision} decision={decision} name={name} />
       </div>
     </main>
   );
 }
 
 function DemoCard({ decision, name }: { decision: Decision; name: string }) {
-  const [id] = useState(() => `preview-${Date.now()}`);
+  // As on the dashboard, a decision that's been opened stays open.
   return (
     <DecisionCard
-      applicationId={id}
+      applicationId="preview"
       decision={decision}
       firstName={name.trim() || null}
       submittedAt="2026-12-01T17:00:00Z"

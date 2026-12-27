@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Mail, PartyPopper } from "lucide-react";
+import { CalendarDays, Mail, PartyPopper, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { respondToInvite } from "@/app/actions/rsvp";
 import { Tracker, trackerSteps } from "@/components/application-status-parts";
@@ -13,7 +13,8 @@ import { LetterContent, type Decision } from "@/components/decision/letters";
 // A released decision on the hacker's status card. It starts sealed ("Your
 // decision is here"), opens with an animation (src/components/decision: a
 // present to unwrap, with the letter inside), and for accepts it's where they RSVP: "I'm coming" unlocks the dashboard,
-// "I can't make it" gives the seat back. Whether they've opened it is kept in
+// "I can't make it" gives the seat back. Once opened it stays open; "Replay
+// animation" plays the show again over the top. Whether they've opened it is kept in
 // this browser only; anyone who has RSVP'd has obviously opened it.
 
 const primary =
@@ -62,7 +63,15 @@ type Overlay = Awaited<ReturnType<typeof loadOverlay>>["default"];
 // Longer than this to download and they get the letter without the show.
 const PATIENCE_MS = 6000;
 
-const canPlay = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches && webglAvailable();
+// WebGL is checked once: each check makes a canvas, and useSyncExternalStore asks on every render.
+let webgl: boolean | undefined;
+const canPlay = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches && (webgl ??= webglAvailable());
+
+function subscribeMotion(listener: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
 
 export function DecisionCard({
   applicationId,
@@ -83,10 +92,12 @@ export function DecisionCard({
 }) {
   const key = openedKey(applicationId, decision);
   const openedHere = useSyncExternalStore(subscribe, () => readOpened(key), () => false);
+  const playable = useSyncExternalStore(subscribeMotion, canPlay, () => false);
   const [justOpened, setJustOpened] = useState(false);
   // Opened without the animation, so the card itself slides in.
   const [plain, setPlain] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [replayFailed, setReplayFailed] = useState(false);
   const [Overlay, setOverlay] = useState<Overlay | null>(null);
   const card = useRef<HTMLElement>(null);
   const headingId = useId();
@@ -115,14 +126,24 @@ export function DecisionCard({
     requestAnimationFrame(() => card.current?.focus({ preventScroll: true }));
   }
 
-  async function open() {
-    if (!canPlay()) return openPlain();
+  /** Loads the animation and plays it. False if it didn't arrive in time. */
+  async function play() {
     setLoading(true);
     const late = new Promise<null>((resolve) => setTimeout(resolve, PATIENCE_MS, null));
     const loaded = await Promise.race([loadOverlay().catch(() => null), late]);
     setLoading(false);
     if (loaded) setOverlay(() => loaded.default);
-    else openPlain();
+    return loaded !== null;
+  }
+
+  async function open() {
+    if (!canPlay() || !(await play())) openPlain();
+  }
+
+  // The card stays open underneath, whatever happens to the animation.
+  async function replay() {
+    setReplayFailed(false);
+    if (!(await play())) setReplayFailed(true);
   }
 
   function close() {
@@ -135,7 +156,22 @@ export function DecisionCard({
     <div>
       <section ref={card} tabIndex={-1} aria-labelledby={headingId} className="scroll-mt-24 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm outline-none">
         {opened ? (
-          <OpenedCard {...{ decision, firstName, submittedAt, rsvp, rsvpDeadline, files, headingId }} animate={plain} />
+          <>
+            <OpenedCard {...{ decision, firstName, submittedAt, rsvp, rsvpDeadline, files, headingId }} animate={plain} />
+            {playable && (
+              <div className="mt-6 border-t border-neutral-100 pt-6">
+                <button type="button" onClick={replay} disabled={loading} className={secondary}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  {loading ? "Loading…" : "Replay animation"}
+                </button>
+                {replayFailed && (
+                  <p role="alert" className="mt-3 text-sm text-red-700">
+                    The animation couldn&apos;t load. Check your connection and try again.
+                  </p>
+                )}
+              </div>
+            )}
+          </>
         ) : (
           <SealedCard submittedAt={submittedAt} headingId={headingId} loading={loading} onOpen={open} />
         )}
