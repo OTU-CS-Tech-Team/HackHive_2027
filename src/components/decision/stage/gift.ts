@@ -151,7 +151,7 @@ export function createGift(kit: Kit) {
   return {
     root,
     paper,
-    /** `aspect` is the HTML letter's width over its height. */
+    /** `aspect`: the paper's width over its height. */
     update(show: Show, time: number, aspect: number) {
       const sq = show.squash;
       body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
@@ -168,8 +168,8 @@ export function createGift(kit: Kit) {
         const t = smooth(i * 0.18, 0.72 + i * 0.18, show.bow);
         loop.scale.set(mix(1, 0.3, t), mix(1, 0.16, t), 1);
         loop.rotation.z = mix(0, -0.35, t);
-        tail.scale.set(mix(1, 1.75, t), mix(1, 0.6, t), 1);
-        tail.rotation.z = Math.sin(t * Math.PI) * 0.3;
+        tail.scale.set(mix(1, 1.2, t), 1, 1);
+        tail.rotation.z = 0.12 + Math.sin(t * Math.PI) * 0.3;
       });
       knot.scale.setScalar(mix(1, 0.25, smooth(0.55, 1, show.bow)));
       const gone = smooth(0, 0.6, show.ribbon);
@@ -201,7 +201,7 @@ export function createGift(kit: Kit) {
       (beam.material as ShaderMaterial).uniforms.uGlow.value = show.glow * (0.92 + 0.08 * Math.sin(time * 2.3));
       beam.visible = show.glow > 0;
 
-      // Sized to match the letter, but always narrow enough to come out of the box.
+      // Always narrow enough to come out of the box.
       const w = Math.min(BOX.w - 0.4, 1.75 * aspect);
       const h = w / aspect;
       paper.visible = show.paper > 0 && show.letter === 0;

@@ -12,10 +12,14 @@ export type Anchors = {
   /** The waiting present. */
   gift: { x: number; y: number; width: number; height: number };
   /** The paper coming out of the box. */
-  paper: { x: number; y: number; height: number };
+  paper: { x: number; y: number; width: number; height: number };
 };
 
-/** What the overlay tells the scene about the letter, in CSS px. */
+/**
+ * What the overlay tells the scene about the letter. `top` is in CSS px.
+ * `aspect` shapes the paper in the box, and must not depend on the decision:
+ * a longer letter would give it away early.
+ */
 export type LetterBox = { aspect: number; top: number };
 
 export type View = { width: number; height: number; dpr: number };
@@ -53,7 +57,7 @@ export function createWorld(low: boolean) {
     write(name: string | null, family: string, top: number, bottom: number) {
       fireworks.write(name, family, { ...view, top, bottom });
     },
-    /** Poses it all, and says where things are until the letter is out. `aspect`: the letter's width over its height. */
+    /** Poses it all, and says where things are until the letter is out. `aspect`: the paper's width over its height. */
     draw(s: Show, time: number, cam: PerspectiveCamera, aspect: number): Anchors | null {
       team.update(s, time);
 
@@ -104,7 +108,7 @@ export function createWorld(low: boolean) {
       point.y -= half;
       toPx(above);
       toPx(point);
-      const paper = { x: (point.x + above.x) / 2, y: (point.y + above.y) / 2, height: point.y - above.y };
+      const paper = { x: (point.x + above.x) / 2, y: (point.y + above.y) / 2, width: (point.y - above.y) * aspect, height: point.y - above.y };
       const top = toPx(above.set(0, 2.45, 0)).y;
       const bottom = toPx(point.set(0, -0.15, 1)).y;
       const right = toPx(point.set(1.45, 0.7, 0.9)).x;
