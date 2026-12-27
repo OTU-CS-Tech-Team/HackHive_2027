@@ -27,14 +27,14 @@
  */
 
 /**
- * Which part of the valley to show. "full" fits the whole scene in the viewport.
  * "top" / "middle" / "bottom" build the SAME valley three screens tall and show
  * one third of it, so three pages can look like one continuous picture:
  *   top    = sky, mountains, upper cliff and the top of the fall
  *   middle = the long fall, ledges, moss and streams down the cliff
  *   bottom = the splash pool, stream and the flower meadow
  */
-export type Region = "full" | "top" | "middle" | "bottom";
+export type Region = "top" | "middle" | "bottom";
+const SLICE: Record<Region, number> = { top: 0, middle: 1, bottom: 2 };
 
 type RGB = [number, number, number];
 type RNG = () => number;
@@ -81,6 +81,17 @@ function makeNoise(rng: RNG): (x: number) => number {
     p: rng() * TAU,
     a: 1 / (1 + i * 0.9),
   }));
+  const norm = waves.reduce((s, w) => s + w.a, 0);
+  return (x: number) => waves.reduce((s, w) => s + Math.sin(x * w.f + w.p) * w.a, 0) / norm;
+}
+
+// Broad, gently rolling contour for features whose silhouette should stay smooth.
+function makeBroadNoise(rng: RNG): (x: number) => number {
+  const waves = [
+    { f: (0.55 + rng() * 0.25) * TAU, p: rng() * TAU, a: 1 },
+    { f: (1.1 + rng() * 0.25) * TAU, p: rng() * TAU, a: 0.55 },
+    { f: (1.6 + rng() * 0.3) * TAU, p: rng() * TAU, a: 0.28 },
+  ];
   const norm = waves.reduce((s, w) => s + w.a, 0);
   return (x: number) => waves.reduce((s, w) => s + Math.sin(x * w.f + w.p) * w.a, 0) / norm;
 }
@@ -151,7 +162,6 @@ interface Flower {
 }
 interface Streamlet { x: number; y0: number; y1: number; w: number; speed: number; seed: number }
 interface Ripple { s: number; l: number; len: number; speed: number; ph: number }
-interface Wisp { x: number; y: number; w: number; h: number; speed: number; a: number }
 
 export class WaterfallScene {
   private readonly canvas: HTMLCanvasElement;
@@ -159,7 +169,6 @@ export class WaterfallScene {
   private seed: number;
 
   private region: Region;
-  private full = true;
   private W = 0;
   private H = 0;   // height of the whole valley ("world")
   private vh = 0;  // height of the visible canvas
@@ -203,8 +212,8 @@ export class WaterfallScene {
   private streamlets: Streamlet[] = [];
   private trees: Tree[] = [];
   private ferns: Fern[] = [];
+  private vignette: HTMLCanvasElement | null = null;
   private flowers: Flower[] = [];
-  private wisps: Wisp[] = [];
 
   // Animation loop state
   private raf = 0;
@@ -215,7 +224,9 @@ export class WaterfallScene {
   private running = false;
   private built = false;
 
-  constructor(canvas: HTMLCanvasElement, seed = 7, region: Region = "full") {
+  private lscale = 1; // pixel scale of the world-sized static layers
+  private slide: { from: number; to: number; t0: number; dur: number } | null = null;
+  constructor(canvas: HTMLCanvasElement, seed = 7, region: Region = "top") {
     this.canvas = canvas;
     this.seed = seed;
     this.region = region;
@@ -232,6 +243,7 @@ export class WaterfallScene {
     this.running = true;
     this.lastDraw = 0;
     this.preload();
+
     window.addEventListener("resize", this.onResize);
 
     // Respect "reduce motion": draw one still frame and stop.
@@ -242,8 +254,8 @@ export class WaterfallScene {
     }
     const loop = (now: number): void => {
       this.raf = requestAnimationFrame(loop);
-      const frameInterval = this.region === "bottom" ? 1000 / 30 : 0;
-      if (frameInterval && now - this.lastDraw < frameInterval) return;
+      // 30fps is plenty for water; full rate only while the camera is moving (4ms of slack for timer jitter)
+      if (!this.slide && now - this.lastDraw < 1000 / 30 - 4) return;
       this.lastDraw = now;
       if (this.last === 0) this.last = now;
       // Cap the step so the animation doesn't jump after a tab was hidden.
@@ -268,31 +280,54 @@ export class WaterfallScene {
     if (!this.built || width !== this.W || height !== this.vh) this.resize();
   }
 
-  /** Rebuild static layers when changing slices because their offsets are baked in. */
-  setRegion(region: Region): void {
-    if (region === this.region) return;
-    this.region = region;
-    this.full = region === "full";
-    if (this.built) this.resize();
+  /** Draws the visible slice of a world-sized static layer. */
+  private blit(layer: HTMLCanvasElement | null | undefined): void {
+    if (!layer || layer.width === 0 || layer.height === 0) return;
+    const { W, vh, off, lscale } = this;
+    this.ctx.drawImage(layer, 0, off * lscale, W * lscale, vh * lscale, 0, off, W, vh);
   }
-  
-  /** Generate a different valley. */
-  reseed(seed: number): void {
-    this.seed = seed;
-    this.resize();
+
+  /** Moves the camera along an in-progress slide (ease-in-out). */
+  private stepSlide(): void {
+    const s = this.slide;
+    if (!s) return;
+    const k = clamp((this.time - s.t0) / s.dur, 0, 1);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // easeInOutCubic
+    this.off = lerp(s.from, s.to, e);
+    if (k >= 1) this.slide = null;
+  }
+
+  /** Top / middle / bottom are three views of ONE valley, so switching just glides the camera. */
+  setRegion(region: Region, animate = true): void {
+    if (region === this.region) return;
+    if (!this.built) {
+      this.region = region;
+      return;
+    }
+    this.region = region;
+    const to = this.vh * SLICE[region];
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!animate || reduce) {
+      this.slide = null;
+      this.off = to;
+      this.draw(this.time);
+      return;
+    }
+    this.slide = { from: this.off, to, t0: this.time, dur: 0.6 + 0.05 * (Math.abs(to - this.off) / this.vh) };
   }
 
   /** Re-measure the canvas and rebuild the terrain. */
   resize(): void {
     const W = Math.max(320, Math.round(this.canvas.clientWidth || window.innerWidth));
     const H = Math.max(320, Math.round(this.canvas.clientHeight || window.innerHeight));
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.region === "bottom" ? 1.5 : 2);
     this.W = W;
     this.vh = H;
-    // A slice view builds a world three screens tall and shows one third of it.
-    this.full = this.region === "full";
-    this.H = this.full ? H : H * 3;
-    this.off = H * { full: 0, top: 0, middle: 1, bottom: 2 }[this.region];
+    this.H = H * 3; // the world is three screens tall; each region shows one
+    this.off = H * SLICE[this.region];
+    this.slide = null;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    // cap the three-screen static layers at about 8 million pixels each
+    this.lscale = Math.min(this.dpr, Math.sqrt(8_000_000 / (W * this.H)));
     this.canvas.width = Math.round(W * this.dpr);
     this.canvas.height = Math.round(H * this.dpr);
     this.build();
@@ -317,7 +352,7 @@ export class WaterfallScene {
 
     // Independent noise curves so each feature varies on its own.
     const nFallL = makeNoise(rng), nFallR = makeNoise(rng);
-    const nCliff = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeNoise(rng);
+    const nCliff = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeBroadNoise(rng);
     const nM1 = makeNoise(rng), nM2 = makeNoise(rng);
     const nHA = makeNoise(rng), nHB = makeNoise(rng);
     const nLight = makeNoise2D(rng);
@@ -325,7 +360,7 @@ export class WaterfallScene {
     // ---- key geometry -----------------------------------------------------
     this.wfW = clamp(100 * u, 56, W * 0.22);
     this.wfCx = clamp(W * 0.22, this.wfW * 0.5 + 30 * u, W * 0.45);
-    this.poolY = this.full ? H * 0.58 : H * 0.74; // in slice mode the pool sits in the bottom third
+    this.poolY = H * 0.74; // the pool sits in the bottom third
     this.fallEnd = this.poolY + 0.035 * V;
     const wfCx = this.wfCx, wfW = this.wfW, poolY = this.poolY;
 
@@ -334,11 +369,9 @@ export class WaterfallScene {
     this.fallRight = (y) => wfCx + (wfW / 2) * (1 + 0.14 * clamp(y / poolY, 0, 1)) + nFallR(y / H) * wfW * 0.05;
     // In slice views the cliff has a top: a grassy plateau with a river that runs
     // along it and tips over the edge. (The single-screen view keeps the old look.)
-    if (!this.full) {
-      const plateau = 0.3 * V;
-      this.fallTop = plateau + 0.05 * V;
-      this.plateauY = (x) => plateau + nTop(x / W) * 0.02 * V;
-    }
+    const plateau = 0.3 * V;
+    this.fallTop = plateau + 0.05 * V;
+    this.plateauY = (x) => plateau + nTop(x / W) * 0.008 * V;
     // The cliff to the right of the fall slants down and outward (like the art).
     this.cliffRight = (y) => wfCx + wfW * 0.5 + W * (0.13 + 0.2 * clamp(y / H, 0, 1.2)) + nCliff(y / H) * W * 0.035;
     this.cliffBottom = (x) => poolY + 0.03 * V + nCliffB(x / W) * 0.02 * V;
@@ -354,7 +387,7 @@ export class WaterfallScene {
     // ---- streamlets: thin falls running straight down the cliff -----------
     this.streamlets = [];
     const landingRocks: Rock[] = [];
-    const top0 = this.full ? -20 : this.fallTop + 0.03 * V; // streamlets can't start above the clifftop
+    const top0 = this.fallTop + 0.03 * V; // streamlets can't start above the clifftop
     const wantStreamlets = clamp(Math.round((W / 300) * (H / V)), 2, 16);
     for (let i = 0; i < wantStreamlets; i++) {
       const y1 = between(rng, Math.max(H * 0.22, top0 + 0.12 * V), poolY - 0.03 * V);
@@ -387,6 +420,15 @@ export class WaterfallScene {
     b.fillStyle = glow;
     b.fillRect(0, 0, W, H);
 
+    // soft sun bloom (painted once)
+    const bloom = b.createRadialGradient(W * 0.88, -H * 0.05, 0, W * 0.88, -H * 0.05, W * 0.45);
+    bloom.addColorStop(0, "rgba(255,236,170,0.22)");
+    bloom.addColorStop(1, "rgba(255,236,170,0)");
+    b.fillStyle = bloom;
+    b.fillRect(0, 0, W, H);
+
+    this.vignette = this.makeVignette();
+
     // Faceted mountains and hills, back to front.
     const cell = 44 * u;
     // far mountains: sunlit tan fading into cool grey-teal
@@ -412,8 +454,17 @@ export class WaterfallScene {
 
     // Cliff: a jittered triangle mesh of slate with warm, sunlit facets.
     const cliffMaxX = Math.min(W, this.cliffRight(H) + 60 * u);
-    this.faceMesh(b, rng, 0, 0, cliffMaxX, poolY + 0.1 * V, 54 * u,
-      (x, y) => x < this.cliffRight(y) && y < this.cliffBottom(x) && y > this.plateauY(x),
+    b.save();
+    b.beginPath();
+    b.moveTo(0, this.plateauY(0));
+    for (let x = 0; x < cliffMaxX; x += Math.max(8, 38 * u * 0.25)) b.lineTo(x, this.plateauY(x));
+    b.lineTo(cliffMaxX, this.plateauY(cliffMaxX));
+    b.lineTo(cliffMaxX, poolY + 0.1 * V);
+    b.lineTo(0, poolY + 0.1 * V);
+    b.closePath();
+    b.clip();
+    this.faceMesh(b, rng, 0, 0, cliffMaxX, poolY + 0.1 * V, 38 * u,
+      (x, y) => x < this.cliffRight(y) && y < this.cliffBottom(x) && y > this.plateauY(x) - 38 * u,
       (x, y) => {
         // all random draws first, so the sequence is the same whichever branch is used
         const r = rng();
@@ -426,6 +477,7 @@ export class WaterfallScene {
         else if (r < 0.18) col = mix(col, ROCK.mid, 0.4);
         return css(shade(col, 0.85 + 0.3 * sh));
       });
+    b.restore();
 
     // Rocks: ledges down the right cliff edge, scattered boulders, and landing
     // rocks where each thin stream hits the cliff.
@@ -447,24 +499,49 @@ export class WaterfallScene {
     }
     rocks.sort((p, q) => p.y - q.y);
 
-    // A few small trees growing on cliff ledges (left of the fall).
+    // Deliberately attempt a tree in the left rock/cliff-face area and one
+    // in the grass on the right bank. Random placement below remains additive.
     this.trees = [];
-    for (const r of rocks) {
-      if (r.moss && r.w > 90 * u && r.x < this.fallLeft(r.y) - 20 * u && rng() < 0.3) {
-        this.trees.push(this.makeTree(rng, r.x, r.y - r.h * 0.4, r.w * 0.95));
+    const leftRockCandidates = rocks
+      .filter((r) => r.moss && r.w > 90 * u && r.x < this.fallLeft(r.y) - 20 * u)
+      .sort((a, b) => a.y - b.y);
+    const leftRock = leftRockCandidates[Math.floor(rng() * Math.min(3, leftRockCandidates.length))];
+    if (leftRock) {
+      const ty = leftRock.y - leftRock.h * 0.4;
+      if (!this.inWater(leftRock.x, ty, 20 * u)) this.trees.push(this.makeTree(rng, leftRock.x, ty, leftRock.w * 0.95));
+    } else {
+      const leftLo = 30 * u;
+      const leftHi = this.fallLeft(this.fallTop) - 60 * u;
+      if (leftHi > leftLo) {
+        const x = between(rng, leftLo, leftHi);
+        this.trees.push(this.makeTree(rng, x, this.plateauY(x) + 0.004 * V, between(rng, 55, 95) * u));
       }
     }
-    // Trees up on the clifftop, either side of the river.
-    if (!this.full) {
-      const nPlateau = clamp(Math.round(W / 450), 2, 6);
-      for (let i = 0; i < nPlateau; i++) {
-        const left = i % 2 === 0;
-        const lo = left ? 30 * u : 30*u;
-        const hi = left ? this.fallLeft(this.fallTop) - 60 * u : this.cliffRight(this.fallTop) - 40 * u;
-        const x = between(rng, lo, Math.max(lo, hi));
-        if (hi <= lo) continue;
-        this.trees.push(this.makeTree(rng, x, this.plateauY(x) + 0.05 * V, between(rng, 55, 95) * u));
-      }
+
+    const rightLo = this.fallRight(this.fallTop) + 55 * u;
+    const rightHi = this.cliffRight(this.fallTop) - 50 * u;
+    if (rightHi > rightLo) {
+      const x = between(rng, rightLo, rightHi);
+      const h = between(rng, 55, 95) * u;
+      const ty = this.plateauY(x) + 0.004 * V;
+      if (!this.inWater(x, ty, Math.max(6 * u, h * 0.1))) this.trees.push(this.makeTree(rng, x, ty, h));
+    }
+
+    // Additional trees up on the clifftop.
+    const nPlateau = clamp(Math.round(W / 450), 2, 6);
+    for (let i = 0; i < nPlateau; i++) {
+      const left = i % 2 === 0;
+      const lo = 30 * u;
+      const hi = left ? this.fallLeft(this.fallTop) - 60 * u : this.cliffRight(this.fallTop) - 40 * u;
+      if (hi <= lo) continue;
+      const x = between(rng, lo, Math.max(lo, hi));
+      const h = between(rng, 55, 95) * u;
+      const pad = Math.max(6 * u, h * 0.1); // about a trunk's width plus a little
+      const hwRiver = 0.03 * V;
+      // the river fills the grassy strip, so try behind it (on the skyline), then in front of it
+      const ty = [this.plateauY(x) + 0.004 * V, this.fallTop + hwRiver + pad + 2 * u].find((cy) => !this.inWater(x, cy, pad));
+      const tree = this.makeTree(rng, x, ty ?? 0, h); // always built, so the random sequence stays identical
+      if (ty !== undefined) this.trees.push(tree);
     }
     for (const r of rocks) this.drawRock(b, r);
 
@@ -476,7 +553,6 @@ export class WaterfallScene {
         this.drawMoss(b, rng, x, y, between(rng, 10, 24) * u);
       }
     }
-
     // Tiny meadow flowers dotted on the far hillside (the bigger ones are live).
     const dots: [number, number, number][] = [[150, 80, 230], [255, 214, 40], [255, 120, 190], [255, 255, 255]].map(
       (c) => c as [number, number, number],
@@ -492,7 +568,6 @@ export class WaterfallScene {
       b.arc(x, y, between(rng, 1.6, 4.2) * u * (0.6 + (y / H) * 0.6), 0, TAU);
       b.fill();
     }
-
     // =====================================================================
     // MID LAYER (static, drawn after the water): shoreline rocks, grass tufts
     // =====================================================================
@@ -511,17 +586,15 @@ export class WaterfallScene {
       }
     }
     // Clifftop: boulders along both river banks and on either side of the lip.
-    if (!this.full) {
-      const ry = this.fallTop;
-      const hwR = 0.03 * V;
-      const edgeL = this.fallLeft(ry) - 10 * u;
-      for (let x = 10 * u; x < edgeL; x += between(rng, 60, 110) * u) {
-        shore.push(this.makeRock(rng, x, ry - hwR, between(rng, 34, 70) * u, rng() < 0.6));
-        shore.push(this.makeRock(rng, x + 30 * u, ry + hwR, between(rng, 34, 70) * u, rng() < 0.6));
-      }
-      shore.push(this.makeRock(rng, this.fallLeft(ry) - 34 * u, ry + hwR * 0.6, 96 * u, true));
-      
+    const ry = this.fallTop;
+    const hwR = 0.03 * V;
+    const edgeL = this.fallLeft(ry) - 10 * u;
+    for (let x = 10 * u; x < edgeL; x += between(rng, 60, 110) * u) {
+      shore.push(this.makeRock(rng, x, ry - hwR, between(rng, 34, 70) * u, rng() < 0.6));
+      shore.push(this.makeRock(rng, x + 30 * u, ry + hwR, between(rng, 34, 70) * u, rng() < 0.6));
     }
+    shore.push(this.makeRock(rng, this.fallLeft(ry) - 34 * u, ry + hwR * 0.6, 96 * u, true));
+
     // Rocks sitting in the stream itself (they get live foam rings).
     this.streamRocks = [];
     const nStreamRocks = clamp(Math.round(this.streamLen / (110 * u)), 5, 18);
@@ -583,13 +656,13 @@ export class WaterfallScene {
     // LIVE OBJECTS (positions only; drawn every frame)
     // =====================================================================
     // Trees on the hillside right of the cliff, bigger the closer they are.
-    const wantTrees = clamp(Math.round((W * (this.full ? H : V * 1.6)) / 52000), 6, 60);
+    const wantTrees = clamp(Math.round((W * V * 1.6) / 52000), 6, 60);
     for (let tries = 0; tries < wantTrees * 30 && this.trees.length < wantTrees; tries++) {
       const x = between(rng, 0, W);
       const y = between(rng, H * 0.3, poolY + 0.22 * V);
       if (x < this.cliffRight(y) + 40 * u) continue;
       if (y < this.ridgeB(x) + 10 * u) continue;
-      if (this.inStream(x, y, 30 * u)) continue;
+     if (this.inWater(x, y, 30 * u)) continue; 
       const d = clamp((y - H * 0.3) / (poolY + 0.22 * V - H * 0.3), 0, 1);
       const h = lerp(60, 135, d) * u * between(rng, 0.85, 1.15);
       if (this.trees.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.6) < (t.h + h) * 0.28)) continue;
@@ -615,11 +688,12 @@ export class WaterfallScene {
       this.ferns.push({ x, y, s, phase: rng() * TAU, fronds });
     }
     this.ferns.sort((p, q) => p.y - q.y);
+    for (const f of this.ferns) this.drawFern(m, f); // painted once into the static mid layer
 
     // Foreground flowers: bigger and more saturated than the reference art.
     this.flowers = [];
     const baseFlowers = clamp(Math.round((W * V) / 9500), 50, 380); // V (not H) so slices aren't 3x denser
-    const wantFlowers = this.region === "bottom" ? Math.round(baseFlowers * 0.5) : baseFlowers;
+    const wantFlowers = Math.round(baseFlowers * 0.5);
     const yTop = poolY + 0.12 * V;
     const yBot = H + 0.02 * V;
     for (let tries = 0; tries < wantFlowers * 8 && this.flowers.length < wantFlowers; tries++) {
@@ -632,16 +706,7 @@ export class WaterfallScene {
     }
     this.flowers.sort((p, q) => p.y - q.y);
 
-    // Drifting haze streaks across the mountains.
-    this.wisps = [];
-    const nWisps = Math.round((5 + W / 500) * (H / V));
-    for (let i = 0; i < nWisps; i++) {
-      this.wisps.push({
-        x: rng() * W, y: between(rng, H * 0.04, H * 0.42),
-        w: between(rng, 120, 280) * u, h: between(rng, 22, 60) * u,
-        speed: between(rng, 3, 9) * u, a: between(rng, 0.12, 0.26),
-      });
-    }
+
   }
 
   // =========================================================================
@@ -747,20 +812,39 @@ export class WaterfallScene {
     c.closePath();
   }
 
+  /** True when something standing at (x, y) would be in the water: pool and stream, the main fall and its splash, the clifftop river, or a thin stream. */
+  private inWater(x: number, y: number, pad: number): boolean {
+    const u = this.u;
+    if (this.inStream(x, y, pad)) return true; // pool + stream
+
+    // the main fall, from the clifftop down to the pool
+    if (y > this.fallTop - pad && y < this.fallEnd + pad && x > this.fallLeft(y) - pad && x < this.fallRight(y) + pad) return true;
+    // the splash and mist where it lands
+    if (Math.hypot(x - this.wfCx, (y - this.fallEnd) * 2) < this.wfW * 0.9 + pad) return true;
+
+    // the clifftop river (a band centred on fallTop that runs from the left edge to the fall)
+    if (Math.abs(y - this.fallTop) < 0.03 * this.vh + pad && x < this.fallRight(this.fallTop) + pad) return true;
+
+    // the thin streams down the cliff (the 4u covers their wobble)
+    for (const s of this.streamlets) {
+      if (y > s.y0 - pad && y < s.y1 + pad && Math.abs(x - s.x) < s.w / 2 + 4 * u + pad) return true;
+    }
+    return false;
+  }
   // =========================================================================
   // Static painting helpers
   // =========================================================================
   private makeLayer(): HTMLCanvasElement {
     const l = document.createElement("canvas");
-    l.width = Math.round(this.W * this.dpr);
-    l.height = Math.round(this.vh * this.dpr); // layers only hold the visible slice
+    l.width = Math.ceil(this.W * this.lscale);
+    l.height = Math.ceil(this.H * this.lscale); // the whole valley, so the view can slide anywhere in it 
     return l;
   }
   private layerCtx(l: HTMLCanvasElement): CanvasRenderingContext2D {
     const c = l.getContext("2d");
     if (!c) throw new Error("2D canvas not supported");
     // paint in world coordinates; the offset shifts the visible slice into the layer
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, -this.off * this.dpr);
+    c.setTransform(this.lscale, 0, 0, this.lscale, 0, 0); // replaces the line that used -this.off * this.dpr
     return c;
   }
 
@@ -795,7 +879,6 @@ export class WaterfallScene {
           const cy = (t[0][1] + t[1][1] + t[2][1]) / 3;
           if (!inside(cx, cy)) continue;
           const col = colour(cx, cy); // always evaluated so the random sequence is identical in every slice
-          if (cy < this.off - cell * 2 || cy > this.off + this.vh + cell * 2) continue; // off-screen: skip the paint
           c.fillStyle = col;
           c.strokeStyle = col; // same-colour stroke hides hairline seams between triangles
           c.beginPath();
@@ -939,19 +1022,19 @@ export class WaterfallScene {
   // DRAW: runs every frame
   // =========================================================================
   draw(t: number): void {
+    this.stepSlide(); // first, so everything below uses this frame's camera position
     const c = this.ctx;
     const { W, u, vh, off, dpr } = this;
     // clear in screen space, then switch to world space (shifted by the slice offset)
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, vh);
     c.setTransform(dpr, 0, 0, dpr, 0, -off * dpr);
-    c.drawImage(this.back, 0, off, W, vh);
 
-    this.drawWisps(t);
+    this.blit(this.back);
     if (this.streamMaxY > off && this.streamMinY < off + vh) this.drawStream(t);
 
     // Main fall: runs from above the top of the page down into the pool.
-    if (!this.full) this.drawRiver(t);
+    this.drawRiver(t);
     if (this.fallEnd > off - 40 && off + vh + 40 > this.fallTop) {
       this.drawWaterColumn(this.fallLeft, this.fallRight, this.fallTop, this.fallEnd, 1, t, 1, 1);
     }
@@ -966,7 +1049,8 @@ export class WaterfallScene {
       this.drawWaterColumn(left, right, s.y0, s.y1, s.seed, t, s.speed, 0.9);
     }
 
-    c.drawImage(this.mid, 0, off, W, vh);
+
+    this.blit(this.mid); // shoreline rocks and grass, over the water
     this.drawFoamRings(t);
 
     // Mist and spray where the water lands.
@@ -981,40 +1065,12 @@ export class WaterfallScene {
       if (tr.y < off - 20 * u || tr.y - tr.h > off + vh) continue;
       this.drawTree(tr, t);
     }
-    for (const f of this.ferns) {
-      if (f.y < off - 20 * u || f.y - f.s * 1.3 > off + vh) continue;
-      this.drawFern(f, t);
-    }
     for (const f of this.flowers) {
       if (f.y < off - 20 * u || f.y - f.h * 1.1 - f.r > off + vh) continue;
       this.drawFlower(f, t);
     }
 
-    this.drawMotes(t);
     this.drawLight(t);
-  }
-
-  // ---- haze streaks ---------------------------------------------------------
-  private drawWisps(t: number): void {
-    const c = this.ctx;
-    c.save();
-    c.globalCompositeOperation = "screen";
-    for (const w of this.wisps) {
-      // drift right, wrap around
-      const span = this.W + w.w * 3;
-      // the skew below shifts x by -0.8*y, so pre-compensate to land where we mean to
-      const x = ((w.x + t * w.speed) % span) - w.w + 0.8 * (w.y + w.h / 2);
-      c.save();
-      c.transform(1, 0, -0.8, 1, 0, 0); // skew into a slanted parallelogram
-      const g = c.createLinearGradient(x, 0, x + w.w, 0);
-      g.addColorStop(0, "rgba(255,255,255,0)");
-      g.addColorStop(0.5, `rgba(255,255,255,${w.a})`);
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g;
-      c.fillRect(x, w.y, w.w, w.h);
-      c.restore();
-    }
-    c.restore();
   }
 
   // ---- falling water ----------------------------------------------------------
@@ -1255,23 +1311,8 @@ export class WaterfallScene {
       c.fill();
     }
 
-    // translucent bubble rings, like the spray in the artwork
-    const nB = Math.max(3, Math.round(8 * sc));
-    for (let k = 0; k < nB; k++) {
-      const r = (14 + hash(k * 2.3 + seed) * 26) * u * sc * (1 + 0.05 * Math.sin(t * 2 + k));
-      const bx = cx + (hash(k * 3.1 + seed) - 0.5) * wide * 1.3;
-      const by = cy - hash(k * 4.7 + seed) * 22 * u * sc;
-      c.fillStyle = "rgba(255,255,255,0.14)";
-      c.strokeStyle = "rgba(255,255,255,0.38)";
-      c.lineWidth = 1.2 * u;
-      c.beginPath();
-      c.arc(bx, by, r, 0, TAU);
-      c.fill();
-      c.stroke();
-    }
-
     // droplets thrown up and falling back (stateless: position comes from time)
-    const nD = Math.max(8, Math.round(60 * sc));
+    const nD = Math.max(6, Math.round(30 * sc));
     const grav = 420 * u;
     for (let k = 0; k < nD; k++) {
       const life = 0.8 + hash(k * 1.9 + seed) * 0.8;
@@ -1345,14 +1386,13 @@ export class WaterfallScene {
   }
 
   // ---- ferns ----------------------------------------------------------------
-  private drawFern(f: Fern, t: number): void {
-    const c = this.ctx;
+  private drawFern(c: CanvasRenderingContext2D, f: Fern): void {
     // Two passes (dark back fronds, then lighter) so each is a single fill.
     for (let pass = 0; pass < 2; pass++) {
       c.beginPath();
       f.fronds.forEach((fr, i) => {
         if (i % 2 !== pass) return;
-        const ang = fr.ang + Math.sin(t * 1.1 + f.phase + i * 0.4) * 0.04;
+        const ang = fr.ang;
         const dx = Math.cos(ang), dy = Math.sin(ang);
         // tip droops a little
         const tipX = f.x + dx * fr.len + Math.sign(dx) * fr.len * 0.15;
@@ -1531,28 +1571,10 @@ export class WaterfallScene {
     }
   }
 
-  // ---- floating pollen / seed motes ---------------------------------------
-  private drawMotes(t: number): void {
-    const c = this.ctx;
-    const { W, u, vh, off } = this;
-    const n = 18;
-    for (let i = 0; i < n; i++) {
-      const cycle = 18 + hash(i * 1.3) * 14;
-      const ph = ((t + hash(i * 2.9) * cycle) % cycle) / cycle;
-      const x = ((hash(i * 4.1) + Math.sin(t * 0.2 + i) * 0.03 + ph * 0.08) % 1) * W;
-      const y = off + vh * (1.0 - ph * 0.55); // always rises through the visible slice
-      const tw = 0.5 + 0.5 * Math.sin(t * 2 + i * 2);
-      c.fillStyle = `rgba(255,252,210,${0.55 * tw * Math.min(ph * 8, 1) * (1 - ph)})`;
-      c.beginPath();
-      c.arc(x, y, (1.4 + hash(i) * 1.8) * u, 0, TAU);
-      c.fill();
-    }
-  }
-
   // ---- light shafts + soft vignette ---------------------------------------------
   private drawLight(t: number): void {
     const c = this.ctx;
-    const { W, H, u, vh, off, dpr } = this;
+    const { W, u, vh, off, dpr } = this;
     c.save();
     c.globalCompositeOperation = "screen";
 
@@ -1579,21 +1601,27 @@ export class WaterfallScene {
     }
     c.translate(0, -off);
 
-    // sun bloom that breathes slowly (world coordinates: only the top slice sees the sun)
-    const bloom = c.createRadialGradient(W * 0.88, -H * 0.05, 0, W * 0.88, -H * 0.05, W * 0.45);
-    bloom.addColorStop(0, `rgba(255,236,170,${0.22 + 0.06 * Math.sin(t * 0.3)})`);
-    bloom.addColorStop(1, "rgba(255,236,170,0)");
-    c.fillStyle = bloom;
-    c.fillRect(0, 0, W, H);
     c.restore();
 
     // gentle vignette (screen space) keeps the corners calm so page content stays readable
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.vignette) c.drawImage(this.vignette, 0, 0, W, vh);
+  }
+
+  /** The vignette is a smooth gradient, so a small image stretched over the screen is enough. */
+  private makeVignette(): HTMLCanvasElement {
+    const { W, vh } = this;
+    const l = document.createElement("canvas");
+    l.width = Math.ceil(W / 4);
+    l.height = Math.ceil(vh / 4);
+    const c = l.getContext("2d")!;
+    c.scale(0.25, 0.25);
     const v = c.createRadialGradient(W / 2, vh / 2, Math.min(W, vh) * 0.45, W / 2, vh / 2, Math.max(W, vh) * 0.75);
     v.addColorStop(0, "rgba(8,32,40,0)");
     v.addColorStop(1, "rgba(8,32,40,0.28)");
     c.fillStyle = v;
     c.fillRect(0, 0, W, vh);
+    return l;
   }
 }
 
