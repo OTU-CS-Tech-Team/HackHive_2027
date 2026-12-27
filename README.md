@@ -69,16 +69,19 @@ can browse. Individual profiles appear only while their owners opt in; directory
 projections exclude emails. The app uses the signed-in user's RLS permissions.
 
 Profiles include skills, roles, interests, project ideas, experience, goals, and
-a Slack member link. `/dashboard/team/profile` provides a focused editor and live
+a contact link. `/dashboard/team/profile` provides a focused editor and live
 preview. Search and URL filters cover all authorized rows, including directories
 larger than the API row limit. Suggested results explain complementary roles or
 shared interests. Nine cards load initially, with a load-more control. Saved
 profiles are private to their owner.
 
-Hacker cards and recruiting posts link directly to **Message on Slack** in a new
-tab. There are no on-site introductions, messages, join requests, or approvals.
-A profile without a Slack link displays that information plainly. Listing a new
-profile or publishing a team post requires a valid Slack member-profile URL.
+Hacker cards link to one main contact in a new tab: LinkedIn, GitHub, or
+Instagram. Becoming discoverable requires at least one of them, plus a name, a
+short project idea, a role or skill, and a goal. The profile editor has no Slack
+field, but links saved earlier still count and appear as **Message on Slack**.
+Hackers show or hide themselves with the Discoverability switch in the hub or
+the editor. There are no on-site introductions, messages, join requests, or
+approvals. Publishing a team post requires a valid Slack member-profile URL.
 Teams publish a project pitch, open roles, interests, goal, team-size limit, and
 an explicit Slack contact. Owners edit or close their posts after forming a team
 on Slack. Team posts do not alter registration submissions. Existing roster data

@@ -18,6 +18,8 @@ export type TeamProfile = {
 
 export const TEAM_ROLES = ['Frontend', 'Backend', 'Design', 'AI / ML', 'Hardware', 'Mobile', 'Product', 'Pitching'] as const;
 export const TEAM_GOALS = { learn: 'Learn & ship', compete: 'Aim for a prize', both: 'Learn & compete' } as const;
+/** The parts of a card a hacker needs before it can be listed, in the order the editor shows them. */
+export type ListingField = 'name' | 'idea' | 'skills' | 'goal' | 'contact';
 export type TeamGoal = keyof typeof TEAM_GOALS;
 export type Bookmark = { id: string; target_id: string; saved: boolean };
 export type RecruitingTeam = {
@@ -28,7 +30,7 @@ export type RecruitingTeam = {
 };
 export type TeamMember = { id: string; team_id: string; user_id: string; display_name: string };
 export type TeamDirectoryData = {
-  own: TeamProfile; listed: boolean; found: boolean; upgraded: boolean; profiles: TeamProfile[];
+  own: TeamProfile; missing: ListingField[]; listed: boolean; found: boolean; upgraded: boolean; profiles: TeamProfile[];
   bookmarks: Bookmark[]; teams: RecruitingTeam[]; members: TeamMember[]; recruitingReady: boolean;
 };
 
@@ -79,13 +81,6 @@ export function safeSlackProfileUrl(value: string | null): string | null {
   url.search = "";
   url.hash = "";
   return url.href;
-}
-
-export function parseSlackProfileUrl(value: string): string | null {
-  if (!value.trim()) return null;
-  const url = safeSlackProfileUrl(value);
-  if (!url) throw new Error("Use an HTTPS Slack member-profile link, such as https://your-workspace.slack.com/team/U123ABC.");
-  return url;
 }
 
 const normalized = (value: string) => value.trim().toLocaleLowerCase("en-US");

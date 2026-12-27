@@ -1,20 +1,13 @@
 .page { --ink:#29251c; --muted:#665f51; --line:#e3d4b5; --paper:#faf8f2; min-height:100dvh; padding:6.25rem 1.25rem 4rem; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:15px; line-height:1.6; }
 .container { max-width:1200px; margin:0 auto; }
-.back { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding-block:0.35rem; font-size:.85rem; color:var(--muted); text-decoration:none; }
-.back:hover { color:var(--ink); }
 .pageHead { margin-bottom:1.5rem; }
 .pageTitle { margin:0; font-size:1.75rem; line-height:1.15; letter-spacing:-.03em; font-weight:700; }
 .pageSubtitle { margin:.4rem 0 0; max-width:36rem; font-size:.95rem; color:var(--muted); }
-.hero { display:flex; align-items:center; justify-content:space-between; gap:2rem; margin-bottom:1.5rem; }
-.hero h1 { margin:.45rem 0; font-size:1.9rem; line-height:1.2; letter-spacing:-.03em; font-weight:700; }
-.hero p { max-width:36rem; font-size:.94rem; color:var(--muted); }
-.eyebrow { display:flex; align-items:center; gap:.6rem; font-size:.7rem; font-weight:700; letter-spacing:.12em; }
-.eyebrow span { width:6px; height:6px; border-radius:50%; background:#e5bd63; }
 .ownPanel { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.2rem; margin-bottom:1.25rem; background:white; border:1px solid var(--line); border-radius:12px; }
 .ownIdentity { display:flex; align-items:center; gap:.85rem; min-width:0; }
 .ownName { font-size:.93rem; font-weight:650; }
 .ownName .badge { margin-left:.35rem; }
-.ownActions,.inlineActions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.inlineActions { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
 .small { font-size:.82rem; line-height:1.6; color:var(--muted); }
 .primary,.secondary,.quiet,.danger { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-height:44px; padding:.65rem 1rem; border:1px solid transparent; border-radius:9px; font-size:.85rem; line-height:1.4; font-weight:600; cursor:pointer; text-decoration:none; transition:background .16s,border-color .16s,box-shadow .16s; }
 .primary { background:#302719; color:#fff; border-color:#302719; }
@@ -122,18 +115,6 @@
 .choice:has(input:checked) { border-color:#b88b32; background:#fff1cc; color:#795518; }
 .choice input { appearance:none; position:absolute; width:1px!important; height:1px!important; opacity:0; }
 .choice:focus-within { outline:2px solid #a87518; outline-offset:2px; }
-.sectionDivider { margin-top:.5rem; padding-top:1.25rem; border-top:1px solid #e3d4b5; }
-.editorGrid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:2rem; align-items:start; }
-.editorPanel { padding:1.5rem; border:1px solid #e3d4b5; border-radius:14px; background:white; }
-.editorPanel h2 { margin-bottom:1rem; font-size:1.1rem; font-weight:650; }
-.preview { position:sticky; top:5.5rem; }
-.preview h2 { margin-bottom:.75rem; font-size:.82rem; font-weight:600; color:#736044; }
-.preview .card { max-width:430px; }
-.availabilityMenu { position:relative; }
-.availabilityMenu summary { list-style:none; cursor:pointer; white-space:nowrap; }
-.availabilityMenu summary::-webkit-details-marker { display:none; }
-.availabilityMenu>div { position:absolute; top:calc(100% + 6px); right:0; z-index:20; display:flex; flex-direction:column; width:230px; padding:.5rem; border:1px solid #ddc492; border-radius:10px; background:white; box-shadow:0 8px 25px #60471518; }
-.availabilityMenu button { width:100%; justify-content:flex-start; text-align:left; }
 .selectTrigger { display:inline-flex; align-items:center; justify-content:space-between; gap:.65rem; min-width:0; max-width:100%; min-height:44px; padding:.7rem .85rem; border:1px solid #dbc99f; border-radius:9px; background:white; color:#674d24; font-size:.83rem; font-weight:500; text-align:left; cursor:pointer; transition:background .15s,border-color .15s; }
 .selectTrigger>span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .selectTrigger:hover,.selectTrigger[data-state=open] { background:#fff8e9; border-color:#ba8b2e; }
@@ -155,18 +136,12 @@
 @media(max-width:1050px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) {
   .page { padding:5rem 1rem 3rem; }
-  .hero { gap:1rem; margin-bottom:1.1rem; }
-  .hero h1 { font-size:1.65rem; }
-  .hero p { font-size:.88rem; }
   .pageTitle { font-size:1.5rem; }
   .pageSubtitle { font-size:.88rem; }
   .ownPanel { padding:.9rem; gap:.9rem; }
   .ownName { font-size:.85rem; }
   .ownIdentity .avatar { width:42px; height:46px; }
   .ownIdentity .small { font-size:.75rem; }
-  .ownActions { width:100%; }
-  .ownActions>a,.ownActions>details { flex:1; }
-  .ownActions summary { width:100%; }
   .tabs { gap:.2rem; margin-bottom:1.35rem; }
   .tab { flex:1; padding:.65rem .35rem; font-size:.75rem; gap:.3rem; }
   .count { font-size:.64rem; }
@@ -177,15 +152,13 @@
   .sectionHead .primary { padding:.65rem .8rem; font-size:.8rem; }
   .search { flex-basis:100%; }
   .search input,.form input:not([type=checkbox]),.form textarea { font-size:16px; }
-  .searchRow>.quickSelect,.desktopOnly,.desktopPreview { display:none!important; }
+  .searchRow>.quickSelect,.desktopOnly { display:none!important; }
   .mobileOnly { display:inline-flex; }
   .resultRow { gap:.5rem; }
   .resultRow .inlineActions { margin-left:auto; gap:.35rem; }
   .sort .selectTrigger { padding:.5rem .6rem; font-size:.75rem; }
   .teamFilters .sort { flex:1; }
   .teamFilters .selectTrigger { width:100%; }
-  .editorGrid { grid-template-columns:1fr; }
-  .editorPanel { padding:1.1rem; }
   .dialog { width:100%; max-width:none; max-height:none; height:100dvh; margin:0; padding:1.1rem; border-radius:0; border:0; }
   .personRow { padding:.75rem .85rem; gap:.75rem; }
   .personGoal { max-width:6.5rem; font-size:.72rem; }
@@ -206,12 +179,12 @@
 }
 
 /* Inside the pane: no fills, shadows or blur of their own */
-.sectionHead, .searchRow, .resultRow, .activeFilters, .tabs, .back {
+.sectionHead, .searchRow, .resultRow, .activeFilters, .tabs {
   background: none; box-shadow: none; backdrop-filter: none; padding-inline: 0;
 }
 
 /* Cards and controls: light tiles on the pane, rounded, no nested blur */
-.card, .ownPanel, .editorPanel, .empty, .skeleton {
+.card, .ownPanel, .empty, .skeleton {
   background: rgb(255 255 255 / 0.55);
   border-radius: 1.25rem;
   box-shadow: none;
@@ -231,7 +204,7 @@
 
 /* Translucent glass surfaces across the teammate finder.
    Select menus stay solid so option lists remain readable over the page. */
-:is(.ownPanel, .card, .empty, .notice, .feedback, .editorPanel, .dialog, .availabilityMenu > div, .personRow) {
+:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog, .personRow) {
   border-color: rgb(255 255 255 / 0.58);
   background: rgb(255 255 255 / 0.48);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
@@ -288,7 +261,7 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:is(.ownPanel, .card, .empty, .notice, .feedback, .editorPanel, .dialog, .availabilityMenu > div, .skeleton, .personRow) {
+:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog, .skeleton, .personRow) {
   border-color: rgb(255 255 255 / 0.6);
   background: rgb(255 255 255 / 0.25);
   box-shadow: none;

@@ -204,7 +204,7 @@ export function DashboardFrame({
         {selection}
         {toggle}
         {sidebar}
-        <div data-panel className="mx-4 mt-6 overflow-hidden rounded-2xl bg-white/80 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
+        <div data-panel className="mx-4 mt-6 overflow-clip rounded-2xl bg-white/80 shadow-lg backdrop-blur-sm md:mx-8 md:mt-0">
           <main data-panel className={`${teamStyles.page} min-w-0`}>
             <div className={teamStyles.container}>{children}</div>
           </main>
