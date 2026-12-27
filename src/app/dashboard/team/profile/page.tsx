@@ -2,13 +2,16 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireTeamAccess } from "@/lib/team/access";
 import { PROFILE_COLUMNS } from "@/lib/team/load-directory";
+import { missingListingFields } from "@/lib/team/listing";
 import { teamProfile, type TeamProfileRow } from "@/lib/team/profiles";
 import { ProfileEditor } from "./ProfileEditor";
 import styles from "../team.module.css";
 
 export const metadata = { title: "Your teammate profile | HackHive 2027" };
 
-export default function ProfilePage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+type Search = Promise<{ returnTo?: string; focus?: string }>;
+
+export default function ProfilePage({ searchParams }: { searchParams: Search }) {
   return (
     <Suspense fallback={<p role="status">Loading your teammate profile…</p>}>
       <ProfileShell searchParams={searchParams} />
@@ -18,7 +21,7 @@ export default function ProfilePage({ searchParams }: { searchParams: Promise<{ 
 
 type TeamAccess = Extract<Awaited<ReturnType<typeof requireTeamAccess>>, { ok: true }>;
 
-async function ProfileShell({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+async function ProfileShell({ searchParams }: { searchParams: Search }) {
   const access = await requireTeamAccess("/dashboard/team/profile");
   if (!access.ok) {
     return (
@@ -30,7 +33,7 @@ async function ProfileShell({ searchParams }: { searchParams: Promise<{ returnTo
   return <Editor access={access} searchParams={searchParams} />;
 }
 
-async function Editor({ access, searchParams }: { access: TeamAccess; searchParams: Promise<{ returnTo?: string }> }) {
+async function Editor({ access, searchParams }: { access: TeamAccess; searchParams: Search }) {
   const [{ data: own, error }, { data: membership, error: membershipError }] = await Promise.all([
     access.session.from("profiles").select(`${PROFILE_COLUMNS},looking_for_team`).eq("id", access.user.id).maybeSingle(),
     access.session.from("team_memberships").select("id").eq("user_id", access.user.id).maybeSingle(),
@@ -46,7 +49,18 @@ async function Editor({ access, searchParams }: { access: TeamAccess; searchPara
       </div>
     );
   }
-  const { returnTo } = await searchParams;
+  const { returnTo, focus } = await searchParams;
   const safeReturn = typeof returnTo === "string" && (returnTo === "/dashboard/team" || returnTo.startsWith("/dashboard/team?")) ? returnTo : "/dashboard/team";
-  return <ProfileEditor own={teamProfile(own as unknown as TeamProfileRow)} listed={own.looking_for_team === true} hasTeam={!!membership} returnTo={safeReturn} />;
+  const row = own as unknown as TeamProfileRow;
+  // teamProfile() shows a blank name as "Hacker"; the editor needs the real value.
+  const profile = { ...teamProfile(row), name: row.full_name?.trim() ?? "" };
+  return (
+    <ProfileEditor
+      own={profile}
+      listed={row.looking_for_team === true && !missingListingFields(row).length}
+      hasTeam={!!membership}
+      returnTo={safeReturn}
+      focus={typeof focus === "string" ? focus : undefined}
+    />
+  );
 }

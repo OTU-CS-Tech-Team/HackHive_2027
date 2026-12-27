@@ -21,7 +21,7 @@ export function TeamHub({ data }: { data: TeamDirectoryData }) {
   ] : [])];
   const returnTo = '/dashboard/team' + (params.toString() ? `?${params.toString()}` : '');
   return <>
-    <ListingControl profile={data.own} listed={data.listed} found={data.found} upgraded={data.upgraded} hasTeam={hasTeam}
+    <ListingControl profile={data.own} listed={data.listed} missing={data.missing} upgraded={data.upgraded} hasTeam={hasTeam}
       hasTeamPost={hasTeamPost}
       editorHref={`/dashboard/team/profile?returnTo=${encodeURIComponent(returnTo)}`} />
     {!data.upgraded && <p className={styles.notice}>Richer profiles and team recruitment are coming soon. You can still browse hackers and manage your listing.</p>}

@@ -17,7 +17,6 @@ export type ProfileFields = {
   linkedin_url: string | null;
   github_url: string | null;
   instagram_url: string | null;
-  slack_url: string | null;
   looking_for_team: boolean | null;
 };
 
@@ -116,7 +115,7 @@ async function loadFull(supabase: SupabaseClient, userId: string): Promise<FullH
     earnedResult,
     teamResult,
   ] = await Promise.all([
-    supabase.from("profiles").select("full_name, avatar_url, school, linkedin_url, github_url, instagram_url, slack_url, looking_for_team").eq("id", userId).single(),
+    supabase.from("profiles").select("full_name, avatar_url, school, linkedin_url, github_url, instagram_url, looking_for_team").eq("id", userId).single(),
     supabase.from("profiles").select("avatar").eq("id", userId).maybeSingle(),
     supabase.from("hardware_items").select("id, name, description, stock, image_url").order("sort_order").order("name"),
     supabase.from("item_requests").select("id, items, created_at, status, reviewed_at, admin_note").eq("user_id", userId).order("queue_number"),

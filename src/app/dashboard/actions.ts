@@ -6,7 +6,6 @@ import { redirect } from "next/navigation";
 import { beeRecord } from "@/lib/avatar";
 import { PASSPORT_HREF } from "@/lib/dashboard-tabs";
 import { createClient } from "@/lib/supabase/server";
-import { parseSlackProfileUrl } from "@/lib/team/profiles";
 
 // The page hides these tabs, but actions can be called directly, so check here too.
 async function requireHubUser() {
@@ -58,7 +57,6 @@ export async function saveProfile(formData: FormData) {
         linkedin_url: webUrl(formData, "linkedin_url"),
         github_url: webUrl(formData, "github_url"),
         instagram_url: webUrl(formData, "instagram_url"),
-        ...(formData.has("slack_url") ? { slack_url: parseSlackProfileUrl(String(formData.get("slack_url") ?? "")) } : {}),
       })
       .eq("id", user.id);
     if (error) return error.message;

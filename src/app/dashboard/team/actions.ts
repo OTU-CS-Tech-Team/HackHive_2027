@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { requireTeamAccess } from '@/lib/team/access';
 import { profileInput, teammateProfileSchema, recruitingInput, recruitingTeamSchema, uuid } from '@/lib/team/schema';
-import { safeSlackProfileUrl, safeWebUrl } from '@/lib/team/profiles';
-import { LISTING_COLUMNS, teammateListingIssue } from '@/lib/team/listing';
+import { safeWebUrl, type ListingField } from '@/lib/team/profiles';
+import { LISTING_COLUMNS, missingListingFields, teammateListingIssue } from '@/lib/team/listing';
 
-export type TeamActionResult = { ok: boolean; message: string };
+export type TeamActionResult = { ok: boolean; message: string; missing?: ListingField[] };
+export type ProfileSaveResult = TeamActionResult & { listed?: boolean };
 function done(message: string): TeamActionResult {
   revalidatePath('/dashboard/team'); revalidatePath('/dashboard/team/profile'); revalidatePath('/dashboard');
   return { ok: true, message };
@@ -26,7 +27,7 @@ export async function setTeamListing(listed: boolean, found = false): Promise<Te
     if (profileError) return failure(profileError);
     if (!profile) return failure(null);
     const issue = teammateListingIssue(profile);
-    if (issue) return { ok: false, message: `${issue} Open Edit profile to finish your card.` };
+    if (issue) return { ok: false, message: `${issue} Open Edit profile to finish your card.`, missing: missingListingFields(profile) };
   }
   const { error } = await access.session.rpc('confirm_teammate_availability', { p_listed: listed, p_found: found });
   if (error?.code === 'PGRST202') {
@@ -34,20 +35,30 @@ export async function setTeamListing(listed: boolean, found = false): Promise<Te
     const legacy = await access.session.from('profiles').update({ looking_for_team: listed }).eq('id', access.user.id).select('id').maybeSingle();
     if (legacy.error || !legacy.data) return failure(legacy.error);
   } else if (error) return failure(error);
-  return done(found ? 'Congrats on finding your team! Your listing is hidden.' : listed ? 'Your availability is confirmed. You are discoverable.' : 'Your profile is hidden from the directory.');
+  return done(found ? 'Congrats on finding your team! Your listing is hidden.' : listed ? "You're visible to other hackers." : "You're hidden from the directory.");
 }
 
-export async function saveTeammateProfile(form: FormData): Promise<TeamActionResult> {
+export async function saveTeammateProfile(form: FormData): Promise<ProfileSaveResult> {
   const access = await requireTeamAccess();
   if (!access.ok) return failure(null);
   const parsed = teammateProfileSchema.safeParse(profileInput(form));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const profile = parsed.data;
+  if (profile.looking_for_team) {
+    // The form has no Slack field, but a link saved earlier is still a valid contact.
+    const { data: stored, error: storedError } = await access.session.from('profiles').select('slack_url').eq('id', access.user.id).maybeSingle();
+    if (storedError || !stored) return failure(storedError);
+    const candidate = { ...profile, slack_url: stored.slack_url };
+    const issue = teammateListingIssue(candidate);
+    if (issue) return { ok: false, message: issue, missing: missingListingFields(candidate) };
+  }
   const { error, data } = await access.session.from('profiles').update({ ...profile,
-    slack_url: safeSlackProfileUrl(profile.slack_url), github_url: safeWebUrl(profile.github_url),
+    github_url: safeWebUrl(profile.github_url),
     linkedin_url: safeWebUrl(profile.linkedin_url), instagram_url: safeWebUrl(profile.instagram_url),
-  }).eq('id', access.user.id).select('id').maybeSingle();
-  return error || !data ? failure(error) : done('Your teammate profile is saved.');
+  }).eq('id', access.user.id).select('id,looking_for_team').maybeSingle();
+  if (error || !data) return failure(error);
+  // A database trigger keeps team members hidden, so report what was actually stored.
+  return { ...done('Your teammate profile is saved.'), listed: data.looking_for_team === true };
 }
 
 export async function updateBookmark(targetId: string, enabled: boolean): Promise<TeamActionResult> {
