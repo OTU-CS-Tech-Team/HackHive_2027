@@ -86,19 +86,6 @@
 .dialogHead { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
 .dialogHead h2 { font-size:1.25rem; font-weight:650; letter-spacing:-.02em; }
 .close { display:grid; place-items:center; min-height:44px; min-width:44px; border:1px solid #ddcba3; border-radius:8px; background:white; color:#785d2c; cursor:pointer; }
-.peopleList { display:flex; flex-direction:column; gap:.55rem; margin:0; padding:0; list-style:none; }
-.peopleList>li { animation:cardEnter .24s ease-out both; }
-.peopleList>li:nth-child(2) { animation-delay:.02s; }
-.peopleList>li:nth-child(3) { animation-delay:.04s; }
-.personRow { display:flex; align-items:center; gap:.9rem; width:100%; min-height:72px; padding:.85rem 1rem; border:1px solid #d9bd7f; border-radius:14px; background:#fff; color:inherit; text-align:left; cursor:pointer; transition:border-color .16s,background .16s; }
-.personRow:hover { border-color:#b98627; background:#fffaf0; }
-.personRow .avatar { width:44px; height:48px; font-size:.85rem; }
-.personMain { min-width:0; flex:1; display:flex; flex-direction:column; gap:.3rem; }
-.personName { font-size:.95rem; font-weight:650; letter-spacing:-.01em; overflow-wrap:anywhere; }
-.personMeta { font-size:.8rem; color:#736652; overflow-wrap:anywhere; }
-.personGoal { flex-shrink:0; max-width:8.5rem; font-size:.78rem; font-weight:600; color:#765113; text-align:right; }
-.personRow .chipGroup { margin-top:.1rem; }
-.personRow .chip { padding:.2rem .45rem; font-size:.7rem; }
 .avatarLarge { width:88px; height:96px; font-size:1.45rem; }
 .detailHead { display:flex; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
 .profileDetail { box-shadow:none; border:0; padding:0; background:transparent; height:auto; }
@@ -131,7 +118,6 @@
 .srOnly { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .skeleton { height:380px; border:1px solid #e3d4b5; border-radius:14px; background:linear-gradient(110deg,#eee6d3 20%,#fdfaf3 40%,#eee6d3 60%); background-size:200% 100%; animation:shimmer 1.4s ease 3; }
 @keyframes shimmer { to { background-position:-200% 0; } }
-@keyframes cardEnter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 @keyframes menuEnter { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:1050px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:700px) {
@@ -160,8 +146,6 @@
   .teamFilters .sort { flex:1; }
   .teamFilters .selectTrigger { width:100%; }
   .dialog { width:100%; max-width:none; max-height:none; height:100dvh; margin:0; padding:1.1rem; border-radius:0; border:0; }
-  .personRow { padding:.75rem .85rem; gap:.75rem; }
-  .personGoal { max-width:6.5rem; font-size:.72rem; }
   .formGrid { grid-template-columns:1fr; }
 }
 @media(max-width:360px) { .tab { font-size:.7rem; } .resultRow .inlineActions { width:100%; justify-content:space-between; } }
@@ -204,7 +188,7 @@
 
 /* Translucent glass surfaces across the teammate finder.
    Select menus stay solid so option lists remain readable over the page. */
-:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog, .personRow) {
+:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog) {
   border-color: rgb(255 255 255 / 0.58);
   background: rgb(255 255 255 / 0.48);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
@@ -261,14 +245,13 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog, .skeleton, .personRow) {
+:is(.ownPanel, .card, .empty, .notice, .feedback, .dialog, .skeleton) {
   border-color: rgb(255 255 255 / 0.6);
   background: rgb(255 255 255 / 0.25);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.personRow:hover { background: rgb(255 255 255 / 0.4); }
 .profileDetail { border:0; background:transparent; }
 :is(.search, .selectTrigger, .form input:not([type=checkbox]), .form textarea, .textarea, .choice, .close) {
   border-color: rgb(255 255 255 / 0.6);
@@ -308,3 +291,10 @@
 }
 .avatar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .avatar[data-tone='1'], .avatar[data-tone='2'] { opacity: 0.82; }
+
+/* Dialogs sit over cards and forms, so they need a solid surface to stay readable. */
+.dialog { border-color: rgb(107 86 48 / 0.5); background: #fffdf8; }
+.dialog :is(.selectTrigger, .form input:not([type=checkbox]), .form textarea, .close, .choice:not(:has(input:checked))) { border-color: #6b5630; background: #fff; }
+.dialog .choice:has(input:checked) { border-color: #6b5630; background: #ffe9ae; }
+.dialog .primary { background: #302719; }
+.dialog .primary:hover { background: #211a10; }

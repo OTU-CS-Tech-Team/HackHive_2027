@@ -16,20 +16,6 @@ export function Avatar({ profile, large = false }: { profile: TeamProfile; large
     : <span className={`${styles.avatar} ${large ? styles.avatarLarge : ''}`} data-tone={tone} aria-hidden="true">{profile.name.split(' ').slice(0, 2).map(word => Array.from(word)[0]).join('')}</span>;
 }
 
-export function ProfileRow({ profile, onOpen }: { profile: TeamProfile; onOpen: () => void }) {
-  const experience = experienceLabel(profile.experience);
-  const meta = [profile.school || null, experience].filter(Boolean).join(' · ');
-  return <button type="button" className={styles.personRow} onClick={onOpen}>
-    <Avatar profile={profile} />
-    <div className={styles.personMain}>
-      <span className={styles.personName}>{profile.name}</span>
-      <span className={styles.personMeta}>{meta || 'School not added'}</span>
-      {!!profile.roles.length && <div className={styles.chipGroup}>{profile.roles.map(role => <span className={`${styles.chip} ${styles.role}`} key={role}>{role}</span>)}</div>}
-    </div>
-    {profile.goal && <span className={styles.personGoal}>{TEAM_GOALS[profile.goal]}</span>}
-  </button>;
-}
-
 export function ProfileCard({ profile, saved = false, reasons = [], preview = false, disabled = false, onSave }: {
   profile: TeamProfile; saved?: boolean; reasons?: string[]; preview?: boolean; disabled?: boolean;
   onSave?: () => void;
