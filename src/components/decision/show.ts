@@ -71,13 +71,11 @@ export const FIREWORKS = 15;
 /** Where on its path the sleigh lets go of the present. */
 export const DROP_AT = (DROP - SLEIGH_IN) / SLEIGH_TIME;
 
-export const TIMELINE_ID = "decision-reveal";
-
 export function createTimeline(
   show: Show,
   { decision, onWait, onLetter, onUpdate }: { decision: Decision; onWait?: () => void; onLetter?: () => void; onUpdate?: () => void },
 ) {
-  const tl = gsap.timeline({ id: TIMELINE_ID, paused: true, onUpdate });
+  const tl = gsap.timeline({ paused: true, onUpdate });
 
   // Arrival.
   tl.to(show, { snow: 1, duration: 1.6, ease: "none" }, 0);
