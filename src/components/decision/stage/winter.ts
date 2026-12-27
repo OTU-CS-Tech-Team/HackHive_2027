@@ -16,8 +16,8 @@ import type { Show } from "../show";
 import { TAU, paint, prop, seeded, type Kit } from "./toon";
 import { pointsMaterial } from "./points";
 
-// The night the present lands in: sky, stars, hills, pines, a pool of warm
-// light on the snow, and the snow itself.
+// The night the present lands in: sky, stars, hills, pines, and the
+// falling snow.
 
 const SNOW_BOX = { x: 26, y: 13, z: 20 };
 
@@ -49,19 +49,15 @@ function createGround() {
   const ground = new Mesh(
     new CircleGeometry(40, 64).rotateX(-Math.PI / 2),
     new ShaderMaterial({
-      uniforms: { uShadow: { value: 0 }, uGlow: { value: 0 } },
+      uniforms: { uShadow: { value: 0 } },
       vertexShader: /* glsl */ `
         varying vec2 vP;
         void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uShadow, uGlow; varying vec2 vP;
+        uniform float uShadow; varying vec2 vP;
         void main() {
           float d = length(vP * vec2(1.0, 1.15));
           vec3 c = mix(vec3(0.090, 0.165, 0.40), vec3(0.040, 0.080, 0.23), smoothstep(3.0, 20.0, d));
-          // Three flat steps of lamplight, like the toon shading.
-          float pool = (1.0 - smoothstep(3.55, 3.7, d)) * 0.34 + (1.0 - smoothstep(2.65, 2.78, d)) * 0.33 + (1.0 - smoothstep(1.85, 1.96, d)) * 0.33;
-          c = mix(c, vec3(0.95, 0.66, 0.34), pool * 0.68);
-          c += vec3(0.34, 0.19, 0.05) * uGlow * (1.0 - smoothstep(1.0, 4.5, d));
           float s = length(vP - vec2(0.14, 0.0)) ;
           c = mix(c, vec3(0.07, 0.10, 0.22), uShadow * 0.75 * (1.0 - smoothstep(0.9, 1.42, s)));
           gl_FragColor = vec4(c, 1.0);
@@ -72,12 +68,42 @@ function createGround() {
   return ground;
 }
 
+const PINE_SIDES = 9;
+
+/**
+ * Snow lying on a cone `r` wide and `h` tall, centred at `y`: a thick shell
+ * from `from` to `to` of the way down its slope, with scalloped edges.
+ */
+function snowOn(r: number, h: number, y: number, from: number, to: number, wave: number) {
+  const geo = new CylinderGeometry(1, 1, 1, PINE_SIDES * 6, 3, true);
+  const at = geo.attributes.position;
+  const thick = 0.045;
+  for (let i = 0; i < at.count; i++) {
+    const turn = Math.atan2(at.getX(i), at.getZ(i));
+    const row = Math.round((0.5 - at.getY(i)) * 3);
+    // The cone has flat sides, so follow them.
+    const side = TAU / PINE_SIDES;
+    const flat = Math.cos(side / 2) / Math.cos((((turn % side) + side) % side) - side / 2);
+    const top = from && from + wave * Math.abs(Math.sin(turn * 3.5 + 1));
+    const bottom = to - wave * Math.abs(Math.sin(turn * 4.5));
+    // Out of the slope, along it, and back in.
+    const down = [top, top + 0.05, bottom - 0.02, bottom][row];
+    const out = row === 1 || row === 2 ? thick : -0.01;
+    const radius = Math.max(0, r * down * flat + out);
+    at.setXYZ(i, Math.sin(turn) * radius, y + h / 2 - h * down + (row === 0 && !from ? thick * 2 : out), Math.cos(turn) * radius);
+  }
+  geo.computeVertexNormals();
+  return paint(geo, "#d3e0f8");
+}
+
 function pine(x: number, z: number, scale: number, turn: number) {
   const pieces = [paint(new CylinderGeometry(0.12, 0.16, 0.5, 8).translate(0, 0.25, 0), "#4a3540")];
-  [[0.95, 1.15, 0.95], [0.75, 1, 1.6], [0.52, 0.85, 2.2]].forEach(([r, h, y]) => {
-    pieces.push(paint(new ConeGeometry(r, h, 9).translate(0, y, 0), "#17474f"));
-    // Snow on each tier: the top of the same cone, a hair fatter.
-    pieces.push(paint(new ConeGeometry(r * 0.56, h * 0.52, 9).translate(0, y + h * 0.27, 0), "#aec4ec"));
+  [[0.95, 1.15, 0.95], [0.75, 1, 1.6], [0.52, 0.85, 2.2]].forEach(([r, h, y], tier) => {
+    pieces.push(paint(new ConeGeometry(r, h, PINE_SIDES).translate(0, y, 0), "#17474f"));
+    // Snow lies where it can land: on the branch ends, clear of the tier
+    // above, and over the tip.
+    pieces.push(snowOn(r, h, y, 0.76, 1.02, 0.07));
+    if (tier === 2) pieces.push(snowOn(r, h, y, 0, 0.5, 0.14));
   });
   return pieces.map((geo) => geo.rotateY(turn).scale(scale, scale, scale).translate(x, 0, z));
 }
@@ -242,7 +268,6 @@ export function createWinter(kit: Kit, low: boolean) {
       puff.visible = show.puff > 0 && show.puff < 1;
       const g = (ground.material as ShaderMaterial).uniforms;
       g.uShadow.value = show.drop > 0 ? Math.max(0, 1 - height / 4) ** 2 : 0;
-      g.uGlow.value = show.glow;
     },
   };
 }
