@@ -184,10 +184,9 @@ export function DashboardBackgroundSelection({ tab, surface, requestKey }: Selec
   useLayoutEffect(() => {
     const beeTab = tab === "bee";
     document.body.toggleAttribute("data-dashboard-bee", beeTab);
-    // Sky glass matches waterfall-top only. Toggle in the same layout pass as the
-    // backdrop so tab switches never flash the frosted strip over a dark scene.
-    const skyNav = surface === "dashboard" && tab === "schedule";
-    document.documentElement.setAttribute("data-nav-sky", skyNav ? "on" : "off");
+    // Keep sky glass enabled across every dashboard tab/surface. Toggle in the
+    // same layout pass as the backdrop so tab switches never flash a frosted strip.
+    document.documentElement.setAttribute("data-nav-sky", "on");
     // Hide the passport from the very first client paint on this tab, so it
     // doesn't flash before the sunflower scene has mounted.
     if (surface === "dashboard" && tab === "passport" && sunflowerBridge.getPhase() === "off") {
