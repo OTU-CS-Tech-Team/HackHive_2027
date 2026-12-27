@@ -72,7 +72,7 @@ Profiles include skills, roles, interests, project ideas, experience, goals, and
 a contact link. `/dashboard/team/profile` provides a focused editor and live
 preview. Search and URL filters cover all authorized rows, including directories
 larger than the API row limit. Suggested results explain complementary roles or
-shared interests. Nine cards load initially, with a load-more control. Saved
+shared interests. Hackers show as a card grid, twelve at first, with a load-more control. Saved
 profiles are private to their owner.
 
 Hacker cards link to one main contact in a new tab: LinkedIn, GitHub, or

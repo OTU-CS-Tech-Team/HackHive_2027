@@ -1,0 +1,24 @@
+/* Four across on desktop, two on phones. Rows share a height so the roles line up. */
+.list { display:grid; grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); gap:16px; margin:0; padding:0; list-style:none; }
+.card { display:flex; flex-direction:column; align-items:center; width:100%; height:100%; padding:24px 18px 20px; border:1px solid rgb(107 86 48 / .35); border-radius:18px; background:rgb(255 255 255 / .72); color:#29251c; text-align:center; cursor:pointer; transition:background .16s,border-color .16s; }
+.card:hover { border-color:#6b5630; background:#fffdf8; }
+/* The hub fades some initials; keep them solid here. */
+.list .card > [data-tone] { opacity:1; }
+.list .card > [data-tone="1"] { background:#ece5d6; }
+.list .card > [data-tone="2"] { background:#f5eacb; }
+.name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:14px; font-size:17px; font-weight:650; line-height:1.3; letter-spacing:-.01em; overflow-wrap:anywhere; }
+.school { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:4px; font-size:13px; line-height:1.4; color:#574f41; overflow-wrap:anywhere; }
+.about { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; margin:14px 0 16px; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+.roles { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; margin-top:auto; }
+.role { padding:3px 10px; border-radius:999px; background:#ffe9ae; color:#4a3510; font-size:12px; font-weight:600; line-height:1.5; }
+.more { font-size:12px; font-weight:600; color:#574f41; }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+@media(max-width:700px) {
+  .list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .card { padding:18px 10px 14px; border-radius:16px; }
+  .name { font-size:15px; }
+  .school { font-size:12px; }
+  .about { font-size:13px; margin:10px 0 12px; }
+  .role { padding:2px 8px; font-size:11px; }
+}
+@media(max-width:320px) { .list { grid-template-columns:1fr; } }
