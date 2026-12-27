@@ -227,6 +227,8 @@ export default function DecisionOverlay({ decision, firstName, card, onOpened, o
       .timeline({ onComplete: () => calls.current.onClose() })
       .to(element.lastElementChild, { opacity: 0, duration: 0.2 }, 0)
       .to(words, { scrollTop: 0, duration: 0.3 }, 0)
+      // Back to the card's type size, in step with the box.
+      .to(element, { "--zoom": 1, duration: 0.75, ease: "power3.inOut" }, 0)
       .to(backdrop.current, { opacity: 0, duration: 0.65, ease: "power1.inOut" }, 0.1)
       .to(element, { left: to.left, top: to.top, width: to.width, height: to.height, boxShadow: "0 1px 3px rgb(0 0 0 / 0.1)", duration: 0.75, ease: "power3.inOut" }, 0)
       .to(element, { opacity: 0, duration: 0.25, ease: "none" }, 0.75);
