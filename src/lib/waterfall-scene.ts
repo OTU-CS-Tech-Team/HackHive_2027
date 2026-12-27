@@ -85,6 +85,17 @@ function makeNoise(rng: RNG): (x: number) => number {
   return (x: number) => waves.reduce((s, w) => s + Math.sin(x * w.f + w.p) * w.a, 0) / norm;
 }
 
+// Broad, gently rolling contour for features whose silhouette should stay smooth.
+function makeBroadNoise(rng: RNG): (x: number) => number {
+  const waves = [
+    { f: (0.55 + rng() * 0.25) * TAU, p: rng() * TAU, a: 1 },
+    { f: (1.1 + rng() * 0.25) * TAU, p: rng() * TAU, a: 0.55 },
+    { f: (1.6 + rng() * 0.3) * TAU, p: rng() * TAU, a: 0.28 },
+  ];
+  const norm = waves.reduce((s, w) => s + w.a, 0);
+  return (x: number) => waves.reduce((s, w) => s + Math.sin(x * w.f + w.p) * w.a, 0) / norm;
+}
+
 // Smooth 2D noise (for sunlit / shaded patches on the hills).
 function makeNoise2D(rng: RNG): (x: number, y: number) => number {
   const a = 4 + rng() * 3, b = 5 + rng() * 3, c = 6 + rng() * 3, d = 3 + rng() * 3;
@@ -341,7 +352,7 @@ export class WaterfallScene {
 
     // Independent noise curves so each feature varies on its own.
     const nFallL = makeNoise(rng), nFallR = makeNoise(rng);
-    const nCliff = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeNoise(rng);
+    const nCliff = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeBroadNoise(rng);
     const nM1 = makeNoise(rng), nM2 = makeNoise(rng);
     const nHA = makeNoise(rng), nHB = makeNoise(rng);
     const nLight = makeNoise2D(rng);
@@ -360,7 +371,7 @@ export class WaterfallScene {
     // along it and tips over the edge. (The single-screen view keeps the old look.)
     const plateau = 0.3 * V;
     this.fallTop = plateau + 0.05 * V;
-    this.plateauY = (x) => plateau + nTop(x / W) * 0.02 * V;
+    this.plateauY = (x) => plateau + nTop(x / W) * 0.008 * V;
     // The cliff to the right of the fall slants down and outward (like the art).
     this.cliffRight = (y) => wfCx + wfW * 0.5 + W * (0.13 + 0.2 * clamp(y / H, 0, 1.2)) + nCliff(y / H) * W * 0.035;
     this.cliffBottom = (x) => poolY + 0.03 * V + nCliffB(x / W) * 0.02 * V;
@@ -443,8 +454,17 @@ export class WaterfallScene {
 
     // Cliff: a jittered triangle mesh of slate with warm, sunlit facets.
     const cliffMaxX = Math.min(W, this.cliffRight(H) + 60 * u);
-    this.faceMesh(b, rng, 0, 0, cliffMaxX, poolY + 0.1 * V, 54 * u,
-      (x, y) => x < this.cliffRight(y) && y < this.cliffBottom(x) && y > this.plateauY(x),
+    b.save();
+    b.beginPath();
+    b.moveTo(0, this.plateauY(0));
+    for (let x = 0; x < cliffMaxX; x += Math.max(8, 38 * u * 0.25)) b.lineTo(x, this.plateauY(x));
+    b.lineTo(cliffMaxX, this.plateauY(cliffMaxX));
+    b.lineTo(cliffMaxX, poolY + 0.1 * V);
+    b.lineTo(0, poolY + 0.1 * V);
+    b.closePath();
+    b.clip();
+    this.faceMesh(b, rng, 0, 0, cliffMaxX, poolY + 0.1 * V, 38 * u,
+      (x, y) => x < this.cliffRight(y) && y < this.cliffBottom(x) && y > this.plateauY(x) - 38 * u,
       (x, y) => {
         // all random draws first, so the sequence is the same whichever branch is used
         const r = rng();
@@ -457,6 +477,7 @@ export class WaterfallScene {
         else if (r < 0.18) col = mix(col, ROCK.mid, 0.4);
         return css(shade(col, 0.85 + 0.3 * sh));
       });
+    b.restore();
 
     // Rocks: ledges down the right cliff edge, scattered boulders, and landing
     // rocks where each thin stream hits the cliff.
@@ -478,22 +499,49 @@ export class WaterfallScene {
     }
     rocks.sort((p, q) => p.y - q.y);
 
-    // A few small trees growing on cliff ledges (left of the fall).
+    // Deliberately attempt a tree in the left rock/cliff-face area and one
+    // in the grass on the right bank. Random placement below remains additive.
     this.trees = [];
-    for (const r of rocks) {
-      if (r.moss && r.w > 90 * u && r.x < this.fallLeft(r.y) - 20 * u && rng() < 0.3) {
-        this.trees.push(this.makeTree(rng, r.x, r.y - r.h * 0.4, r.w * 0.95));
+    const leftRockCandidates = rocks
+      .filter((r) => r.moss && r.w > 90 * u && r.x < this.fallLeft(r.y) - 20 * u)
+      .sort((a, b) => a.y - b.y);
+    const leftRock = leftRockCandidates[Math.floor(rng() * Math.min(3, leftRockCandidates.length))];
+    if (leftRock) {
+      const ty = leftRock.y - leftRock.h * 0.4;
+      if (!this.inWater(leftRock.x, ty, 20 * u)) this.trees.push(this.makeTree(rng, leftRock.x, ty, leftRock.w * 0.95));
+    } else {
+      const leftLo = 30 * u;
+      const leftHi = this.fallLeft(this.fallTop) - 60 * u;
+      if (leftHi > leftLo) {
+        const x = between(rng, leftLo, leftHi);
+        this.trees.push(this.makeTree(rng, x, this.plateauY(x) + 0.004 * V, between(rng, 55, 95) * u));
       }
     }
-    // Trees up on the clifftop, either side of the river.
+
+    const rightLo = this.fallRight(this.fallTop) + 55 * u;
+    const rightHi = this.cliffRight(this.fallTop) - 50 * u;
+    if (rightHi > rightLo) {
+      const x = between(rng, rightLo, rightHi);
+      const h = between(rng, 55, 95) * u;
+      const ty = this.plateauY(x) + 0.004 * V;
+      if (!this.inWater(x, ty, Math.max(6 * u, h * 0.1))) this.trees.push(this.makeTree(rng, x, ty, h));
+    }
+
+    // Additional trees up on the clifftop.
     const nPlateau = clamp(Math.round(W / 450), 2, 6);
     for (let i = 0; i < nPlateau; i++) {
       const left = i % 2 === 0;
-      const lo = left ? 30 * u : 30 * u;
+      const lo = 30 * u;
       const hi = left ? this.fallLeft(this.fallTop) - 60 * u : this.cliffRight(this.fallTop) - 40 * u;
-      const x = between(rng, lo, Math.max(lo, hi));
       if (hi <= lo) continue;
-      this.trees.push(this.makeTree(rng, x, this.plateauY(x) + 0.05 * V, between(rng, 55, 95) * u));
+      const x = between(rng, lo, Math.max(lo, hi));
+      const h = between(rng, 55, 95) * u;
+      const pad = Math.max(6 * u, h * 0.1); // about a trunk's width plus a little
+      const hwRiver = 0.03 * V;
+      // the river fills the grassy strip, so try behind it (on the skyline), then in front of it
+      const ty = [this.plateauY(x) + 0.004 * V, this.fallTop + hwRiver + pad + 2 * u].find((cy) => !this.inWater(x, cy, pad));
+      const tree = this.makeTree(rng, x, ty ?? 0, h); // always built, so the random sequence stays identical
+      if (ty !== undefined) this.trees.push(tree);
     }
     for (const r of rocks) this.drawRock(b, r);
 
@@ -614,7 +662,7 @@ export class WaterfallScene {
       const y = between(rng, H * 0.3, poolY + 0.22 * V);
       if (x < this.cliffRight(y) + 40 * u) continue;
       if (y < this.ridgeB(x) + 10 * u) continue;
-      if (this.inStream(x, y, 30 * u)) continue;
+     if (this.inWater(x, y, 30 * u)) continue; 
       const d = clamp((y - H * 0.3) / (poolY + 0.22 * V - H * 0.3), 0, 1);
       const h = lerp(60, 135, d) * u * between(rng, 0.85, 1.15);
       if (this.trees.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.6) < (t.h + h) * 0.28)) continue;
@@ -764,6 +812,25 @@ export class WaterfallScene {
     c.closePath();
   }
 
+  /** True when something standing at (x, y) would be in the water: pool and stream, the main fall and its splash, the clifftop river, or a thin stream. */
+  private inWater(x: number, y: number, pad: number): boolean {
+    const u = this.u;
+    if (this.inStream(x, y, pad)) return true; // pool + stream
+
+    // the main fall, from the clifftop down to the pool
+    if (y > this.fallTop - pad && y < this.fallEnd + pad && x > this.fallLeft(y) - pad && x < this.fallRight(y) + pad) return true;
+    // the splash and mist where it lands
+    if (Math.hypot(x - this.wfCx, (y - this.fallEnd) * 2) < this.wfW * 0.9 + pad) return true;
+
+    // the clifftop river (a band centred on fallTop that runs from the left edge to the fall)
+    if (Math.abs(y - this.fallTop) < 0.03 * this.vh + pad && x < this.fallRight(this.fallTop) + pad) return true;
+
+    // the thin streams down the cliff (the 4u covers their wobble)
+    for (const s of this.streamlets) {
+      if (y > s.y0 - pad && y < s.y1 + pad && Math.abs(x - s.x) < s.w / 2 + 4 * u + pad) return true;
+    }
+    return false;
+  }
   // =========================================================================
   // Static painting helpers
   // =========================================================================
