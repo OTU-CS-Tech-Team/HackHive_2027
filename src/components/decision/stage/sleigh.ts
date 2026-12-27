@@ -16,6 +16,7 @@ import {
   Shape,
   ShapeGeometry,
   SphereGeometry,
+  TorusGeometry,
   TubeGeometry,
   Vector3,
   type Object3D,
@@ -25,11 +26,19 @@ import { DROP_AT } from "../show";
 import { along, CREAM, HONEY, INK, SKY, TAU, paint, prop, seeded, smooth, type Kit } from "./toon";
 import { pointsMaterial } from "./points";
 
-// A sleigh pulled by three bees, nose to tail along one curve. It flies left
-// to right, so everything here is built facing +x.
+// A sleigh pulled by three bees side by side, each on its own rope. It flies
+// left to right, so everything here is built facing +x.
 
-const BEES = 3;
-const GAP = 1.35;
+// Where each bee flies: how far ahead of the sleigh, how high, and how far
+// across toward us. We see them from the side, so the far one flies higher and
+// the near one lower, or they'd hide each other. `hitch` is where its rope is
+// tied across the sleigh's front.
+const TEAM = [
+  { ahead: 2.75, up: 0.95, across: -0.75, hitch: -0.4 },
+  { ahead: 3.45, up: 0.32, across: 0, hitch: 0 },
+  { ahead: 3.4, up: -0.32, across: 0.75, hitch: 0.4 },
+];
+const HITCH = new Vector3(0.98, 0.42, 0);
 
 function sleighShape() {
   const s = new Shape();
@@ -76,6 +85,8 @@ function createBee(kit: Kit) {
       paint(stripe(1.25, 1.62), INK),
       paint(stripe(1.98, 2.36), INK),
       paint(new SphereGeometry(0.27, 24, 18).translate(0.36, 0.08, 0), HONEY),
+      // The harness its rope is tied to.
+      paint(new TorusGeometry(0.29, 0.04, 8, 28).rotateY(Math.PI / 2).translate(0.09, 0.02, 0), "#d8433f"),
       // The avatar bee's dark visor and lit eyes.
       paint(new SphereGeometry(0.2, 20, 14).scale(0.55, 0.85, 1.1).translate(0.52, 0.09, 0), "#16161b"),
       paint(eye(0.075), CREAM),
@@ -101,13 +112,15 @@ export function createTeam(kit: Kit, low: boolean) {
   const root = new Group();
   const sleigh = createSleigh(kit);
   root.add(sleigh);
-  const bees = Array.from({ length: BEES }, () => createBee(kit));
+  const bees = TEAM.map(() => createBee(kit));
   bees.forEach(({ bee }) => root.add(bee));
 
-  const reins = bees.map(() => {
-    const rein = new Mesh(new CylinderGeometry(0.022, 0.022, 1, 6), new MeshBasicMaterial({ color: "#ffe3a0" }));
-    root.add(rein);
-    return rein;
+  const ropes = bees.map(() => {
+    const rope = new Mesh(new CylinderGeometry(0.03, 0.03, 1, 8), new MeshBasicMaterial({ color: "#ffe3a0" }));
+    // Its ink line, thickened only sideways: the rope is stretched to length.
+    rope.add(new Mesh(new CylinderGeometry(0.05, 0.05, 1, 8), kit.ink));
+    root.add(rope);
+    return rope;
   });
 
   // Gold dust shaken off behind.
@@ -127,7 +140,7 @@ export function createTeam(kit: Kit, low: boolean) {
   let curve = new CatmullRomCurve3([new Vector3(), new Vector3(1, 0, 0)]);
   let length = 1;
   const release = new Vector3();
-  const [a, b, dir] = [new Vector3(), new Vector3(), new Vector3()];
+  const [a, dir] = [new Vector3(), new Vector3()];
 
   // Places something on the path, nose along it, and says where its harness is.
   const place = (object: Object3D, t: number, lift: number) => {
@@ -166,18 +179,18 @@ export function createTeam(kit: Kit, low: boolean) {
       this.seat.copy(sleigh.position);
       this.seat.y += 0.42;
 
-      a.copy(sleigh.position);
-      a.y += 0.3;
       bees.forEach(({ bee, wings }, i) => {
-        place(bee, show.sleigh + (GAP * (i + 1) + 0.35) / length, 0.25 + Math.sin(time * 5 - i * 1.3) * 0.09);
+        const { ahead, up, across, hitch } = TEAM[i];
+        place(bee, show.sleigh + ahead / length, up + Math.sin(time * 5 - i * 1.3) * 0.07);
+        bee.position.add(dir.set(0, 0, across).applyQuaternion(sleigh.quaternion));
         wings.forEach((w, j) => (w.rotation.x = (j ? -1 : 1) * (0.55 + Math.sin(time * 46 + i) * 0.6)));
-        b.copy(bee.position);
-        dir.copy(b).sub(a);
-        const rein = reins[i];
-        rein.position.copy(a).addScaledVector(dir, 0.5);
-        rein.scale.y = Math.max(0.001, dir.length());
-        rein.quaternion.setFromUnitVectors(UP, dir.normalize());
-        a.copy(b);
+        // Taut from the sleigh's front to the harness.
+        a.copy(HITCH).setZ(hitch).applyQuaternion(sleigh.quaternion).add(sleigh.position);
+        dir.copy(bee.position).sub(a);
+        const rope = ropes[i];
+        rope.position.copy(a).addScaledVector(dir, 0.5);
+        rope.scale.y = Math.max(0.001, dir.length());
+        rope.quaternion.setFromUnitVectors(UP, dir.normalize());
       });
 
       seeds.forEach(([age, x, z, r], i) => {
