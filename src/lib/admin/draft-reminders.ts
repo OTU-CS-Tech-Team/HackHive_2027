@@ -84,12 +84,25 @@ export function applicationsAreClosed({
 export function isRetryableSendError(error: { message?: string | null; name?: string | null; statusCode?: number | null }): boolean {
   const name = (error.name ?? "").toLowerCase();
   const message = (error.message ?? "").toLowerCase();
+  const status = error.statusCode ?? null;
+  // Quota/rate-limit, 5xx, missing config, and transport errors are transient: leave
+  // the row pending. Bounce/validation-style failures are terminal.
+  if (status === 429 || (status !== null && status >= 500)) return true;
+  if (status === null && (message.includes("fetch") || message.includes("network") || message.includes("timeout") || message.includes("econn"))) {
+    return true;
+  }
   return (
-    error.statusCode === 429 ||
     name === "daily_quota_exceeded" ||
     name === "rate_limit_exceeded" ||
+    name === "monthly_quota_exceeded" ||
+    name === "internal_server_error" ||
+    name === "application_error" ||
+    name === "missing_api_key" ||
     message.includes("daily_quota_exceeded") ||
     message.includes("rate_limit_exceeded") ||
-    message.includes("429")
+    message.includes("429") ||
+    message.includes("resend_api_key is not set") ||
+    message.includes("next_public_site_url is not set") ||
+    message.includes("failed to send email")
   );
 }

@@ -6,9 +6,9 @@ import { after } from "next/server";
 import { firstNameOf, sendItemRequestReviewedEmail } from "@/lib/email";
 import { EVENT_DATE_LABEL, isFullyWithinEventWindow } from "@/lib/event-dates";
 import { formatDateTime, fromLocalInput } from "@/lib/time";
-import { cooldownAnchor, nextReminderAt, remainingDailyBudget, utcDayStartIso } from "@/lib/admin/draft-reminders";
+import { DRAFT_REMINDER_DAILY_LIMIT, nextReminderAt, utcDayStartIso } from "@/lib/admin/draft-reminders";
 import { processDraftReminderBatch } from "@/lib/admin/draft-reminder-queue";
-import { draftReminderStore, loadLatestReminderSentAt } from "@/lib/admin/draft-reminder-store";
+import { draftReminderStore } from "@/lib/admin/draft-reminder-store";
 import { hiveDeps } from "@/lib/hive/openai";
 import { roleDriveFileIds, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
@@ -168,88 +168,71 @@ export type ReminderCancelResult = { ok: true; cancelled: number } | { ok: false
 // remaining UTC-day budget, and leaves the rest pending for the daily cron.
 // Blocked while a prior run still has pending rows, or while the 24h cooldown
 // after the latest start/send is active.
+type StartReminderCode = "ok" | "pending" | "cooldown" | "budget" | "empty";
+
+type StartReminderRow = {
+  ok: boolean;
+  code: StartReminderCode;
+  run_id: string | null;
+  queued: number;
+  last_at: string | null;
+  pending: number;
+  sent_today: number;
+};
+
+function firstRpcRow<T>(data: T | T[] | null | undefined): T | null {
+  if (!data) return null;
+  return Array.isArray(data) ? (data[0] ?? null) : data;
+}
+
 export async function startDraftReminderRun(): Promise<ReminderRunResult> {
   const supabase = await requireAdmin();
   const store = draftReminderStore(supabase);
 
-  let pendingExisting = 0;
-  try {
-    pendingExisting = await store.countPending();
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : "Couldn't check the reminder queue." };
-  }
-  if (pendingExisting > 0) {
-    return {
-      ok: false,
-      message: `A reminder run still has ${pendingExisting} email${pendingExisting === 1 ? "" : "s"} queued for later days. Cancel it first, or wait for the daily send to finish.`,
-    };
-  }
+  const { data, error } = await supabase.rpc("start_draft_reminder_run");
+  if (error) return { ok: false, message: error.message };
+  const started = firstRpcRow<StartReminderRow>(data);
+  if (!started) return { ok: false, message: "Couldn't start the reminder run." };
 
-  const { data: last, error: lastError } = await supabase
-    .from("draft_reminder_runs")
-    .select("started_at")
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (lastError) return { ok: false, message: lastError.message };
-
-  let lastSentAt: string | null = null;
-  try {
-    lastSentAt = await loadLatestReminderSentAt(supabase);
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : "Couldn't check recent reminder sends." };
-  }
-
-  const anchor = cooldownAnchor(last?.started_at, lastSentAt);
-  const next = nextReminderAt(anchor);
-  if (next && next > Date.now()) {
-    return {
-      ok: false,
-      message: `A reminder already went out on ${formatDateTime(anchor!)}. The next one can go out on ${formatDateTime(new Date(next).toISOString())}.`,
-    };
-  }
-
-  let sentToday = 0;
-  try {
-    sentToday = await store.countSentSince(utcDayStartIso());
-  } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : "Couldn't check today's reminder budget." };
-  }
-  const budget = remainingDailyBudget(sentToday);
-  if (budget < 1) {
-    return {
-      ok: false,
-      message: `Today's draft-reminder budget is already used (${sentToday} sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
-    };
+  if (!started.ok) {
+    switch (started.code) {
+      case "pending":
+        return {
+          ok: false,
+          message: `A reminder run still has ${started.pending} email${started.pending === 1 ? "" : "s"} queued for later days. Cancel it first, or wait for the daily send to finish.`,
+        };
+      case "cooldown": {
+        const next = nextReminderAt(started.last_at);
+        return {
+          ok: false,
+          message: `A reminder already went out on ${formatDateTime(started.last_at!)}. The next one can go out on ${formatDateTime(new Date(next!).toISOString())}.`,
+        };
+      }
+      case "budget":
+        return {
+          ok: false,
+          message: `Today's draft-reminder budget is already used (${started.sent_today} sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
+        };
+      case "empty":
+        return { ok: false, message: "Nothing to send." };
+      case "ok":
+        return { ok: false, message: "Couldn't start the reminder run." };
+      default: {
+        const _exhaustive: never = started.code;
+        void _exhaustive;
+        return { ok: false, message: "Couldn't start the reminder run." };
+      }
+    }
   }
 
-  const { data: drafts, error: draftsError } = await supabase.from("applications").select("id").eq("status", "draft");
-  if (draftsError) return { ok: false, message: draftsError.message };
-  const draftIds = (drafts ?? []).map((row) => row.id as string);
-  if (!draftIds.length) return { ok: false, message: "Nothing to send." };
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: run, error: runError } = await supabase
-    .from("draft_reminder_runs")
-    .insert({ recipients: draftIds.length, sent_by: user!.id })
-    .select("id")
-    .single();
-  if (runError) return { ok: false, message: runError.message };
-
-  const { error: queueError } = await supabase.from("draft_reminder_queue").insert(
-    draftIds.map((application_id) => ({ run_id: run.id, application_id })),
-  );
-  if (queueError) {
-    return { ok: false, message: `Queued the run, but couldn't snapshot drafts: ${queueError.message}` };
-  }
+  const queued = started.queued;
+  const runId = started.run_id!;
 
   let batch: Awaited<ReturnType<typeof processDraftReminderBatch>>;
   try {
-    batch = await processDraftReminderBatch(store, { limit: budget });
+    batch = await processDraftReminderBatch(store, { limit: DRAFT_REMINDER_DAILY_LIMIT });
   } catch (error) {
-    let pending = draftIds.length;
+    let pending = queued;
     try {
       pending = await store.countPending();
     } catch {
@@ -258,8 +241,8 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
     revalidatePath("/admin/applicants");
     return {
       ok: false,
-      message: `Queued ${draftIds.length} drafts, but today's send failed partway: ${error instanceof Error ? error.message : "unknown error"}. Check how many went out above, and leave the rest for the daily cron.`,
-      queued: draftIds.length,
+      message: `Queued ${queued} drafts, but today's send failed partway: ${error instanceof Error ? error.message : "unknown error"}. Check how many went out above, and leave the rest for the daily cron.`,
+      queued,
       pending,
     };
   }
@@ -268,17 +251,17 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
   try {
     pending = await store.countPending();
   } catch {
-    pending = Math.max(0, draftIds.length - batch.sent - batch.skipped - batch.failed.length);
+    pending = Math.max(0, queued - batch.sent - batch.skipped - batch.failed.length);
   }
   revalidatePath("/admin/applicants");
   return {
     ok: true,
-    runId: run.id,
-    queued: draftIds.length,
+    runId,
+    queued,
     sent: batch.sent,
     skipped: batch.skipped,
     pending,
-    failed: batch.failed.map(({ email, error }) => ({ email, error })),
+    failed: batch.failed.map(({ email, error: sendError }) => ({ email, error: sendError })),
   };
 }
 

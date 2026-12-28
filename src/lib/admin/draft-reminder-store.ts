@@ -65,13 +65,15 @@ export function draftReminderStore(supabase: DraftReminderSupabase): DraftRemind
     },
 
     async markQueueRow(id, update) {
-      // Only the active worker's pending claim can finalize the row. Cancel leaves
-      // claimed rows alone, so a cancelled-but-claimed row is still pending here.
+      // Only the active worker's pending claim can finalize the row. Cancel and
+      // close leave in-flight claimed rows alone, so a cancelled-but-claimed row
+      // is still pending here.
       const { data, error } = await supabase
         .from("draft_reminder_queue")
         .update(update)
         .eq("id", id)
         .eq("status", "pending")
+        .not("claimed_at", "is", null)
         .select("id");
       if (error) throw new Error(error.message);
       return (data?.length ?? 0) > 0;
@@ -87,6 +89,9 @@ export function draftReminderStore(supabase: DraftReminderSupabase): DraftRemind
     },
 
     async skipAllPending(errorMessage) {
+      // Leave in-flight claims to the active worker, same as cancel. Stale claims
+      // (worker gone) are skipped so a closed window can't keep them queued.
+      const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const { data, error } = await supabase
         .from("draft_reminder_queue")
         .update({
@@ -96,48 +101,10 @@ export function draftReminderStore(supabase: DraftReminderSupabase): DraftRemind
           claimed_at: null,
         })
         .eq("status", "pending")
-        .select("id, run_id");
+        .or(`claimed_at.is.null,claimed_at.lt.${staleBefore}`)
+        .select("id");
       if (error) throw new Error(error.message);
-      const rows = data ?? [];
-      const byRun = new Map<string, number>();
-      for (const row of rows) {
-        byRun.set(row.run_id, (byRun.get(row.run_id) ?? 0) + 1);
-      }
-      for (const [runId, skipped] of byRun) {
-        const { data: run, error: runError } = await supabase
-          .from("draft_reminder_runs")
-          .select("skipped")
-          .eq("id", runId)
-          .maybeSingle();
-        if (runError) throw new Error(runError.message);
-        if (!run) continue;
-        const { error: updateError } = await supabase
-          .from("draft_reminder_runs")
-          .update({ skipped: run.skipped + skipped })
-          .eq("id", runId);
-        if (updateError) throw new Error(updateError.message);
-      }
-      return rows.length;
-    },
-
-    async bumpRunCounts(runId, deltas) {
-      if (!deltas.sent && !deltas.skipped && !deltas.failed) return;
-      const { data: run, error } = await supabase
-        .from("draft_reminder_runs")
-        .select("sent, failed, skipped")
-        .eq("id", runId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      if (!run) return;
-      const { error: updateError } = await supabase
-        .from("draft_reminder_runs")
-        .update({
-          sent: run.sent + deltas.sent,
-          failed: run.failed + deltas.failed,
-          skipped: run.skipped + deltas.skipped,
-        })
-        .eq("id", runId);
-      if (updateError) throw new Error(updateError.message);
+      return data?.length ?? 0;
     },
 
     async cancelPending(runId) {
@@ -155,23 +122,7 @@ export function draftReminderStore(supabase: DraftReminderSupabase): DraftRemind
         .is("claimed_at", null)
         .select("id");
       if (error) throw new Error(error.message);
-      const cancelled = data?.length ?? 0;
-      if (cancelled) {
-        const { data: run, error: runError } = await supabase
-          .from("draft_reminder_runs")
-          .select("skipped")
-          .eq("id", runId)
-          .maybeSingle();
-        if (runError) throw new Error(runError.message);
-        if (run) {
-          const { error: updateError } = await supabase
-            .from("draft_reminder_runs")
-            .update({ skipped: run.skipped + cancelled })
-            .eq("id", runId);
-          if (updateError) throw new Error(updateError.message);
-        }
-      }
-      return cancelled;
+      return data?.length ?? 0;
     },
   };
 }
