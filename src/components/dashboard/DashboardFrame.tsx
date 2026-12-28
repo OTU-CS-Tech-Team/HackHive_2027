@@ -257,7 +257,11 @@ export function DashboardFrame({
         )}
         {hub.isAdmin && !previewing && (
           <Link
-            href="/dashboard?preview=hacker"
+            href={
+              gated.tab === "profile"
+                ? profileHref(gated.profileView, { preview: true })
+                : `/dashboard?tab=${gated.tab}&preview=hacker`
+            }
             prefetch={false}
             aria-pressed={false}
             className="rounded border border-neutral-300 px-3 py-2 text-sm font-medium whitespace-nowrap text-neutral-550 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
