@@ -13,8 +13,8 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { STAGED_LOAD_FAILED, loadStagedMap } from "@/lib/decisions/staged";
 import { displayTier, type HiveScore } from "@/lib/hive/view";
 import { formatDateTime } from "@/lib/time";
-import { nextReminderAt, type DraftReminderQueueProgress } from "@/lib/admin/draft-reminders";
-import { loadQueueProgress } from "@/lib/admin/draft-reminder-store";
+import { cooldownAnchor, nextReminderAt, type DraftReminderQueueProgress } from "@/lib/admin/draft-reminders";
+import { loadLatestReminderSentAt, loadQueueProgress } from "@/lib/admin/draft-reminder-store";
 import { ApplicantsBrowser } from "./ApplicantsBrowser";
 import { ReviewNotice } from "./DecisionControls";
 import { DraftReminder } from "./DraftReminder";
@@ -146,11 +146,10 @@ async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof 
   type Sender = { full_name: string | null; email: string | null };
   const joined = run?.sender as Sender | Sender[] | null | undefined;
   const sender = Array.isArray(joined) ? joined[0] : joined;
-  const next = nextReminderAt(run?.started_at);
-  const cooldown = next && next > now ? { until: next, label: formatDateTime(new Date(next).toISOString()) } : null;
 
   let queue: DraftReminderQueueProgress | null = null;
   let queueError: string | null = null;
+  let lastSentAt: string | null = null;
   if (run) {
     try {
       queue = await loadQueueProgress(session, run.id, run.recipients);
@@ -158,18 +157,20 @@ async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof 
       queueError = loadError instanceof Error ? loadError.message : "Couldn't load the reminder queue.";
     }
   }
+  try {
+    lastSentAt = await loadLatestReminderSentAt(session);
+  } catch {
+    // Cooldown falls back to started_at alone.
+  }
+  const anchor = cooldownAnchor(run?.started_at, lastSentAt);
+  const next = nextReminderAt(anchor);
+  const cooldown = next && next > now ? { until: next, label: formatDateTime(new Date(next).toISOString()) } : null;
   const pending = queue?.pending ?? 0;
   const handled = run ? run.sent + run.failed + run.skipped : 0;
 
   return (
     <>
-      <DraftReminder
-        key={queue ? `${queue.runId}:${queue.pending}:${queue.sent}:${queue.skipped}:${queue.failed}` : "no-queue"}
-        ids={ids}
-        now={now}
-        cooldown={cooldown}
-        queue={queue}
-      />
+      <DraftReminder ids={ids} now={now} cooldown={cooldown} queue={queue} />
       <section aria-labelledby="last-reminder-heading" className="mb-4 rounded-lg border border-neutral-200 p-5">
         <h2 id="last-reminder-heading" className="text-sm font-medium text-neutral-600">
           Last reminder

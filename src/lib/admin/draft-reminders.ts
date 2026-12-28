@@ -5,8 +5,9 @@
 export const REMINDER_COOLDOWN_HOURS = 24;
 export const REMINDER_COOLDOWN_MS = REMINDER_COOLDOWN_HOURS * 60 * 60 * 1000;
 
-// Resend's free plan allows 100 emails/day. Cap draft reminders at 75 so ~25 stay
-// free for applicant confirmation emails and other transactional mail.
+// Resend's free plan allows 100 emails/day and resets at midnight UTC. Cap draft
+// reminders at 75 so ~25 stay free for applicant confirmation emails and other
+// transactional mail. Both the admin send and the daily cron share this UTC-day budget.
 export const DRAFT_REMINDER_DAILY_LIMIT = 75;
 
 // Paced individual sends (not resend.batch.send): batch can't carry the CID logo
@@ -34,14 +35,61 @@ export function nextReminderAt(lastStartedAt: string | null | undefined): number
   return lastStartedAt ? Date.parse(lastStartedAt) + REMINDER_COOLDOWN_MS : null;
 }
 
+// Cooldown is measured from the later of the last run's start and its latest send,
+// so a multi-day run that just finished can't immediately start another one.
+export function cooldownAnchor(startedAt: string | null | undefined, lastSentAt: string | null | undefined): string | null {
+  const times = [startedAt, lastSentAt].flatMap((value) => {
+    if (!value) return [];
+    const ms = Date.parse(value);
+    return Number.isNaN(ms) ? [] : [ms];
+  });
+  if (!times.length) return null;
+  return new Date(Math.max(...times)).toISOString();
+}
+
+// Start of the current UTC day, matching Resend's free-plan reset.
+export function utcDayStartIso(now = Date.now()): string {
+  const date = new Date(now);
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
+}
+
+export function remainingDailyBudget(sentToday: number, dailyLimit = DRAFT_REMINDER_DAILY_LIMIT): number {
+  return Math.max(0, dailyLimit - Math.max(0, sentToday));
+}
+
 // How many calendar days of cron (after today) are needed for the remaining pending rows.
 export function remainingReminderDays(pending: number, dailyLimit = DRAFT_REMINDER_DAILY_LIMIT): number {
   if (pending <= 0) return 0;
   return Math.ceil(pending / dailyLimit);
 }
 
-export function summarizeQueueProgress(progress: DraftReminderQueueProgress) {
-  const { pending, sent, skipped, failed, recipients } = progress;
-  const laterDays = remainingReminderDays(pending);
-  return { pending, sent, skipped, failed, recipients, laterDays, active: pending > 0 };
+// Same window /apply and submit use: the fixed deadline, the admin switch, and
+// the reg_settings deadline. Closed when any of those say applications are done.
+export function applicationsAreClosed({
+  now = Date.now(),
+  applicationDeadlineMs,
+  regDeadline,
+  applicationsOpen,
+}: {
+  now?: number;
+  applicationDeadlineMs: number;
+  regDeadline?: string | null;
+  applicationsOpen?: boolean | null;
+}): boolean {
+  if (applicationsOpen === false) return true;
+  const closes = Math.min(applicationDeadlineMs, regDeadline ? Date.parse(regDeadline) : Infinity);
+  return closes <= now;
+}
+
+export function isRetryableSendError(error: { message?: string | null; name?: string | null; statusCode?: number | null }): boolean {
+  const name = (error.name ?? "").toLowerCase();
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    error.statusCode === 429 ||
+    name === "daily_quota_exceeded" ||
+    name === "rate_limit_exceeded" ||
+    message.includes("daily_quota_exceeded") ||
+    message.includes("rate_limit_exceeded") ||
+    message.includes("429")
+  );
 }

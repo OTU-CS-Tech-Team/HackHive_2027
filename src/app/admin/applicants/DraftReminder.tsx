@@ -49,9 +49,17 @@ export function DraftReminder({
   const [sending, setSending] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  // Local override after send/cancel; the parent remounts this panel (via key) when the
-  // server queue snapshot changes after revalidatePath.
-  const [queueState, setQueueState] = useState(queue);
+  // Keep a local snapshot after send/cancel so the banner updates immediately. The
+  // server `queue` prop refreshes after revalidatePath without remounting this panel
+  // (no changing `key`), so `outcome` — including failed emails — stays visible.
+  const [localQueue, setLocalQueue] = useState<DraftReminderQueueProgress | null>(null);
+  const serverQueueKey = queue ? `${queue.runId}:${queue.pending}:${queue.sent}:${queue.skipped}:${queue.failed}` : "none";
+  const [seenServerQueueKey, setSeenServerQueueKey] = useState(serverQueueKey);
+  if (serverQueueKey !== seenServerQueueKey) {
+    setSeenServerQueueKey(serverQueueKey);
+    setLocalQueue(null);
+  }
+  const queueState = localQueue ?? queue;
   const [clock, setClock] = useState(now);
   const count = ids.length;
   const activeQueue = queueState && queueState.pending > 0 ? queueState : null;
@@ -85,7 +93,18 @@ export function DraftReminder({
     try {
       const result = await startDraftReminderRun();
       if (!result.ok) {
-        setOutcome({ sent: 0, skipped: 0, pending: 0, failed: [], stopped: `Nothing was sent. ${result.message}` });
+        const sent = result.sent ?? 0;
+        const pending = result.pending ?? 0;
+        setOutcome({
+          sent,
+          skipped: 0,
+          pending,
+          failed: [],
+          stopped:
+            sent > 0 || pending > 0 || (result.queued ?? 0) > 0
+              ? result.message
+              : `Nothing was sent. ${result.message}`,
+        });
         return;
       }
       setOutcome({
@@ -94,7 +113,7 @@ export function DraftReminder({
         pending: result.pending,
         failed: result.failed,
       });
-      setQueueState({
+      setLocalQueue({
         runId: result.runId,
         recipients: result.queued,
         pending: result.pending,
@@ -130,17 +149,18 @@ export function DraftReminder({
         });
         return;
       }
-      setQueueState({
+      const remaining = Math.max(0, activeQueue.pending - result.cancelled);
+      setLocalQueue({
         ...activeQueue,
-        pending: 0,
+        pending: remaining,
         skipped: activeQueue.skipped + result.cancelled,
       });
       setOutcome({
         sent: activeQueue.sent,
         skipped: activeQueue.skipped + result.cancelled,
-        pending: 0,
+        pending: remaining,
         failed: [],
-        stopped: `Cancelled ${plural(result.cancelled, "queued reminder")}. Nothing else will go out for this run.`,
+        stopped: `Cancelled ${plural(result.cancelled, "queued reminder")}. Claimed sends already in flight may still finish; nothing else will be queued.`,
       });
     } catch (error) {
       setOutcome({

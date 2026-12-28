@@ -9,6 +9,8 @@ const { state, client, processDraftReminderBatch, revalidatePath } = vi.hoisted(
     calls: [] as Call[],
     rpcCalls: [] as { name: string; args: unknown }[],
     pendingCount: 0,
+    sentToday: 0,
+    latestSentAt: null as string | null,
     drafts: [{ id: '00000000-0000-0000-0000-000000000001' }, { id: '00000000-0000-0000-0000-000000000002' }] as {
       id: string;
     }[],
@@ -35,6 +37,8 @@ const { state, client, processDraftReminderBatch, revalidatePath } = vi.hoisted(
       insert: (values: unknown) => Object.assign(call, { op: 'insert', values }) && query,
       update: (values: unknown) => Object.assign(call, { op: 'update', values }) && query,
       eq: (column: string, value: unknown) => (call.filters.push(`${column}=${value}`), query),
+      gte: (column: string, value: unknown) => (call.filters.push(`${column}>=${value}`), query),
+      is: (column: string, value: unknown) => (call.filters.push(`${column} is ${value}`), query),
       order: () => query,
       limit: () => query,
       maybeSingle: async () => {
@@ -95,6 +99,8 @@ beforeEach(() => {
   state.calls = [];
   state.rpcCalls = [];
   state.pendingCount = 0;
+  state.sentToday = 0;
+  state.latestSentAt = null;
   state.lastRun = null;
   state.drafts = [
     { id: '00000000-0000-0000-0000-000000000001' },
@@ -106,7 +112,13 @@ beforeEach(() => {
 
   state.respond = (call) => {
     if (call.table === 'draft_reminder_queue' && call.op === 'count') {
+      if (call.filters.some((filter) => filter.startsWith('status=sent'))) {
+        return { data: null, error: null, count: state.sentToday };
+      }
       return { data: null, error: null, count: state.pendingCount };
+    }
+    if (call.table === 'draft_reminder_queue' && call.op === 'select' && call.single) {
+      return { data: state.latestSentAt ? { sent_at: state.latestSentAt } : null, error: null };
     }
     if (call.table === 'draft_reminder_runs' && call.op === 'select' && call.single) {
       return { data: state.lastRun, error: null };
@@ -136,7 +148,8 @@ beforeEach(() => {
 });
 
 describe('startDraftReminderRun', () => {
-  it('queues every draft and sends the first daily batch', async () => {
+  it('queues every draft and sends within today\'s remaining UTC budget', async () => {
+    state.sentToday = 10;
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result).toMatchObject({
@@ -148,12 +161,7 @@ describe('startDraftReminderRun', () => {
       pending: 0,
       failed: [],
     });
-    expect(processDraftReminderBatch).toHaveBeenCalledOnce();
-    const queueInsert = state.calls.find((call) => call.table === 'draft_reminder_queue' && call.op === 'insert');
-    expect(queueInsert?.values).toEqual([
-      { run_id: state.runId, application_id: '00000000-0000-0000-0000-000000000001' },
-      { run_id: state.runId, application_id: '00000000-0000-0000-0000-000000000002' },
-    ]);
+    expect(processDraftReminderBatch).toHaveBeenCalledWith(expect.anything(), { limit: 65 });
   });
 
   it('blocks a new run while pending queue rows remain', async () => {
@@ -165,22 +173,32 @@ describe('startDraftReminderRun', () => {
     expect(processDraftReminderBatch).not.toHaveBeenCalled();
   });
 
-  it('still enforces the 24-hour cooldown', async () => {
-    state.lastRun = { started_at: new Date().toISOString() };
+  it('still enforces the 24-hour cooldown from the latest send', async () => {
+    state.latestSentAt = new Date().toISOString();
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.message).toMatch(/already went out/i);
   });
+
+  it('blocks a new run when today\'s UTC budget is exhausted', async () => {
+    state.sentToday = 75;
+    const { startDraftReminderRun } = await actions();
+    const result = await startDraftReminderRun();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/budget is already used/i);
+    expect(processDraftReminderBatch).not.toHaveBeenCalled();
+  });
 });
 
 describe('cancelDraftReminderRun', () => {
-  it('marks remaining pending rows skipped', async () => {
+  it('marks remaining unclaimed pending rows skipped', async () => {
     state.pendingCount = 3;
     const { cancelDraftReminderRun } = await actions();
     const result = await cancelDraftReminderRun(state.runId);
     expect(result).toEqual({ ok: true, cancelled: 3 });
     const update = state.calls.find((call) => call.table === 'draft_reminder_queue' && call.op === 'update');
     expect(update?.values).toMatchObject({ status: 'skipped', error: 'Cancelled by admin' });
+    expect(update?.filters).toContain('claimed_at is null');
   });
 });

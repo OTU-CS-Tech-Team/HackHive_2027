@@ -1,5 +1,5 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Resend } from 'resend';
@@ -157,6 +157,21 @@ function itemList(items: Item[]): Part {
   };
 }
 
+export type SendEmailResult = {
+  sent: boolean;
+  error?: string;
+  errorName?: string;
+  statusCode?: number | null;
+};
+
+// When an Idempotency-Key is set, Resend requires the body/headers to match on retry.
+// Derive a stable X-Entity-Ref-ID from that key so retries don't look like a new payload.
+export function entityRefIdForEmail(idempotencyKey?: string) {
+  if (!idempotencyKey) return randomUUID();
+  const hash = createHash('sha256').update(idempotencyKey).digest('hex');
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
+
 async function sendEmail(
   to: string,
   subject: string,
@@ -164,7 +179,7 @@ async function sendEmail(
   text: string,
   attachments?: { filename: string; content: Uint8Array }[],
   idempotencyKey?: string,
-): Promise<{ sent: boolean; error?: string }> {
+): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error('RESEND_API_KEY not set — skipping email:', subject);
@@ -183,14 +198,20 @@ async function sendEmail(
         attachments: [...(await emailLogos()), ...(attachments ?? [])],
         // Gmail groups emails with the same subject into one thread and hides the parts that
         // match an earlier one behind "•••". A different X-Entity-Ref-ID on every email keeps
-        // each one in its own thread, so the whole email always shows.
-        headers: { 'X-Entity-Ref-ID': randomUUID() },
+        // each one in its own thread, so the whole email always shows. With an idempotency key
+        // the value is stable so Retries match the original payload.
+        headers: { 'X-Entity-Ref-ID': entityRefIdForEmail(idempotencyKey) },
       },
       idempotencyKey ? { idempotencyKey } : undefined,
     );
     if (error) {
       console.error('Resend error:', error);
-      return { sent: false, error: error.message || 'Resend rejected the email.' };
+      return {
+        sent: false,
+        error: error.message || 'Resend rejected the email.',
+        errorName: error.name,
+        statusCode: error.statusCode,
+      };
     }
     return { sent: true };
   } catch (error) {
@@ -302,7 +323,7 @@ export function sendDraftReminderEmail(
     deadline,
     idempotencyKey,
   }: { firstName?: string | null; deadline?: string | null; idempotencyKey?: string },
-) {
+): Promise<SendEmailResult> {
   const site = siteUrl();
   // The button is the whole point of this email, so don't send one without it.
   if (!site) return Promise.resolve({ sent: false, error: 'NEXT_PUBLIC_SITE_URL is not set.' });
