@@ -6,9 +6,9 @@ import { after } from "next/server";
 import { firstNameOf, sendItemRequestReviewedEmail } from "@/lib/email";
 import { EVENT_DATE_LABEL, isFullyWithinEventWindow } from "@/lib/event-dates";
 import { formatDateTime, fromLocalInput } from "@/lib/time";
-import { DRAFT_REMINDER_DAILY_LIMIT, nextReminderAt } from "@/lib/admin/draft-reminders";
+import { cooldownAnchor, nextReminderAt, remainingDailyBudget, utcDayStartIso } from "@/lib/admin/draft-reminders";
 import { processDraftReminderBatch } from "@/lib/admin/draft-reminder-queue";
-import { draftReminderStore } from "@/lib/admin/draft-reminder-store";
+import { draftReminderStore, loadLatestReminderSentAt } from "@/lib/admin/draft-reminder-store";
 import { hiveDeps } from "@/lib/hive/openai";
 import { roleDriveFileIds, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
@@ -160,13 +160,14 @@ export type ReminderRunResult =
       pending: number;
       failed: { email: string; error: string }[];
     }
-  | { ok: false; message: string };
+  | { ok: false; message: string; sent?: number; pending?: number; queued?: number };
 
 export type ReminderCancelResult = { ok: true; cancelled: number } | { ok: false; message: string };
 
-// Snapshots every current draft into draft_reminder_queue, sends up to 75 today,
-// and leaves the rest pending for the daily cron. Blocked while a prior run still
-// has pending rows, or while the 24h cooldown after the last start is active.
+// Snapshots every current draft into draft_reminder_queue, sends up to today's
+// remaining UTC-day budget, and leaves the rest pending for the daily cron.
+// Blocked while a prior run still has pending rows, or while the 24h cooldown
+// after the latest start/send is active.
 export async function startDraftReminderRun(): Promise<ReminderRunResult> {
   const supabase = await requireAdmin();
   const store = draftReminderStore(supabase);
@@ -191,11 +192,34 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
     .limit(1)
     .maybeSingle();
   if (lastError) return { ok: false, message: lastError.message };
-  const next = nextReminderAt(last?.started_at);
+
+  let lastSentAt: string | null = null;
+  try {
+    lastSentAt = await loadLatestReminderSentAt(supabase);
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Couldn't check recent reminder sends." };
+  }
+
+  const anchor = cooldownAnchor(last?.started_at, lastSentAt);
+  const next = nextReminderAt(anchor);
   if (next && next > Date.now()) {
     return {
       ok: false,
-      message: `A reminder already went out on ${formatDateTime(last!.started_at)}. The next one can go out on ${formatDateTime(new Date(next).toISOString())}.`,
+      message: `A reminder already went out on ${formatDateTime(anchor!)}. The next one can go out on ${formatDateTime(new Date(next).toISOString())}.`,
+    };
+  }
+
+  let sentToday = 0;
+  try {
+    sentToday = await store.countSentSince(utcDayStartIso());
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Couldn't check today's reminder budget." };
+  }
+  const budget = remainingDailyBudget(sentToday);
+  if (budget < 1) {
+    return {
+      ok: false,
+      message: `Today's draft-reminder budget is already used (${sentToday} sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
     };
   }
 
@@ -223,12 +247,20 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
 
   let batch: Awaited<ReturnType<typeof processDraftReminderBatch>>;
   try {
-    batch = await processDraftReminderBatch(store, { limit: DRAFT_REMINDER_DAILY_LIMIT });
+    batch = await processDraftReminderBatch(store, { limit: budget });
   } catch (error) {
+    let pending = draftIds.length;
+    try {
+      pending = await store.countPending();
+    } catch {
+      // Keep the queued total as a safe upper bound.
+    }
     revalidatePath("/admin/applicants");
     return {
       ok: false,
-      message: `Queued ${draftIds.length} drafts, but today's send failed: ${error instanceof Error ? error.message : "unknown error"}. The daily cron will retry pending rows.`,
+      message: `Queued ${draftIds.length} drafts, but today's send failed partway: ${error instanceof Error ? error.message : "unknown error"}. Check how many went out above, and leave the rest for the daily cron.`,
+      queued: draftIds.length,
+      pending,
     };
   }
 

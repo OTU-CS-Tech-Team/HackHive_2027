@@ -68,6 +68,17 @@ async function asAdmin() {
 async function asHacker() {
   await db.exec(`set local role authenticated; set local test.uid = '${HACKER}'; set local test.admin = 'off';`);
 }
+async function asAnon() {
+  await db.exec(`set local role anon; set local test.uid = ''; set local test.admin = 'off';`);
+}
+async function asServiceRole() {
+  await db.exec(`
+    set local role service_role;
+    set local test.uid = '';
+    set local test.admin = 'off';
+    select set_config('request.jwt.claim.role', 'service_role', true);
+  `);
+}
 
 const RUN = '33333333-0000-0000-0000-000000000001';
 
@@ -94,11 +105,31 @@ describe('draft_reminder_queue migration', () => {
     expect(empty.rows).toHaveLength(0);
   });
 
-  it('enforces one queue row per application per run', async () => {
+  it('lets the service role claim pending rows', async () => {
     await db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`);
-    await expect(
-      db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`),
-    ).rejects.toThrow(/duplicate|unique/i);
+    await asServiceRole();
+    const claimed = await db.query<{ application_id: string }>(`select application_id from public.claim_draft_reminder_queue(75)`);
+    expect(claimed.rows.map((row) => row.application_id)).toEqual([app(1)]);
+  });
+
+  it('refuses claim_draft_reminder_queue for non-admins and anon', async () => {
+    await db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`);
+
+    await asHacker();
+    await db.exec('savepoint refuse_hacker');
+    await expect(db.query(`select * from public.claim_draft_reminder_queue(75)`)).rejects.toThrow(/Admins only/i);
+    await db.exec('rollback to savepoint refuse_hacker');
+
+    await asAnon();
+    await db.exec('savepoint refuse_anon');
+    await expect(db.query(`select * from public.claim_draft_reminder_queue(75)`)).rejects.toThrow(/Admins only|permission denied/i);
+    await db.exec('rollback to savepoint refuse_anon');
+
+    await asAdmin();
+    const stillPending = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.draft_reminder_queue where status = 'pending'`,
+    );
+    expect(stillPending.rows[0].n).toBe(1);
   });
 
   it('keeps the queue admin-only under RLS', async () => {
@@ -106,6 +137,13 @@ describe('draft_reminder_queue migration', () => {
     await asHacker();
     const visible = await db.query(`select * from public.draft_reminder_queue`);
     expect(visible.rows).toHaveLength(0);
+  });
+
+  it('enforces one queue row per application per run', async () => {
+    await db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`);
+    await expect(
+      db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`),
+    ).rejects.toThrow(/duplicate|unique/i);
   });
 
   it('does not alter draft_reminder_runs columns', async () => {
