@@ -1,0 +1,186 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Call = { table: string; op: string; values?: unknown; filters: string[]; single?: boolean };
+type Result = { data?: unknown; error?: { message: string } | null; count?: number | null };
+
+const { state, client, processDraftReminderBatch, revalidatePath } = vi.hoisted(() => {
+  const state = {
+    isAdmin: true,
+    calls: [] as Call[],
+    rpcCalls: [] as { name: string; args: unknown }[],
+    pendingCount: 0,
+    drafts: [{ id: '00000000-0000-0000-0000-000000000001' }, { id: '00000000-0000-0000-0000-000000000002' }] as {
+      id: string;
+    }[],
+    lastRun: null as { started_at: string } | null,
+    runId: 'aaaaaaaa-0000-0000-0000-000000000099',
+    respond: (() => ({ data: [], error: null })) as (call: Call) => Result,
+    rpc: (() => ({ data: null, error: null })) as (name: string, args: Record<string, unknown>) => Result,
+  };
+
+  const builder = (table: string) => {
+    const call: Call = { table, op: 'select', filters: [] };
+    const finish = () => {
+      if (table === 'admin_users') return { data: state.isAdmin ? { user_id: 'admin-1' } : null, error: null };
+      state.calls.push(call);
+      return state.respond(call);
+    };
+    const query = {
+      select: (_columns?: string, options?: { count?: string; head?: boolean }) => {
+        if (options?.head && options.count === 'exact' && table === 'draft_reminder_queue') {
+          call.op = 'count';
+        }
+        return query;
+      },
+      insert: (values: unknown) => Object.assign(call, { op: 'insert', values }) && query,
+      update: (values: unknown) => Object.assign(call, { op: 'update', values }) && query,
+      eq: (column: string, value: unknown) => (call.filters.push(`${column}=${value}`), query),
+      order: () => query,
+      limit: () => query,
+      maybeSingle: async () => {
+        call.single = true;
+        return finish();
+      },
+      single: async () => {
+        call.single = true;
+        return finish();
+      },
+      then: (resolve: (value: unknown) => void, reject: (error: unknown) => void) => {
+        try {
+          resolve(finish());
+        } catch (error) {
+          reject(error);
+        }
+      },
+    };
+    return query;
+  };
+
+  const client = {
+    auth: { getUser: async () => ({ data: { user: { id: 'admin-1' } } }) },
+    from: (table: string) => builder(table),
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      state.rpcCalls.push({ name, args });
+      return state.rpc(name, args);
+    },
+  };
+
+  return {
+    state,
+    client,
+    processDraftReminderBatch: vi.fn(),
+    revalidatePath: vi.fn(),
+  };
+});
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ revalidatePath, updateTag: vi.fn() }));
+vi.mock('next/server', () => ({ after: vi.fn(), connection: async () => {} }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client, createServiceClient: () => client }));
+vi.mock('@/lib/admin/draft-reminder-queue', async () => {
+  const actual = await vi.importActual<typeof import('../src/lib/admin/draft-reminder-queue')>(
+    '../src/lib/admin/draft-reminder-queue',
+  );
+  return { ...actual, processDraftReminderBatch };
+});
+vi.mock('@/lib/time', () => ({
+  formatDateTime: (iso: string) => iso,
+  fromLocalInput: (value: string) => value,
+}));
+
+const actions = () => import('../src/app/admin/actions');
+
+beforeEach(() => {
+  state.isAdmin = true;
+  state.calls = [];
+  state.rpcCalls = [];
+  state.pendingCount = 0;
+  state.lastRun = null;
+  state.drafts = [
+    { id: '00000000-0000-0000-0000-000000000001' },
+    { id: '00000000-0000-0000-0000-000000000002' },
+  ];
+  processDraftReminderBatch.mockReset();
+  revalidatePath.mockClear();
+  processDraftReminderBatch.mockResolvedValue({ sent: 2, skipped: 0, failed: [] });
+
+  state.respond = (call) => {
+    if (call.table === 'draft_reminder_queue' && call.op === 'count') {
+      return { data: null, error: null, count: state.pendingCount };
+    }
+    if (call.table === 'draft_reminder_runs' && call.op === 'select' && call.single) {
+      return { data: state.lastRun, error: null };
+    }
+    if (call.table === 'draft_reminder_runs' && call.op === 'insert') {
+      return { data: { id: state.runId }, error: null };
+    }
+    if (call.table === 'applications' && call.op === 'select') {
+      return { data: state.drafts, error: null };
+    }
+    if (call.table === 'draft_reminder_queue' && call.op === 'insert') {
+      return { data: null, error: null };
+    }
+    if (call.table === 'draft_reminder_queue' && call.op === 'update') {
+      const cancelled = Array.from({ length: state.pendingCount }, (_, i) => ({ id: `q-${i}` }));
+      state.pendingCount = 0;
+      return { data: cancelled, error: null };
+    }
+    if (call.table === 'draft_reminder_runs' && call.op === 'update') {
+      return { data: null, error: null };
+    }
+    if (call.table === 'draft_reminder_runs' && call.op === 'select') {
+      return { data: { skipped: 0 }, error: null };
+    }
+    return { data: [], error: null };
+  };
+});
+
+describe('startDraftReminderRun', () => {
+  it('queues every draft and sends the first daily batch', async () => {
+    const { startDraftReminderRun } = await actions();
+    const result = await startDraftReminderRun();
+    expect(result).toMatchObject({
+      ok: true,
+      runId: state.runId,
+      queued: 2,
+      sent: 2,
+      skipped: 0,
+      pending: 0,
+      failed: [],
+    });
+    expect(processDraftReminderBatch).toHaveBeenCalledOnce();
+    const queueInsert = state.calls.find((call) => call.table === 'draft_reminder_queue' && call.op === 'insert');
+    expect(queueInsert?.values).toEqual([
+      { run_id: state.runId, application_id: '00000000-0000-0000-0000-000000000001' },
+      { run_id: state.runId, application_id: '00000000-0000-0000-0000-000000000002' },
+    ]);
+  });
+
+  it('blocks a new run while pending queue rows remain', async () => {
+    state.pendingCount = 40;
+    const { startDraftReminderRun } = await actions();
+    const result = await startDraftReminderRun();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/queued for later days/i);
+    expect(processDraftReminderBatch).not.toHaveBeenCalled();
+  });
+
+  it('still enforces the 24-hour cooldown', async () => {
+    state.lastRun = { started_at: new Date().toISOString() };
+    const { startDraftReminderRun } = await actions();
+    const result = await startDraftReminderRun();
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/already went out/i);
+  });
+});
+
+describe('cancelDraftReminderRun', () => {
+  it('marks remaining pending rows skipped', async () => {
+    state.pendingCount = 3;
+    const { cancelDraftReminderRun } = await actions();
+    const result = await cancelDraftReminderRun(state.runId);
+    expect(result).toEqual({ ok: true, cancelled: 3 });
+    const update = state.calls.find((call) => call.table === 'draft_reminder_queue' && call.op === 'update');
+    expect(update?.values).toMatchObject({ status: 'skipped', error: 'Cancelled by admin' });
+  });
+});
