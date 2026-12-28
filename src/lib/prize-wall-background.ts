@@ -908,6 +908,10 @@ export interface ShopGeometry {
 
 /* The page and the background are mounted separately, so they talk through here. */
 let currentShop: PrizeWallBackground | null = null;
+
+function setCurrentShop(shop: PrizeWallBackground | null): void {
+  currentShop = shop;
+}
 let shopEntries: ShopEntry[] = [];
 let shopGeometry: ShopGeometry | null = null;
 const shopWatchers = new Set<(geometry: ShopGeometry | null) => void>();
@@ -1520,7 +1524,7 @@ export class PrizeWallBackground {
     this.reduced =
       this.opts.respectReducedMotion && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    currentShop = this;
+    setCurrentShop(this);
     this.resize();
     this.setEntries(shopEntries);
     window.addEventListener("resize", this.onResize);

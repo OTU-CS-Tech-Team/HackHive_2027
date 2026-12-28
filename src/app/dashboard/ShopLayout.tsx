@@ -133,7 +133,8 @@ export function ShopLayout({
   useEffect(() => {
     if (!panelsHidden) {
       dialog.current?.close();
-      setSelectedId(null);
+      const timeout = window.setTimeout(() => setSelectedId(null), 0);
+      return () => window.clearTimeout(timeout);
     }
   }, [panelsHidden]);
 
