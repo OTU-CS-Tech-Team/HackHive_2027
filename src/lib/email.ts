@@ -163,6 +163,7 @@ async function sendEmail(
   html: string,
   text: string,
   attachments?: { filename: string; content: Uint8Array }[],
+  idempotencyKey?: string,
 ): Promise<{ sent: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -172,18 +173,21 @@ async function sendEmail(
 
   try {
     const resend = new Resend(apiKey);
-    const { error } = await resend.emails.send({
-      from: resolveFrom(),
-      to,
-      subject,
-      html: emailShell(html),
-      text,
-      attachments: [...(await emailLogos()), ...(attachments ?? [])],
-      // Gmail groups emails with the same subject into one thread and hides the parts that
-      // match an earlier one behind "•••". A different X-Entity-Ref-ID on every email keeps
-      // each one in its own thread, so the whole email always shows.
-      headers: { 'X-Entity-Ref-ID': randomUUID() },
-    });
+    const { error } = await resend.emails.send(
+      {
+        from: resolveFrom(),
+        to,
+        subject,
+        html: emailShell(html),
+        text,
+        attachments: [...(await emailLogos()), ...(attachments ?? [])],
+        // Gmail groups emails with the same subject into one thread and hides the parts that
+        // match an earlier one behind "•••". A different X-Entity-Ref-ID on every email keeps
+        // each one in its own thread, so the whole email always shows.
+        headers: { 'X-Entity-Ref-ID': randomUUID() },
+      },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
     if (error) {
       console.error('Resend error:', error);
       return { sent: false, error: error.message || 'Resend rejected the email.' };
@@ -291,10 +295,17 @@ export function draftReminderEmail(firstName: string | null | undefined, applyUr
   };
 }
 
-export function sendDraftReminderEmail(to: string, { firstName, deadline }: { firstName?: string | null; deadline?: string | null }) {
+export function sendDraftReminderEmail(
+  to: string,
+  {
+    firstName,
+    deadline,
+    idempotencyKey,
+  }: { firstName?: string | null; deadline?: string | null; idempotencyKey?: string },
+) {
   const site = siteUrl();
   // The button is the whole point of this email, so don't send one without it.
   if (!site) return Promise.resolve({ sent: false, error: 'NEXT_PUBLIC_SITE_URL is not set.' });
   const { subject, html, text } = draftReminderEmail(firstName, `${site}/apply`, deadline);
-  return sendEmail(to, subject, html, text);
+  return sendEmail(to, subject, html, text, undefined, idempotencyKey);
 }
