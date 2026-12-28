@@ -146,6 +146,79 @@ describe('draft_reminder_queue migration', () => {
     ).rejects.toThrow(/duplicate|unique/i);
   });
 
+  it('increments run counters from queue status changes', async () => {
+    await db.exec(`insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}')`);
+    await db.exec(`
+      update public.draft_reminder_queue
+      set status = 'sent', sent_at = now(), claimed_at = null
+      where application_id = '${app(1)}'
+    `);
+    const run = await db.query<{ sent: number; skipped: number; failed: number }>(
+      `select sent, skipped, failed from public.draft_reminder_runs where id = '${RUN}'`,
+    );
+    expect(run.rows[0]).toEqual({ sent: 1, skipped: 0, failed: 0 });
+  });
+
+  it('refuses to claim more than the remaining UTC-day budget', async () => {
+    await db.exec('reset role');
+    for (let i = 10; i < 85; i++) {
+      await db.exec(`insert into public.applications values ('${app(i)}', 'draft', 'a${i}@test.com', 'A')`);
+    }
+    await db.exec(`
+      insert into public.draft_reminder_queue (run_id, application_id, status, sent_at)
+      select '${RUN}', id, 'sent', now()
+      from public.applications
+      where id >= '${app(10)}' and id < '${app(85)}';
+      insert into public.draft_reminder_queue (run_id, application_id) values ('${RUN}', '${app(1)}');
+    `);
+    await asAdmin();
+    const claimed = await db.query(`select * from public.claim_draft_reminder_queue(75)`);
+    expect(claimed.rows).toHaveLength(0);
+  });
+
+  it('reserves in-flight claims against the daily budget', async () => {
+    await db.exec('reset role');
+    for (let i = 10; i < 84; i++) {
+      await db.exec(`insert into public.applications values ('${app(i)}', 'submitted', 'a${i}@test.com', 'A')`);
+    }
+    await db.exec(`
+      insert into public.draft_reminder_queue (run_id, application_id, claimed_at)
+      select '${RUN}', id, now()
+      from public.applications
+      where id >= '${app(10)}' and id < '${app(84)}';
+      insert into public.draft_reminder_queue (run_id, application_id) values
+        ('${RUN}', '${app(1)}'),
+        ('${RUN}', '${app(2)}');
+    `);
+    await asAdmin();
+    const claimed = await db.query<{ application_id: string }>(`select application_id from public.claim_draft_reminder_queue(75)`);
+    expect(claimed.rows).toHaveLength(1);
+  });
+
+  it('starts a run and snapshots drafts in one RPC', async () => {
+    await db.exec(`update public.draft_reminder_runs set started_at = now() - interval '2 days' where id = '${RUN}'`);
+    const started = await db.query<{ ok: boolean; code: string; queued: number; run_id: string }>(
+      `select ok, code, queued, run_id from public.start_draft_reminder_run()`,
+    );
+    expect(started.rows[0]).toMatchObject({ ok: true, code: 'ok', queued: 2 });
+    const queued = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.draft_reminder_queue where run_id = '${started.rows[0].run_id}'`,
+    );
+    expect(queued.rows[0].n).toBe(2);
+  });
+
+  it('refuses start_draft_reminder_run while a cooldown is active', async () => {
+    const started = await db.query<{ ok: boolean; code: string }>(`select ok, code from public.start_draft_reminder_run()`);
+    expect(started.rows[0]).toMatchObject({ ok: false, code: 'cooldown' });
+  });
+
+  it('refuses start_draft_reminder_run for non-admins', async () => {
+    await asHacker();
+    await db.exec('savepoint refuse_start');
+    await expect(db.query(`select * from public.start_draft_reminder_run()`)).rejects.toThrow(/Admins only/i);
+    await db.exec('rollback to savepoint refuse_start');
+  });
+
   it('does not alter draft_reminder_runs columns', async () => {
     const columns = await db.query<{ column_name: string }>(`
       select column_name from information_schema.columns

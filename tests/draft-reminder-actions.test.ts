@@ -16,6 +16,15 @@ const { state, client, processDraftReminderBatch, revalidatePath } = vi.hoisted(
     }[],
     lastRun: null as { started_at: string } | null,
     runId: 'aaaaaaaa-0000-0000-0000-000000000099',
+    startResult: {
+      ok: true,
+      code: 'ok',
+      run_id: 'aaaaaaaa-0000-0000-0000-000000000099' as string | null,
+      queued: 2,
+      last_at: null as string | null,
+      pending: 0,
+      sent_today: 0,
+    },
     respond: (() => ({ data: [], error: null })) as (call: Call) => Result,
     rpc: (() => ({ data: null, error: null })) as (name: string, args: Record<string, unknown>) => Result,
   };
@@ -39,6 +48,8 @@ const { state, client, processDraftReminderBatch, revalidatePath } = vi.hoisted(
       eq: (column: string, value: unknown) => (call.filters.push(`${column}=${value}`), query),
       gte: (column: string, value: unknown) => (call.filters.push(`${column}>=${value}`), query),
       is: (column: string, value: unknown) => (call.filters.push(`${column} is ${value}`), query),
+      not: (column: string, operator: string, value: unknown) => (call.filters.push(`${column} not ${operator} ${value}`), query),
+      or: (filters: string) => (call.filters.push(filters), query),
       order: () => query,
       limit: () => query,
       maybeSingle: async () => {
@@ -106,9 +117,22 @@ beforeEach(() => {
     { id: '00000000-0000-0000-0000-000000000001' },
     { id: '00000000-0000-0000-0000-000000000002' },
   ];
+  state.startResult = {
+    ok: true,
+    code: 'ok',
+    run_id: state.runId,
+    queued: 2,
+    last_at: null,
+    pending: 0,
+    sent_today: 0,
+  };
   processDraftReminderBatch.mockReset();
   revalidatePath.mockClear();
   processDraftReminderBatch.mockResolvedValue({ sent: 2, skipped: 0, failed: [] });
+  state.rpc = (name) => {
+    if (name === 'start_draft_reminder_run') return { data: [state.startResult], error: null };
+    return { data: [], error: null };
+  };
 
   state.respond = (call) => {
     if (call.table === 'draft_reminder_queue' && call.op === 'count') {
@@ -161,11 +185,12 @@ describe('startDraftReminderRun', () => {
       pending: 0,
       failed: [],
     });
-    expect(processDraftReminderBatch).toHaveBeenCalledWith(expect.anything(), { limit: 65 });
+    expect(state.rpcCalls).toEqual([{ name: 'start_draft_reminder_run', args: undefined }]);
+    expect(processDraftReminderBatch).toHaveBeenCalledWith(expect.anything(), { limit: 75 });
   });
 
   it('blocks a new run while pending queue rows remain', async () => {
-    state.pendingCount = 40;
+    state.startResult = { ...state.startResult, ok: false, code: 'pending', pending: 40, queued: 0, run_id: null };
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result.ok).toBe(false);
@@ -174,7 +199,14 @@ describe('startDraftReminderRun', () => {
   });
 
   it('still enforces the 24-hour cooldown from the latest send', async () => {
-    state.latestSentAt = new Date().toISOString();
+    state.startResult = {
+      ...state.startResult,
+      ok: false,
+      code: 'cooldown',
+      last_at: new Date().toISOString(),
+      queued: 0,
+      run_id: null,
+    };
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result.ok).toBe(false);
@@ -182,7 +214,7 @@ describe('startDraftReminderRun', () => {
   });
 
   it('blocks a new run when today\'s UTC budget is exhausted', async () => {
-    state.sentToday = 75;
+    state.startResult = { ...state.startResult, ok: false, code: 'budget', sent_today: 75, queued: 0, run_id: null };
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result.ok).toBe(false);

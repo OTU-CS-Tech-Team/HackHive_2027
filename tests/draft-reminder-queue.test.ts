@@ -26,30 +26,42 @@ const app = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0'
 const queue = (n: number) => `11111111-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const RUN = '22222222-0000-0000-0000-000000000001';
 
-type MutableQueueRow = QueueRow & { claimed_at?: string | null };
+type MutableQueueRow = QueueRow & { claimed_at?: string | null; sent_at?: string | null };
 
 function memoryStore(
   rows: MutableQueueRow[],
   apps: Record<string, { email: string; first_name: string | null; status: string }>,
-  options: { sentToday?: number; window?: RegistrationWindow } = {},
+  options: {
+    sentToday?: number;
+    sentTodayDay?: string;
+    window?: RegistrationWindow | (() => RegistrationWindow);
+    clock?: () => number;
+  } = {},
 ) {
   const claimed = new Set<string>();
-  const bumps: { runId: string; deltas: { sent: number; skipped: number; failed: number } }[] = [];
   const store: DraftReminderQueueStore & {
-    bumps: typeof bumps;
     rows: MutableQueueRow[];
   } = {
     rows,
-    bumps,
     countPending: async () => rows.filter((row) => row.status === 'pending').length,
-    countSentSince: async () => options.sentToday ?? rows.filter((row) => row.status === 'sent').length,
+    countSentSince: async (sinceIso) => {
+      const counted = rows.filter((row) => row.status === 'sent' && (!row.sent_at || row.sent_at >= sinceIso)).length;
+      if (options.sentToday != null && (!options.sentTodayDay || options.sentTodayDay === sinceIso)) {
+        return options.sentToday + counted;
+      }
+      return counted;
+    },
     claimPending: async (limit) => {
+      const now = options.clock?.() ?? Date.now();
+      const sentToday = await store.countSentSince(utcDayStartIso(now));
+      const inflight = rows.filter((row) => row.status === 'pending' && row.claimed_at).length;
+      const remaining = remainingDailyBudget(sentToday + inflight);
       const next = rows
         .filter((row) => row.status === 'pending' && !claimed.has(row.id) && !row.claimed_at)
-        .slice(0, limit);
+        .slice(0, Math.min(limit, remaining));
       for (const row of next) {
         claimed.add(row.id);
-        row.claimed_at = new Date().toISOString();
+        row.claimed_at = new Date(now).toISOString();
       }
       return next;
     },
@@ -58,13 +70,17 @@ function memoryStore(
         const appRow = apps[id];
         return appRow ? [{ id, ...appRow }] : [];
       }),
-    loadRegistrationWindow: async () =>
-      options.window ?? { deadline: '2027-01-17T04:59:00.000Z', closed: false },
+    loadRegistrationWindow: async () => {
+      if (typeof options.window === 'function') return options.window();
+      return options.window ?? { deadline: '2027-01-17T04:59:00.000Z', closed: false };
+    },
     markQueueRow: async (id, update) => {
       const row = rows.find((item) => item.id === id);
-      if (!row || row.status !== 'pending') return false;
+      if (!row || row.status !== 'pending' || !row.claimed_at) return false;
       row.status = update.status;
       row.claimed_at = null;
+      row.sent_at = update.sent_at;
+      claimed.delete(id);
       return true;
     },
     releaseClaim: async (id) => {
@@ -75,18 +91,13 @@ function memoryStore(
     skipAllPending: async (errorMessage) => {
       let skipped = 0;
       for (const row of rows) {
-        if (row.status === 'pending') {
+        if (row.status === 'pending' && !row.claimed_at) {
           row.status = 'skipped';
-          row.claimed_at = null;
           skipped += 1;
-          bumps.push({ runId: row.run_id, deltas: { sent: 0, skipped: 1, failed: 0 } });
           void errorMessage;
         }
       }
       return skipped;
-    },
-    bumpRunCounts: async (runId, deltas) => {
-      bumps.push({ runId, deltas });
     },
     cancelPending: async (runId) => {
       let cancelled = 0;
@@ -96,7 +107,6 @@ function memoryStore(
           cancelled += 1;
         }
       }
-      if (cancelled) bumps.push({ runId, deltas: { sent: 0, skipped: cancelled, failed: 0 } });
       return cancelled;
     },
   };
@@ -129,10 +139,14 @@ describe('draft reminder daily helpers', () => {
     expect(idempotencyKeyForQueueRow(queue(1))).toBe(`draft-reminder/${queue(1)}`);
   });
 
-  it('treats quota and rate-limit responses as retryable', () => {
+  it('treats quota, 5xx, and config errors as retryable and bounces as terminal', () => {
     expect(isRetryableSendError({ name: 'daily_quota_exceeded', message: 'hit' })).toBe(true);
     expect(isRetryableSendError({ name: 'rate_limit_exceeded', message: 'slow' })).toBe(true);
     expect(isRetryableSendError({ statusCode: 429, message: 'Too Many Requests' })).toBe(true);
+    expect(isRetryableSendError({ statusCode: 503, message: 'unavailable' })).toBe(true);
+    expect(isRetryableSendError({ message: 'RESEND_API_KEY is not set.' })).toBe(true);
+    expect(isRetryableSendError({ message: 'NEXT_PUBLIC_SITE_URL is not set.' })).toBe(true);
+    expect(isRetryableSendError({ message: 'fetch failed' })).toBe(true);
     expect(isRetryableSendError({ message: 'bounce' })).toBe(false);
   });
 
@@ -310,6 +324,23 @@ describe('processDraftReminderBatch', () => {
     expect(rows.slice(1).every((row) => !row.claimed_at)).toBe(true);
   });
 
+  it('leaves 5xx and config failures pending instead of marking them failed', async () => {
+    send.mockResolvedValueOnce({ sent: false, error: 'upstream', statusCode: 503 });
+    const rows: MutableQueueRow[] = [
+      { id: queue(1), run_id: RUN, application_id: app(1), status: 'pending' },
+      { id: queue(2), run_id: RUN, application_id: app(2), status: 'pending' },
+    ];
+    const store = memoryStore(rows, {
+      [app(1)]: { email: 'one@test.com', first_name: 'One', status: 'draft' },
+      [app(2)]: { email: 'two@test.com', first_name: 'Two', status: 'draft' },
+    });
+
+    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+
+    expect(result).toMatchObject({ sent: 0, skipped: 0, failed: [], stoppedReason: 'quota' });
+    expect(rows.every((row) => row.status === 'pending' && !row.claimed_at)).toBe(true);
+  });
+
   it('skips remaining pending rows when applications are closed', async () => {
     const rows: MutableQueueRow[] = [
       { id: queue(1), run_id: RUN, application_id: app(1), status: 'pending' },
@@ -322,6 +353,71 @@ describe('processDraftReminderBatch', () => {
     expect(result).toMatchObject({ sent: 0, skipped: 2, failed: [], stoppedReason: 'closed' });
     expect(send).not.toHaveBeenCalled();
     expect(rows.every((row) => row.status === 'skipped')).toBe(true);
+  });
+
+  it('rechecks the registration window before each send and skips claimed rows if applications close', async () => {
+    let loads = 0;
+    const rows: MutableQueueRow[] = [
+      { id: queue(1), run_id: RUN, application_id: app(1), status: 'pending' },
+      { id: queue(2), run_id: RUN, application_id: app(2), status: 'pending' },
+    ];
+    const store = memoryStore(
+      rows,
+      {
+        [app(1)]: { email: 'one@test.com', first_name: 'One', status: 'draft' },
+        [app(2)]: { email: 'two@test.com', first_name: 'Two', status: 'draft' },
+      },
+      {
+        window: () => {
+          loads += 1;
+          return loads <= 2 ? { deadline: '2027-01-17T04:59:00.000Z', closed: false } : { deadline: null, closed: true };
+        },
+      },
+    );
+
+    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result.sent).toBe(1);
+    expect(result.stoppedReason).toBe('closed');
+    expect(rows.map((row) => row.status)).toEqual(['sent', 'skipped']);
+  });
+
+  it('does not skip in-flight claimed rows when applications close', async () => {
+    const rows: MutableQueueRow[] = [
+      { id: queue(1), run_id: RUN, application_id: app(1), status: 'pending', claimed_at: '2026-12-28T12:00:00Z' },
+      { id: queue(2), run_id: RUN, application_id: app(2), status: 'pending' },
+    ];
+    const store = memoryStore(rows, {});
+    expect(await store.skipAllPending('Applications closed')).toBe(1);
+    expect(rows.map((row) => row.status)).toEqual(['pending', 'skipped']);
+  });
+
+  it('stamps each send with its own completion time and can continue after midnight', async () => {
+    let now = Date.parse('2026-12-28T23:59:50Z');
+    const clock = () => now;
+    send.mockImplementation(async () => {
+      now += 20_000;
+      return { sent: true };
+    });
+    const rows: MutableQueueRow[] = [
+      { id: queue(1), run_id: RUN, application_id: app(1), status: 'pending' },
+      { id: queue(2), run_id: RUN, application_id: app(2), status: 'pending' },
+    ];
+    const store = memoryStore(
+      rows,
+      {
+        [app(1)]: { email: 'one@test.com', first_name: 'One', status: 'draft' },
+        [app(2)]: { email: 'two@test.com', first_name: 'Two', status: 'draft' },
+      },
+      { clock, sentToday: 74, sentTodayDay: '2026-12-28T00:00:00.000Z' },
+    );
+
+    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0, clock });
+
+    expect(result.sent).toBe(2);
+    expect(rows[0].sent_at).toBe('2026-12-29T00:00:10.000Z');
+    expect(rows[1].sent_at).toBe('2026-12-29T00:00:30.000Z');
   });
 
   it('cancels only unclaimed pending rows so an in-flight claim can still finish', async () => {
