@@ -4,9 +4,7 @@ import { PROFILE_VIEWS, profileHref, type ProfileView } from "@/components/dashb
 export function ProfileNav({ active, previewingHacker = false }: { active: ProfileView; previewingHacker?: boolean }) {
   return (
     <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Profile section">
-      {(Object.keys(PROFILE_VIEWS) as ProfileView[])
-        .filter((view) => view !== "passport")
-        .map((view) => {
+      {(Object.keys(PROFILE_VIEWS) as ProfileView[]).map((view) => {
         const selected = view === active;
         return (
           <Link
@@ -24,7 +22,7 @@ export function ProfileNav({ active, previewingHacker = false }: { active: Profi
             {PROFILE_VIEWS[view]}
           </Link>
         );
-        })}
+      })}
     </div>
   );
 }

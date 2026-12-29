@@ -237,7 +237,7 @@ export function DashboardFrame({
         <h1 className="truncate text-xl font-bold">Hey {hub.header?.full_name ?? "hacker"}</h1>
       </div>
       <div className="mr-[8px] ml-auto flex flex-wrap items-center justify-end gap-3">
-        {hub.allowed.includes("profile") && (
+        {hub.allowed.includes("profile") && gated.tab !== "profile" && (
           <Link
             href={profileHref("passport", { preview: previewing })}
             prefetch={false}
@@ -296,13 +296,6 @@ export function DashboardFrame({
         {isPassportView ? (
           <div className="relative z-20 -mt-16 mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/20 px-4 py-3 shadow-lg backdrop-blur-xl">
             {dashboardHeader}
-            <Link
-              href={profileHref("info", { preview: previewing })}
-              prefetch={false}
-              className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-            >
-              {"<- Edit Profile"}
-            </Link>
           </div>
         ) : (
           !splitPanels && dashboardHeader
@@ -396,7 +389,12 @@ function DashboardPanel({
       return shop;
     case "profile":
       if (profileView === "passport") {
-        return passport;
+        return (
+          <>
+            <ProfileNav active={profileView} previewingHacker={previewing} />
+            {passport}
+          </>
+        );
       }
       return (
         <section>
