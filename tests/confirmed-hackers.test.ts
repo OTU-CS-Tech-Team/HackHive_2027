@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-const { countStates, csvRows, matchesSearch, rsvpState, sortHackers } = await import('../src/lib/admin/confirmed');
+const { applicantSearchHref, countStates, csvRows, matchesSearch, rsvpState, sortHackers } = await import('../src/lib/admin/confirmed');
 type Hacker = Parameters<typeof rsvpState>[0] & Parameters<typeof countStates>[0][number];
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
@@ -57,5 +57,17 @@ describe('the list', () => {
     expect(csvRows([list[2]], NOW)).toEqual([
       { name: 'Zed Last', email: list[2].email, school: 'McMaster University', rsvp: 'Confirmed', answered_at: null, deadline: '2027-01-15T12:00:00Z' },
     ]);
+  });
+});
+
+describe('applicantSearchHref', () => {
+  it('filters Applicants by email, then name, and skips empty queries', () => {
+    expect(applicantSearchHref(hacker({ email: 'ada@example.com', first_name: 'Ada' }))).toBe(
+      '/admin/applicants?q=ada%40example.com',
+    );
+    expect(applicantSearchHref(hacker({ email: '  ', first_name: 'Ada', last_name: 'Lovelace' }))).toBe(
+      '/admin/applicants?q=Ada%20Lovelace',
+    );
+    expect(applicantSearchHref(hacker({ email: '', first_name: null, last_name: null, preferred_name: null }))).toBeNull();
   });
 });
