@@ -46,7 +46,7 @@ export function ProfileCard({ profile, saved = false, reasons = [], preview = fa
     <div className={styles.cardFooter}>
       {!!links.length && <div className={styles.socials}>{links.map(([label, href]) => <a key={label} href={href!} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${profile.name} (opens in a new tab)`}>{label}</a>)}</div>}
       {preview ? <p className={styles.small}>{contact ? `Hackers will reach you on ${contact.label}.` : 'Add a contact link so hackers can reach you.'}</p>
-        : contact ? <a className={`${styles.primary} ${styles.full}`} href={contact.href} target="_blank" rel="noopener noreferrer" aria-label={`${contact.label === 'Slack' ? 'Message' : 'Connect'} on ${contact.label}: ${profile.name} (opens in a new tab)`}>{contact.label === 'Slack' ? 'Message on Slack' : `Connect on ${contact.label}`}</a>
+        : contact ? <a className={`${styles.primary} ${styles.full}`} href={contact.href} target="_blank" rel="noopener noreferrer" aria-label={`Connect on ${contact.label}: ${profile.name} (opens in a new tab)`}>Connect on {contact.label}</a>
         : <p className={styles.contactMissing}>No contact link yet</p>}
       <div className={styles.footerMeta}>
         {profile.confirmedAt && <p className={styles.confirmed}>Confirmed {new Date(profile.confirmedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Toronto' })}</p>}

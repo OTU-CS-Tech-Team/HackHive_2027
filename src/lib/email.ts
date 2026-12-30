@@ -102,7 +102,6 @@ type Item = { name: string; quantity: number };
 const PICKUP = {
   person: 'PERSON',
   location: 'LOCATION',
-  slackContact: 'PERSON',
 };
 
 // Every email has the same shape as the decision emails: "Hi {name}! 👋", a few short
@@ -276,7 +275,7 @@ export function sendItemRequestReviewedEmail(
           `Good news! ${emailHighlight('Your item request was accepted')}:`,
           itemList(items),
           ...notePart,
-          escapeHtml(`To pick it up, see ${PICKUP.person} at ${PICKUP.location}, or message ${PICKUP.slackContact} on Slack.`),
+          escapeHtml(`To pick it up, see ${PICKUP.person} at ${PICKUP.location}.`),
         ]
       : [
           `Sorry, ${emailHighlight("we couldn't fill your item request")}:`,

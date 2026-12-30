@@ -40,7 +40,7 @@ for (const [index, person] of roster.entries()) {
   if (!user) user = (await required(admin.auth.admin.createUser({ email, email_confirm: true, app_metadata: { fixture: SEED }, user_metadata: { full_name: `${person[0]} (TEST)` } }), 'Create demo account')).user;
   accounts.push({ ...user, email });
   await required(admin.from('applications').upsert({ user_id: user.id, email, status: 'submitted', decision: 'accepted', rsvp: 'confirmed', rsvp_at: new Date().toISOString(), submitted_at: new Date().toISOString(), first_name: person[0].split(' ')[0], last_name: `${person[0].split(' ').slice(1).join(' ')} (TEST)` }, { onConflict: 'user_id' }), 'Set demo-only application access');
-  await required(admin.from('profiles').update({ full_name: `${person[0]} (TEST)`, school: schools[index % schools.length], team_bio: `Fictional test profile. ${person[6]}`, team_roles: [person[1]], team_skills: person[2], team_seeking: person[3], team_interests: person[4], team_goal: person[5], team_experience: index % 3 ? 'returning' : 'first', slack_url:`https://hackhive-demo.slack.com/team/UDEMO${String(index + 1).padStart(5,'0')}`, github_url: `https://example.com/#hackhive-test-${index + 1}`, looking_for_team: index < 12, team_confirmed_at: new Date().toISOString() }).eq('id', user.id), 'Populate demo profile');
+  await required(admin.from('profiles').update({ full_name: `${person[0]} (TEST)`, school: schools[index % schools.length], team_bio: `Fictional test profile. ${person[6]}`, team_roles: [person[1]], team_skills: person[2], team_seeking: person[3], team_interests: person[4], team_goal: person[5], team_experience: index % 3 ? 'returning' : 'first', github_url: `https://github.com/hackhive-test-${index + 1}`, linkedin_url: index % 2 ? `https://www.linkedin.com/in/hackhive-test-${index + 1}` : null, looking_for_team: true, team_confirmed_at: new Date().toISOString() }).eq('id', user.id), 'Populate demo profile');
 }
 async function sessionFor(index) {
   const link = await required(admin.auth.admin.generateLink({ type: 'magiclink', email: accounts[index].email }), 'Create non-emailed demo session');
@@ -49,18 +49,17 @@ async function sessionFor(index) {
   return session;
 }
 const teams = [
-  { name: 'Campus Compass (TEST)', pitch: 'Fictional recruiting team for testing. An accessible campus guide built around real student needs. Looking for curious people to build useful APIs and a thoughtful interface.', roles_needed: ['Backend', 'Design'], interests: ['Accessibility', 'Campus life'], goal: 'learn', capacity: 4 },
-  { name: 'Honey, I Saved the Planet (TEST)', pitch: 'Fictional recruiting team for testing. A small air-quality sensor with a mobile dashboard. Help us turn environmental data into something people can act on.', roles_needed: ['Mobile', 'AI / ML'], interests: ['Climate', 'Hardware'], goal: 'both', capacity: 3 },
-  { name: 'Study Swarm (TEST)', pitch: 'Fictional recruiting team for testing. An adaptive study companion. We have research and a clear problem; now we need a teammate who wants to build a polished prototype.', roles_needed: ['Frontend', 'Design'], interests: ['Education', 'AI'], goal: 'compete', capacity: 2 },
+  { name: 'Campus Compass (TEST)', pitch: 'Fictional recruiting team for testing. An accessible campus guide built around real student needs. Looking for curious people to build useful APIs and a thoughtful interface.', roles_needed: ['Backend', 'Design'], interests: ['Accessibility', 'Campus life'], goal: 'learn', capacity: 4, spots_needed: 2 },
+  { name: 'Honey, I Saved the Planet (TEST)', pitch: 'Fictional recruiting team for testing. A small air-quality sensor with a mobile dashboard. Help us turn environmental data into something people can act on.', roles_needed: ['Mobile', 'AI / ML'], interests: ['Climate', 'Hardware'], goal: 'both', capacity: 3, spots_needed: 1 },
+  { name: 'Study Swarm (TEST)', pitch: 'Fictional recruiting team for testing. An adaptive study companion. We have research and a clear problem; now we need a teammate who wants to build a polished prototype.', roles_needed: ['Frontend', 'Design'], interests: ['Education', 'AI'], goal: 'compete', capacity: 2, spots_needed: 1 },
 ];
 for (const [index, team] of teams.entries()) {
   const owner = await sessionFor(index + 12);
   try {
     const existing = await required(owner.from('recruiting_teams').select('id').eq('owner_id', accounts[index + 12].id).maybeSingle(), 'Find demo team');
-    const slack_url = `https://hackhive-demo.slack.com/team/UDEMO${String(index + 13).padStart(5,'0')}`;
-    if (existing) await required(owner.from('recruiting_teams').update({slack_url}).eq('id',existing.id), 'Update demo Slack contact');
-    else await required(owner.from('recruiting_teams').insert({ ...team, slack_url, owner_id: accounts[index + 12].id }), 'Create recruiting team');
+    if (existing) await required(owner.from('recruiting_teams').update(team).eq('id', existing.id), 'Update demo team post');
+    else await required(owner.from('recruiting_teams').insert({ ...team, owner_id: accounts[index + 12].id }), 'Create recruiting team');
   } finally { await owner.auth.signOut({ scope: 'global' }); }
 }
-console.log('Seeded 12 discoverable TEST hackers and 3 TEST recruiting teams. Slack links are fictional member-profile placeholders; other links use example.com. No signup emails or external messages were sent.');
+console.log('Seeded 15 discoverable TEST hackers and 3 TEST recruiting teams. Contact links use example.com / GitHub handles. No signup emails or external messages were sent.');
 console.log('Cleanup: node --env-file=.env scripts/seed-teammates.mjs --clean');

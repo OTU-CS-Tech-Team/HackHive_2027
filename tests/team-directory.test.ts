@@ -6,17 +6,17 @@ import { loadTeamDirectory } from '@/lib/team/load-directory';
 
 function row(index: number) {
   return { id: `person-${index}`, full_name: `Hacker ${index}`, school: 'Ontario Tech',
-    avatar_url: null, github_url: null, linkedin_url: null, instagram_url: null, slack_url: 'https://demo.slack.com/team/U123ABC',
-    team_bio: 'Building an accessible campus map', team_skills: ['Figma'], team_roles: [], team_goal: 'learn' as const,
+    avatar_url: null as string | null, github_url: null as string | null, linkedin_url: 'https://linkedin.com/in/hacker' as string | null, instagram_url: null as string | null,
+    team_bio: 'Building an accessible campus map', team_skills: ['Figma'], team_roles: [] as string[], team_goal: 'learn' as const,
     email: `private-${index}@example.test`, looking_for_team: true };
 }
-function setup(legacy: boolean, missingContact = false, incomplete = false) {
+function setup(legacy: boolean, incomplete = false) {
   const selections: string[] = [], ranges: number[][] = [], tables: string[] = [], rpcCalls: { name: string; args: Record<string, unknown> }[] = [];
   const profiles = Array.from({ length: 1013 }, (_, index) => row(index));
   if (incomplete) {
     profiles[0].team_bio = '   ';
     profiles[500].team_skills = [];
-    profiles[1012].slack_url = 'https://example.test/not-slack';
+    profiles[1012] = { ...profiles[1012], linkedin_url: null };
   }
   const legacyRow = (index: number) => ({ ...row(index), team_bio: undefined, team_skills: undefined, team_roles: undefined, team_goal: undefined });
   const session = {
@@ -27,7 +27,6 @@ function setup(legacy: boolean, missingContact = false, incomplete = false) {
         eq: vi.fn(() => query), neq: vi.fn(() => query), order: vi.fn(() => query),
         maybeSingle: vi.fn(async () => legacy && columns.includes('team_bio') ? { data: null, error: { code: '42703' } } : { data: legacy ? legacyRow(-1) : row(-1), error: null }),
         range: vi.fn(async (start: number, end: number) => {
-          if (table === 'recruiting_teams' && missingContact && columns.includes('slack_url')) return { data:null,count:null,error:{code:'42703'} };
           if (table === 'profiles') { ranges.push([start, end]); return { data: legacy ? profiles.slice(start, end + 1).map((_, index) => legacyRow(start + index)) : profiles.slice(start, end + 1), count: profiles.length, error: null }; }
           return { data: [], count: 0, error: null };
         }),
@@ -64,6 +63,7 @@ describe('teammate data loading', () => {
     expect(selections.every(columns => !columns.split(',').includes('email'))).toBe(true);
     expect(JSON.stringify(result)).not.toContain('@example.test');
     expect(result.upgraded).toBe(true);
+    expect(result.recruitingReady).toBe(true);
     expect(tables).not.toContain('team_join_requests');
     expect(result).not.toHaveProperty('requests');
   });
@@ -76,15 +76,15 @@ describe('teammate data loading', () => {
     expect(tables.every(table => table === 'profiles')).toBe(true);
     expect(rpcCalls).toEqual([{ name: 'teammate_directory', args: { p_offset: 0, p_limit: 500 } }]);
   });
-  it('keeps posts readable before the separate team-contact migration is applied', async () => {
-    const { tables } = setup(false, true);
+  it('does not select recruiting_teams.slack_url when loading team posts', async () => {
+    const { selections } = setup(false);
     const result = await loadTeamDirectory();
     expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
-    expect(result.upgraded).toBe(true); expect(result.recruitingReady).toBe(false);
-    expect(tables).not.toContain('team_join_requests');
+    expect(selections.some(columns => columns.includes('slack_url'))).toBe(false);
+    expect(result.recruitingReady).toBe(true);
   });
   it('omits incomplete and uncontactable listings before sending any directory pages to the client', async () => {
-    const { ranges } = setup(false, false, true);
+    const { ranges } = setup(false, true);
     const result = await loadTeamDirectory();
     expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
     expect(result.profiles).toHaveLength(1010);

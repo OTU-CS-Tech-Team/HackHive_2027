@@ -2,6 +2,7 @@ export type TeamProfileRow = {
   id: string; full_name: string | null; school: string | null; avatar_url: string | null;
   github_url: string | null; linkedin_url: string | null; instagram_url: string | null;
   looking_for_team?: boolean;
+  /** Present on some DB rows / directory RPCs; unused by the app (Slack retired). */
   slack_url?: string | null;
   team_bio?: string; team_skills?: string[]; team_roles?: string[]; team_seeking?: string[];
   team_interests?: string[]; team_goal?: TeamGoal | null; team_experience?: 'first' | 'returning' | null;
@@ -11,7 +12,6 @@ export type TeamProfileRow = {
 export type TeamProfile = {
   id: string; name: string; school: string; avatarUrl: string | null;
   githubUrl: string | null; linkedinUrl: string | null; instagramUrl: string | null;
-  slackUrl: string | null;
   bio: string; skills: string[]; roles: string[]; seeking: string[]; interests: string[];
   goal: TeamGoal | null; experience: 'first' | 'returning' | null; confirmedAt: string | null;
 };
@@ -25,7 +25,6 @@ export type Bookmark = { id: string; target_id: string; saved: boolean };
 export type RecruitingTeam = {
   id: string; owner_id: string; name: string; pitch: string; roles_needed: string[];
   interests: string[]; goal: TeamGoal; capacity: number; status: 'recruiting' | 'closed'; created_at: string;
-  slack_url?: string | null;
   spots_needed?: number | null;
 };
 export type TeamMember = { id: string; team_id: string; user_id: string; display_name: string };
@@ -64,23 +63,10 @@ export function teamProfile(row: TeamProfileRow): TeamProfile {
     id: row.id, name: row.full_name?.trim() || "Hacker", school: row.school?.trim() || "",
     avatarUrl: safeWebUrl(row.avatar_url),
     githubUrl: safeWebUrl(row.github_url), linkedinUrl: safeWebUrl(row.linkedin_url), instagramUrl: safeWebUrl(row.instagram_url),
-    slackUrl: safeSlackProfileUrl(row.slack_url ?? null),
     bio: row.team_bio ?? '', skills: row.team_skills ?? [], roles: row.team_roles ?? [],
     seeking: row.team_seeking ?? [], interests: row.team_interests ?? [], goal: row.team_goal ?? null,
     experience: row.team_experience ?? null, confirmedAt: row.team_confirmed_at ?? null,
   };
-}
-
-// Slack's documented workspace and Enterprise member-profile URL formats.
-export function safeSlackProfileUrl(value: string | null): string | null {
-  const web = safeWebUrl(value);
-  if (!web || web.length > 500) return null;
-  const url = new URL(web);
-  if (url.protocol !== "https:" || url.port || !/^([a-z0-9-]+\.)+slack\.com$/i.test(url.hostname)
-    || !/^\/(team\/[uw][a-z0-9]+|user\/@[uw][a-z0-9]+)\/?$/i.test(url.pathname)) return null;
-  url.search = "";
-  url.hash = "";
-  return url.href;
 }
 
 const normalized = (value: string) => value.trim().toLocaleLowerCase("en-US");
