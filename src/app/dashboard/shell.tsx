@@ -70,8 +70,8 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
       schedule={schedule}
       application={<ApplicationPanel hub={hub} />}
       passport={full ? <PassportPanel hub={hub} /> : null}
-      checkout={full ? <CheckoutPanel full={full} /> : null}
-      hunt={full ? <HuntPanel full={full} /> : null}
+      checkout={full && hub.allowed.includes("checkout") ? <CheckoutPanel full={full} /> : null}
+      hunt={full && hub.allowed.includes("hunt") ? <HuntPanel full={full} /> : null}
       shop={full ? <ShopPanel full={full} /> : null}
       profile={full ? <ProfilePanel hub={hub} /> : null}
       bee={full ? <BeePanel full={full} /> : null}

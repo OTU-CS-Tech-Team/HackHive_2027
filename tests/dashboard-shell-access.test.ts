@@ -89,13 +89,15 @@ describe("getDashboardAccess", () => {
     expect(access?.allowed).toEqual(["application"]);
   });
 
-  it("gives confirmed hackers the full hub", async () => {
+  it("gives confirmed hackers the hub without the tabs that open later", async () => {
     state.decision = "accepted";
     state.rsvp = "confirmed";
     const { getDashboardAccess } = await import("../src/lib/dashboard/access");
     const access = await getDashboardAccess();
     expect(access?.allowed).toContain("schedule");
-    expect(access?.allowed).toContain("checkout");
+    expect(access?.allowed).not.toContain("checkout");
+    expect(access?.allowed).not.toContain("hunt");
+    expect(access?.allowed).toContain("profile");
     expect(access?.allowed).toContain("team");
     expect(access?.accepted).toBe(true);
   });
@@ -106,6 +108,8 @@ describe("getDashboardAccess", () => {
     const { getDashboardAccess } = await import("../src/lib/dashboard/access");
     const access = await getDashboardAccess();
     expect(access?.isAdmin).toBe(true);
+    expect(access?.allowed).toContain("checkout");
+    expect(access?.allowed).toContain("hunt");
     expect(access?.allowed).toContain("profile");
     expect(access?.allowed.at(-1)).toBe("profile");
     expect(access?.allowed).not.toContain("passport");

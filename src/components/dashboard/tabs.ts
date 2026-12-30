@@ -8,6 +8,7 @@ export {
   type ProfileView,
   DEFAULT_PROFILE_VIEW,
   isTab,
+  hubTabs,
   isProfileView,
   parseProfileView,
   profileHref,

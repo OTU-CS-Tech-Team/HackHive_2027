@@ -10,7 +10,7 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { HackerPreviewBar } from "@/components/dashboard/HackerPreviewBar";
 import { HuntLocked } from "@/components/dashboard/HuntLocked";
 import { ProfileNav } from "@/components/dashboard/ProfileNav";
-import { isTab, parseProfileView, profileHref, type ProfileView, type Tab } from "@/components/dashboard/tabs";
+import { hubTabs, isTab, parseProfileView, profileHref, type ProfileView, type Tab } from "@/components/dashboard/tabs";
 import { huntIsLocked } from "@/lib/dashboard/hunt-lock";
 import type { HubSession } from "@/lib/dashboard/load-hub";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
@@ -107,8 +107,10 @@ export function DashboardFrame({
   }
 
   const teamDenied = hub.full?.teamDenied === true;
-  const gated = gateView(view, hub.allowed, teamDenied);
-  const previewing = gated.preview && hub.isAdmin;
+  const previewing = view.preview && hub.isAdmin;
+  // "View as hacker" shows the tabs hackers get, not the admin's.
+  const allowed = previewing ? hubTabs(false) : hub.allowed;
+  const gated = gateView(view, allowed, teamDenied);
   const effectiveAdmin = hub.isAdmin && !previewing;
   const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
   const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
@@ -179,7 +181,7 @@ export function DashboardFrame({
     window.history.replaceState({ __NA: true }, "", desired);
   }, [hub.allowed, teamDenied, view.surface, view.tab]);
 
-  const sidebar = <DashboardSidebar allowed={hub.allowed} active={active} />;
+  const sidebar = <DashboardSidebar allowed={allowed} active={active} />;
   const toggle = framed || gated.surface === "team" || gated.surface === "profile" ? <BackgroundToggle key={`${gated.surface}:${active}`} /> : null;
   const selection = <DashboardBackgroundSelection tab={backgroundTab} surface={gated.surface} requestKey={requestKey} />;
 
