@@ -1,22 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Mail, PartyPopper } from "lucide-react";
-import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { CalendarDays, Mail, PartyPopper, RotateCcw } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { respondToInvite } from "@/app/actions/rsvp";
-import { StatusBadge, Tracker, trackerSteps } from "@/components/application-status-parts";
+import { Tracker, trackerSteps } from "@/components/application-status-parts";
 import type { Rsvp } from "@/lib/application/schema";
 import { formatDateTime, formatDay } from "@/lib/time";
-import { burstConfetti } from "@/lib/confetti";
-import { EVENT_DATE_LABEL } from "@/lib/event-dates";
+import { webglAvailable } from "@/components/landing/meadow/quality";
+import { LetterContent, type Decision } from "@/components/decision/letters";
 
 // A released decision on the hacker's status card. It starts sealed ("Your
-// decision is here"), opens with a little ceremony (confetti for accepts),
-// and for accepts it's where they RSVP: "I'm coming" unlocks the dashboard,
-// "I can't make it" gives the seat back. Whether they've opened it is kept in
+// decision is here"), opens with an animation (src/components/decision: a
+// present to unwrap, with the letter inside), and for accepts it's where they RSVP: "I'm coming" unlocks the dashboard,
+// "I can't make it" gives the seat back. Once opened it stays open; "Replay
+// animation" plays the show again over the top. Whether they've opened it is kept in
 // this browser only; anyone who has RSVP'd has obviously opened it.
-
-type Decision = "accepted" | "waitlisted" | "rejected";
 
 const primary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
@@ -58,36 +57,21 @@ function markOpened(key: string) {
   listeners.forEach((listener) => listener());
 }
 
-const LETTERS: Record<Decision, { headline: (name: string | null) => string; paragraphs: ReactNode[] }> = {
-  accepted: {
-    headline: (name) => (name ? `You're in, ${name}! 🎉` : "You're in! 🎉"),
-    paragraphs: [
-      "Thank you for applying to HackHive 2027. We read every application this year, and yours in particular stood out.",
-      <>
-        We&apos;re thrilled to invite you to join us as a hacker on{" "}
-        <strong className="font-semibold text-neutral-900">
-          {EVENT_DATE_LABEL} at Ontario Tech University
-        </strong>
-        , and we can&apos;t wait to see what you build.
-      </>,
-      "Once you confirm your spot, you'll get access to your personalized hacker dashboard.",
-    ],
-  },
-  waitlisted: {
-    headline: () => "You're on the waitlist",
-    paragraphs: [
-      "Thank you for applying to HackHive 2027. We had far more great applications than seats this year, and we'd love to make room for you.",
-      "You're on our waitlist. Spots open up as people confirm, so keep an eye on your inbox: we'll email you the moment one is yours.",
-    ],
-  },
-  rejected: {
-    headline: () => "Thank you for applying",
-    paragraphs: [
-      "Thank you for applying to HackHive 2027 and for the time you put into your application. We had far more great applications than seats this year, and we couldn't offer you a spot.",
-      "We hope you'll keep building and apply again. We'd love to see you at a future HackHive.",
-    ],
-  },
-};
+const loadOverlay = () => import("@/components/decision/DecisionOverlay");
+type Overlay = Awaited<ReturnType<typeof loadOverlay>>["default"];
+
+// Longer than this to download and they get the letter without the show.
+const PATIENCE_MS = 6000;
+
+// WebGL is checked once: each check makes a canvas, and useSyncExternalStore asks on every render.
+let webgl: boolean | undefined;
+const canPlay = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches && (webgl ??= webglAvailable());
+
+function subscribeMotion(listener: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
 
 export function DecisionCard({
   applicationId,
@@ -108,76 +92,143 @@ export function DecisionCard({
 }) {
   const key = openedKey(applicationId, decision);
   const openedHere = useSyncExternalStore(subscribe, () => readOpened(key), () => false);
+  const playable = useSyncExternalStore(subscribeMotion, canPlay, () => false);
   const [justOpened, setJustOpened] = useState(false);
+  // Opened without the animation, so the card itself slides in.
+  const [plain, setPlain] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [replayFailed, setReplayFailed] = useState(false);
+  const [Overlay, setOverlay] = useState<Overlay | null>(null);
+  const card = useRef<HTMLElement>(null);
+  const headingId = useId();
   const opened = openedHere || justOpened || rsvp !== null;
 
-  function open() {
+  // Fetched ahead while the card is sealed, so the show starts on the click.
+  useEffect(() => {
+    if (readOpened(key) || rsvp !== null || !canPlay()) return;
+    const id = setTimeout(() => loadOverlay().catch(() => {}), 1200);
+    return () => clearTimeout(id);
+  }, [key, rsvp]);
+
+  function markSeen() {
     setJustOpened(true);
     markOpened(key);
-    if (decision === "accepted") burstConfetti();
   }
 
-  if (!opened) {
-    return (
-      <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">HackHive 2027 application</p>
-            <h3 className="mt-1 text-xl font-bold text-neutral-900">Your decision is here</h3>
-            <p className="mt-1 max-w-prose text-neutral-600">We&apos;ve made a decision on your application. Open it whenever you&apos;re ready.</p>
-          </div>
-          <span className="inline-flex shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900">Decision ready</span>
-        </div>
-
-        <div className="mt-6 border-t border-neutral-100 pt-6">
-          <Tracker
-            steps={[
-              { label: "Started", detail: "Answers saved", state: "done" },
-              { label: "Submitted", detail: submittedAt ? formatDay(submittedAt) : "", state: "done" },
-              { label: "Decision", detail: "Your decision is here", state: "current" },
-            ]}
-          />
-        </div>
-
-        <div className="mt-6 border-t border-neutral-100 pt-6">
-          <button type="button" onClick={open} className={primary}>
-            <Mail className="size-4" aria-hidden />
-            Open your decision
-          </button>
-        </div>
-      </section>
-    );
+  function openPlain() {
+    setPlain(true);
+    markSeen();
+    focusCard();
   }
 
-  const letter = LETTERS[decision];
+  // The button they pressed is gone by now, so the focus goes to the letter.
+  function focusCard() {
+    requestAnimationFrame(() => card.current?.focus({ preventScroll: true }));
+  }
+
+  /** Loads the animation and plays it. False if it didn't arrive in time. */
+  async function play() {
+    setLoading(true);
+    const late = new Promise<null>((resolve) => setTimeout(resolve, PATIENCE_MS, null));
+    const loaded = await Promise.race([loadOverlay().catch(() => null), late]);
+    setLoading(false);
+    if (loaded) setOverlay(() => loaded.default);
+    return loaded !== null;
+  }
+
+  async function open() {
+    if (!canPlay() || !(await play())) openPlain();
+  }
+
+  // The card stays open underneath, whatever happens to the animation.
+  async function replay() {
+    setReplayFailed(false);
+    if (!(await play())) setReplayFailed(true);
+  }
+
+  function close() {
+    setOverlay(null);
+    focusCard();
+  }
+
+  // The wrapper keeps the overlay from counting as a sibling in the page's spacing.
   return (
-    <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
-      <div className={`flex flex-wrap items-start justify-between gap-3 ${justOpened ? reveal : ""}`}>
+    <div>
+      <section ref={card} tabIndex={-1} aria-labelledby={headingId} className="scroll-mt-24 rounded-xl border border-neutral-200 bg-white p-6 shadow-sm outline-none">
+        {opened ? (
+          <>
+            <OpenedCard {...{ decision, firstName, submittedAt, rsvp, rsvpDeadline, files, headingId }} animate={plain} />
+            {playable && (
+              <div className="mt-6 border-t border-neutral-100 pt-6">
+                <button type="button" onClick={replay} disabled={loading} className={secondary}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  {loading ? "Loading…" : "Replay animation"}
+                </button>
+                {replayFailed && (
+                  <p role="alert" className="mt-3 text-sm text-red-700">
+                    The animation couldn&apos;t load. Check your connection and try again.
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <SealedCard submittedAt={submittedAt} headingId={headingId} loading={loading} onOpen={open} />
+        )}
+      </section>
+      {Overlay && <Overlay decision={decision} firstName={firstName} card={card} onOpened={markSeen} onClose={close} />}
+    </div>
+  );
+}
+
+function SealedCard({ submittedAt, headingId, loading, onOpen }: { submittedAt: string | null; headingId: string; loading: boolean; onOpen: () => void }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">HackHive 2027 application</p>
-          <h3 className="mt-1 text-xl font-bold text-neutral-900">{letter.headline(firstName)}</h3>
+          <h3 id={headingId} className="mt-1 text-xl font-bold text-neutral-900">Your decision is here</h3>
+          <p className="mt-1 max-w-prose text-neutral-600">We&apos;ve made a decision on your application. Open it whenever you&apos;re ready.</p>
         </div>
-        <StatusBadge status={decision} />
+        <span className="inline-flex shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900">Decision ready</span>
       </div>
 
-      <div className={`mt-4 max-w-prose space-y-3 text-neutral-700 ${justOpened ? `${reveal} motion-safe:delay-150 motion-safe:fill-mode-backwards` : ""}`}>
-        <p>Hi {firstName ?? "there"},</p>
-        {letter.paragraphs.map((paragraph, index) => (
-          <p key={index}>{paragraph}</p>
-        ))}
-        <p>
-          {decision === "accepted" && (
-            <>
-              Looking forward to seeing you!
-              <br />
-            </>
-          )}
-          <span className="text-neutral-500">The HackHive team</span>
-        </p>
+      <div className="mt-6 border-t border-neutral-100 pt-6">
+        <Tracker
+          steps={[
+            { label: "Started", detail: "Answers saved", state: "done" },
+            { label: "Submitted", detail: submittedAt ? formatDay(submittedAt) : "", state: "done" },
+            { label: "Decision", detail: "Your decision is here", state: "current" },
+          ]}
+        />
       </div>
+
+      <div className="mt-6 border-t border-neutral-100 pt-6">
+        <button type="button" onClick={onOpen} disabled={loading} className={primary}>
+          <Mail className="size-4" aria-hidden />
+          {loading ? "Opening…" : "Open your decision"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function OpenedCard({
+  decision,
+  firstName,
+  submittedAt,
+  rsvp,
+  rsvpDeadline,
+  files,
+  headingId,
+  animate,
+}: Omit<Parameters<typeof DecisionCard>[0], "applicationId"> & { headingId: string; animate: boolean }) {
+  return (
+    <>
+      <LetterContent decision={decision} firstName={firstName} headingId={headingId} animate={animate} />
 
       {decision === "accepted" && (
-        <div className={justOpened ? `${reveal} motion-safe:delay-300 motion-safe:fill-mode-backwards` : undefined}>
+        <div className={animate ? `${reveal} motion-safe:delay-300 motion-safe:fill-mode-backwards` : undefined}>
           <RsvpPanel initial={rsvp} deadline={rsvpDeadline} />
         </div>
       )}
@@ -187,7 +238,7 @@ export function DecisionCard({
       </div>
 
       {files}
-    </section>
+    </>
   );
 }
 
