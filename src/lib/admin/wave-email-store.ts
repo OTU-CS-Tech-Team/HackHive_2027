@@ -104,13 +104,14 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
         .eq("application_id", applicationId)
         .select("application_id");
       if (error) throw new Error(error.message);
-      // Known provider rejection — drop the dispatch clock so a later retry is fresh
-      // and cron does not auto-promote this row to ambiguous after 20h.
-      const { error: clearError } = await supabase.rpc("clear_wave_email_dispatch", {
+      // Drop a non-ambiguous dispatch clock so a later retry is fresh, but keep
+      // ambiguous_at so a failed admin Retry cannot fall back into the cron.
+      // claimed_at is already null, so release will not refund attempts.
+      const { error: releaseError } = await supabase.rpc("release_wave_email_claim", {
         p_wave_id: waveId,
         p_application_id: applicationId,
       });
-      if (clearError) throw new Error(clearError.message);
+      if (releaseError) throw new Error(releaseError.message);
       return (data?.length ?? 0) > 0;
     },
 

@@ -38,7 +38,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function idempotencyKey(waveId: number, applicationId: string, attempts: number, ambiguous: boolean) {
   // Same key for automatic retries inside the idempotency window. Admin Retry of an
   // ambiguous row (past that window) uses a distinct key only after the organizer
-  // confirmed — never used by cron. `ambiguous` is the value from before claim cleared it.
+  // confirmed — never used by cron. `ambiguous` stays set until a confirmed sent_at.
   if (ambiguous) return `wave-${waveId}-${applicationId}-manual-${attempts}`;
   return `wave-${waveId}-${applicationId}`;
 }

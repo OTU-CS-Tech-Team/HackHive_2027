@@ -104,6 +104,8 @@ $$;
 -- Claim unsent emails for one wave under the shared budget. p_include_ambiguous
 -- lets an admin Retry force rows the cron skips (past idempotency / ambiguous).
 -- Does not write wave_email_dispatch: that happens only when a send is attempted.
+-- Does not clear ambiguous_at: that stays set until a confirmed sent_at so a
+-- handed-back Retry cannot fall back into the nightly cron and double-send.
 create or replace function public.claim_wave_emails_budgeted(
   p_wave_id bigint,
   p_limit int,
@@ -171,15 +173,6 @@ begin
     from picked p
     where w.wave_id = p.wave_id and w.application_id = p.application_id
     returning w.wave_id, w.application_id, w.decision, w.attempts, p.was_ambiguous
-  ), cleared as (
-    update public.wave_email_dispatch d
-    set ambiguous_at = null
-    from claimed c
-    where p_include_ambiguous
-      and d.wave_id = c.wave_id
-      and d.application_id = c.application_id
-      and c.was_ambiguous
-    returning d.wave_id, d.application_id
   )
   select c.application_id, c.decision, a.email, a.first_name, c.attempts, c.was_ambiguous
   from claimed c
@@ -348,6 +341,8 @@ begin
 end;
 $$;
 
+-- Clears dispatch after a confirmed sent_at. Do not call on release/failure —
+-- those must leave ambiguous_at in place so cron keeps skipping the row.
 create or replace function public.clear_wave_email_dispatch(p_wave_id bigint, p_application_id uuid)
 returns void
 language plpgsql
