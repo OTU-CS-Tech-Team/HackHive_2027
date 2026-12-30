@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { firstNameOf, sendItemRequestReceivedEmail } from '@/lib/email';
+import { ADMIN_ONLY_TABS } from '@/lib/dashboard-tabs';
 import { createClient } from '@/lib/supabase/server';
 import { itemRequestSchema, MAX_PENDING_REQUESTS, type ItemRequestInput } from '@/lib/itemRequests';
 
@@ -19,6 +20,11 @@ export async function submitItemRequest(input: ItemRequestInput): Promise<Submit
   // enforces this too; checking first gives a clearer message than a policy violation.
   const { data: hasAccess } = await supabase.rpc('has_dashboard_access');
   if (!hasAccess) return { ok: false, message: 'Item requests open once your application has been accepted.' };
+
+  if (ADMIN_ONLY_TABS.includes('checkout')) {
+    const { data: admin } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
+    if (!admin) return { ok: false, message: 'Hardware checkout opens closer to the hackathon.' };
+  }
 
   const parsed = itemRequestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };

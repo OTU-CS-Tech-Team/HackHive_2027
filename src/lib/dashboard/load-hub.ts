@@ -169,7 +169,11 @@ export async function loadHub(): Promise<HubSession | null> {
     supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).single(),
   ]);
 
-  const full = allowed.includes("checkout") ? await loadFull(supabase, user.id) : null;
+  // Profile is on every full hub; people without one only get the application tab.
+  const full = allowed.includes("profile") ? await loadFull(supabase, user.id) : null;
+  // The hub is sent to the browser, so leave out what belongs to hidden tabs.
+  if (full && !allowed.includes("checkout")) full.hardware = [];
+  if (full && !allowed.includes("hunt")) full.hunt = [];
 
   return {
     user: { id: user.id, email: user.email ?? null },
