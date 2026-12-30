@@ -22,9 +22,10 @@ export function TeamHub({ data }: { data: TeamDirectoryData }) {
   const returnTo = '/dashboard/team' + (clean.toString() ? `?${clean.toString()}` : '');
 
   // Soft-nav from other dashboard tabs can leave a leftover tab= param in the URL.
+  // Keep shown/filters — only strip tab= (resetCount=false).
   useEffect(() => {
     if (!new URLSearchParams(window.location.search).has('tab')) return;
-    updateTeamQuery({});
+    updateTeamQuery({}, false);
   }, []);
 
   return <>

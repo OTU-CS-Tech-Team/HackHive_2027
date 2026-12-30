@@ -1,12 +1,15 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 /**
  * The dashboard shell soft-navigates with history.pushState({ __NA: true }), which
  * tells Next.js to ignore the URL change. Team hub controls also use replaceState.
- * In both cases useSearchParams stays stale, so the hub reads window.location instead
- * and re-renders when history changes.
+ * In both cases useSearchParams stays stale after soft-nav, so once the client is
+ * live the hub reads window.location instead. Fresh loads still use Next's params
+ * for the server/hydration snapshot so ?view=teams|saved (and filters) render
+ * correctly on first paint.
  */
 const listeners = new Set<() => void>();
 let patched = false;
@@ -49,9 +52,17 @@ function clientSearch() {
   return window.location.search;
 }
 
-/** Live search params from the real location (not Next's soft-nav copy). */
+/** Format Next's search string as a location.search-style snapshot. */
+export function nextSearchSnapshot(nextSearch: string): string {
+  const trimmed = nextSearch.startsWith('?') ? nextSearch.slice(1) : nextSearch;
+  return trimmed ? `?${trimmed}` : '';
+}
+
+/** Live search params: Next on SSR/hydration, window.location after soft-nav. */
 export function useTeamSearchParams(): URLSearchParams {
-  const search = useSyncExternalStore(subscribe, clientSearch, () => '');
+  const next = useSearchParams();
+  const serverSnapshot = nextSearchSnapshot(next.toString());
+  const search = useSyncExternalStore(subscribe, clientSearch, () => serverSnapshot);
   return new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
 }
 

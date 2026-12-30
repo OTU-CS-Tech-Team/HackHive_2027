@@ -133,4 +133,33 @@ describe('team hub query sync', () => {
     updateTeamQuery({ q: null, role: null });
     expect(window.location.search).toBe('');
   });
+
+  it('server/hydration snapshot keeps direct ?view=teams|saved (and filters) on first paint', async () => {
+    const { nextSearchSnapshot, resolveTeamHubView } = await import('../src/app/dashboard/team/team-query');
+
+    // Fresh load / SSR: Next still has the real request query. That snapshot must
+    // drive the first paint so we do not flash the Hackers tab.
+    expect(nextSearchSnapshot('view=teams')).toBe('?view=teams');
+    expect(nextSearchSnapshot('?view=saved&shown=24')).toBe('?view=saved&shown=24');
+    expect(nextSearchSnapshot('q=figma&role=Design')).toBe('?q=figma&role=Design');
+    expect(nextSearchSnapshot('')).toBe('');
+
+    expect(resolveTeamHubView(new URLSearchParams(nextSearchSnapshot('view=teams').slice(1)).get('view'), true)).toBe('teams');
+    expect(resolveTeamHubView(new URLSearchParams(nextSearchSnapshot('view=saved').slice(1)).get('view'), true)).toBe('saved');
+  });
+
+  it('stripping leftover tab= keeps Show more pagination and other hub state', async () => {
+    installWindow('?tab=schedule&shown=24&q=figma');
+    vi.resetModules();
+    const { updateTeamQuery } = await import('../src/app/dashboard/team/team-query');
+
+    // TeamHub cleanup must pass resetCount=false; default reset would drop shown=24 → 12.
+    updateTeamQuery({}, false);
+    expect(window.location.search).toBe('?shown=24&q=figma');
+    expect(window.location.search).not.toContain('tab=');
+
+    // Default resetCount still clears shown when intentionally changing filters/tabs.
+    updateTeamQuery({ view: 'teams' });
+    expect(window.location.search).toBe('?q=figma&view=teams');
+  });
 });
