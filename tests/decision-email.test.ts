@@ -127,7 +127,23 @@ describe('sendDecisionEmail', () => {
 
     const sent = await sendDecisionEmail({ to: 'sam@test.com', firstName: 'Sam', decision: 'accepted' });
 
-    expect(sent).toEqual({ sent: false, error: 'domain not verified' });
+    expect(sent).toEqual({ sent: false, error: 'domain not verified', statusCode: 403 });
+  });
+
+  it('surfaces daily_quota_exceeded name and status for requeue logic', async () => {
+    fetchMock.mockResolvedValue(
+      new Response('{"name":"daily_quota_exceeded","message":"Too many requests","statusCode":429}', { status: 429 }),
+    );
+    const { sendDecisionEmail } = await import('../src/lib/application/decision-email');
+
+    const sent = await sendDecisionEmail({ to: 'sam@test.com', firstName: 'Sam', decision: 'accepted' });
+
+    expect(sent).toEqual({
+      sent: false,
+      error: 'Too many requests',
+      errorName: 'daily_quota_exceeded',
+      statusCode: 429,
+    });
   });
 
   it('still reports a rejection when Resend sends no readable reason', async () => {
@@ -136,7 +152,7 @@ describe('sendDecisionEmail', () => {
 
     const sent = await sendDecisionEmail({ to: 'sam@test.com', firstName: 'Sam', decision: 'accepted' });
 
-    expect(sent).toEqual({ sent: false, error: 'Resend returned status 502' });
+    expect(sent).toEqual({ sent: false, error: 'Resend returned status 502', statusCode: 502 });
   });
 
   it('passes on the reason when the request itself dies', async () => {
