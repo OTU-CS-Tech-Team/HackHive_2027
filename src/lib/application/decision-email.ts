@@ -69,13 +69,20 @@ export function decisionEmail(decision: Decision, firstName: string | null, site
   return { subject, text, html };
 }
 
+export type SendDecisionEmailResult = {
+  sent: boolean;
+  error?: string;
+  errorName?: string;
+  statusCode?: number | null;
+};
+
 export async function sendDecisionEmail({ to, firstName, decision, idempotencyKey }: {
   to: string;
   firstName: string | null;
   decision: Decision;
   /** Resend drops a repeat send with the same key for 24 hours. Leave it out for a deliberate resend. */
   idempotencyKey?: string;
-}): Promise<{ sent: boolean; error?: string }> {
+}): Promise<SendDecisionEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   // Hosts keep quotes pasted from an env file, and Resend rejects them.
   const from = process.env.RESEND_FROM_EMAIL?.trim().replace(/^["']|["']$/g, '');
@@ -108,17 +115,28 @@ export async function sendDecisionEmail({ to, firstName, decision, idempotencyKe
     if (response.ok) return { sent: true };
     const body = await response.text();
     console.error('Decision email rejected:', response.status, body);
-    return { sent: false, error: resendMessage(body) ?? `Resend returned status ${response.status}` };
+    const parsed = resendError(body);
+    return {
+      sent: false,
+      error: parsed.message ?? `Resend returned status ${response.status}`,
+      errorName: parsed.name,
+      statusCode: parsed.statusCode ?? response.status,
+    };
   } catch (error) {
     console.error('Decision email failed:', error);
     return { sent: false, error: error instanceof Error ? error.message : 'The request failed' };
   }
 }
 
-function resendMessage(body: string): string | null {
+function resendError(body: string): { message: string | null; name?: string; statusCode?: number | null } {
   try {
-    return JSON.parse(body).message ?? null;
+    const json = JSON.parse(body) as { message?: unknown; name?: unknown; statusCode?: unknown };
+    return {
+      message: typeof json.message === 'string' ? json.message : null,
+      name: typeof json.name === 'string' ? json.name : undefined,
+      statusCode: typeof json.statusCode === 'number' ? json.statusCode : null,
+    };
   } catch {
-    return null;
+    return { message: null };
   }
 }
