@@ -87,7 +87,6 @@ export function DashboardFrame({
   passport,
   checkout,
   hunt,
-  shop,
   profile,
   bee,
   team,
@@ -100,7 +99,6 @@ export function DashboardFrame({
   passport: ReactNode;
   checkout: ReactNode;
   hunt: ReactNode;
-  shop: ReactNode;
   profile: ReactNode;
   bee: ReactNode;
   team: ReactNode;
@@ -315,7 +313,6 @@ export function DashboardFrame({
             passport={passport}
             checkout={checkout}
             hunt={hunt}
-            shop={shop}
             profile={profile}
             bee={bee}
           />
@@ -349,7 +346,6 @@ function DashboardPanel({
   passport,
   checkout,
   hunt,
-  shop,
   profile,
   bee,
 }: {
@@ -364,7 +360,6 @@ function DashboardPanel({
   passport: ReactNode;
   checkout: ReactNode;
   hunt: ReactNode;
-  shop: ReactNode;
   profile: ReactNode;
   bee: ReactNode;
 }) {
@@ -374,6 +369,7 @@ function DashboardPanel({
     case "application":
       return application;
     case "team":
+    case "shop":
       return null;
     case "checkout":
       return checkout;
@@ -385,8 +381,6 @@ function DashboardPanel({
           {huntLocked && <HuntLocked opensAt={huntOpensAt} />}
         </>
       );
-    case "shop":
-      return shop;
     case "profile":
       if (profileView === "passport") {
         return (
@@ -412,4 +406,3 @@ function DashboardPanel({
     }
   }
 }
-

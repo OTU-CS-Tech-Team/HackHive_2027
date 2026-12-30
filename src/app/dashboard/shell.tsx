@@ -14,7 +14,6 @@ import {
   ProfilePanel,
   ScheduleError,
   SchedulePanel,
-  ShopPanel,
   TeamPanel,
 } from "./panels";
 
@@ -72,7 +71,6 @@ export async function DashboardShell({ children }: { children: ReactNode }) {
       passport={full ? <PassportPanel hub={hub} /> : null}
       checkout={full ? <CheckoutPanel full={full} /> : null}
       hunt={full ? <HuntPanel full={full} /> : null}
-      shop={full ? <ShopPanel full={full} /> : null}
       profile={full ? <ProfilePanel hub={hub} /> : null}
       bee={full ? <BeePanel full={full} /> : null}
       team={full && !full.teamDenied ? <TeamPanel full={full} /> : null}
