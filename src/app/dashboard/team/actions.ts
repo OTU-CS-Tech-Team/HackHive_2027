@@ -53,7 +53,7 @@ export async function saveTeammateProfile(form: FormData): Promise<ProfileSaveRe
     linkedin_url: safeWebUrl(profile.linkedin_url), instagram_url: safeWebUrl(profile.instagram_url),
   }).eq('id', access.user.id).select('id,looking_for_team').maybeSingle();
   if (error || !data) return failure(error);
-  // A database trigger keeps team members hidden, so report what was actually stored.
+  // Non-owner memberships still force looking_for_team=false; report what was stored.
   return { ...done('Your teammate profile is saved.'), listed: data.looking_for_team === true };
 }
 
@@ -73,16 +73,14 @@ export async function saveRecruitingTeam(form: FormData): Promise<TeamActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const id = String(form.get('id') ?? '');
   if (id && !uuid.safeParse(id).success) return failure(null);
-  // Team cards show the poster's profile links; those are only readable for listed hackers.
+  // Contact links are shown via team_post_posters(). Owning a team no longer
+  // forces the hacker card hidden; still require at least one contact link.
   const { data: owner, error: ownerError } = await access.session.from('profiles')
-    .select('looking_for_team,linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
+    .select('linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
   if (ownerError || !owner) return failure(ownerError);
   const reachable = [owner.linkedin_url, owner.github_url, owner.instagram_url].some(url => safeWebUrl(url ?? null));
   if (!reachable) {
     return { ok: false, message: 'Add a LinkedIn, GitHub, or Instagram link on your profile before publishing a team post.' };
-  }
-  if (owner.looking_for_team !== true) {
-    return { ok: false, message: 'Make your hacker profile visible before publishing a team post, so others can reach you.' };
   }
   const query = id ? access.session.from('recruiting_teams').update(parsed.data).eq('id', id).eq('owner_id', access.user.id)
     : access.session.from('recruiting_teams').insert({ ...parsed.data, owner_id: access.user.id });
@@ -96,5 +94,5 @@ export async function leaveTeam(teamId: string, disband = false): Promise<TeamAc
   const query = disband ? access.session.from('recruiting_teams').delete().eq('id', teamId).eq('owner_id', access.user.id)
     : access.session.from('team_memberships').delete().eq('team_id', teamId).eq('user_id', access.user.id);
   const { error, data } = await query.select('id').maybeSingle();
-  return error || !data ? failure(error) : done(disband ? 'Team post removed. You can make your hacker profile visible again.' : 'You left the existing roster. Reconfirm your availability to appear in the directory again.');
+  return error || !data ? failure(error) : done(disband ? 'Team post removed.' : 'You left the existing roster. Reconfirm your availability to appear in the directory again.');
 }

@@ -6,7 +6,7 @@ vi.mock('@/lib/team/access', () => ({ requireTeamAccess: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }));
 import { requireTeamAccess } from '@/lib/team/access';
 import { createClient } from '@/lib/supabase/server';
-import { saveTeammateProfile, setTeamListing } from '@/app/dashboard/team/actions';
+import { saveTeammateProfile, setTeamListing, saveRecruitingTeam } from '@/app/dashboard/team/actions';
 import { saveProfile } from '@/app/dashboard/actions';
 
 const complete = { full_name: 'Alex Builder', team_bio: 'An accessible campus guide', team_skills: ['Figma'],
@@ -15,10 +15,15 @@ const slack = 'https://demo.slack.com/team/U123ABC';
 
 function setup(profile: object | null = complete) {
   let updating = false;
+  let inserting = false;
   const query = {
     select: vi.fn(() => query), eq: vi.fn(() => query),
     update: vi.fn(() => { updating = true; return query; }),
-    maybeSingle: vi.fn(async () => ({ data: updating ? { id: 'self', looking_for_team: true } : profile, error: null })),
+    insert: vi.fn(() => { inserting = true; return query; }),
+    maybeSingle: vi.fn(async () => {
+      if (inserting) return { data: { id: 'team-1' }, error: null };
+      return { data: updating ? { id: 'self', looking_for_team: true } : profile, error: null };
+    }),
     then: (resolve: (result: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve),
   };
   const session = { from: vi.fn(() => query), rpc: vi.fn(async (name: string) => ({ data: name === 'has_hub_access' || name === 'has_dashboard_access', error: null })),
@@ -26,6 +31,19 @@ function setup(profile: object | null = complete) {
   vi.mocked(requireTeamAccess).mockResolvedValue({ ok: true, session, user: { id: 'self' } } as unknown as Awaited<ReturnType<typeof requireTeamAccess>>);
   vi.mocked(createClient).mockResolvedValue(session as unknown as Awaited<ReturnType<typeof createClient>>);
   return { session, query };
+}
+
+function teamForm() {
+  const data = new FormData();
+  data.set('name', 'Campus compass');
+  data.set('pitch', 'An accessible campus guide for new students');
+  data.set('roles_needed', 'Backend');
+  data.set('interests', 'Accessibility');
+  data.set('goal', 'both');
+  data.set('capacity', '4');
+  data.set('spots_needed', '1');
+  data.set('status', 'recruiting');
+  return data;
 }
 
 function form(listed = true) {
@@ -109,5 +127,20 @@ describe('teammate publishing entry points', () => {
     const { query } = setup();
     expect(await saveProfile(form(true))).toBe('Saved.');
     expect(query.update).toHaveBeenCalledWith(expect.not.objectContaining({ looking_for_team: expect.anything() }));
+  });
+
+  it('publishes a team post when the poster has a contact link but looking_for_team is false', async () => {
+    const { query } = setup({ ...complete, looking_for_team: false });
+    expect(await saveRecruitingTeam(teamForm())).toMatchObject({ ok: true });
+    expect(query.insert).toHaveBeenCalled();
+  });
+
+  it('still requires at least one LinkedIn, GitHub, or Instagram link to publish a team post', async () => {
+    const { query } = setup({ linkedin_url: null, github_url: null, instagram_url: null, looking_for_team: true });
+    expect(await saveRecruitingTeam(teamForm())).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('LinkedIn, GitHub, or Instagram'),
+    });
+    expect(query.insert).not.toHaveBeenCalled();
   });
 });

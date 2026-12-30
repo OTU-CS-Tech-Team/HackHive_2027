@@ -4,13 +4,18 @@ vi.mock('@/lib/team/access', () => ({ requireTeamAccess: vi.fn() }));
 import { requireTeamAccess } from '@/lib/team/access';
 import { loadTeamDirectory } from '@/lib/team/load-directory';
 
+type PosterRow = {
+  id: string; full_name: string; avatar_url: string | null;
+  linkedin_url: string | null; github_url: string | null; instagram_url: string | null;
+};
+
 function row(index: number) {
   return { id: `person-${index}`, full_name: `Hacker ${index}`, school: 'Ontario Tech',
     avatar_url: null as string | null, github_url: null as string | null, linkedin_url: 'https://linkedin.com/in/hacker' as string | null, instagram_url: null as string | null,
     team_bio: 'Building an accessible campus map', team_skills: ['Figma'], team_roles: [] as string[], team_goal: 'learn' as const,
     email: `private-${index}@example.test`, looking_for_team: true };
 }
-function setup(legacy: boolean, incomplete = false) {
+function setup(legacy: boolean, incomplete = false, posters: PosterRow[] | 'missing' = []) {
   const selections: string[] = [], ranges: number[][] = [], tables: string[] = [], rpcCalls: { name: string; args: Record<string, unknown> }[] = [];
   const profiles = Array.from({ length: 1013 }, (_, index) => row(index));
   if (incomplete) {
@@ -35,6 +40,10 @@ function setup(legacy: boolean, incomplete = false) {
     }),
     rpc: vi.fn(async (name: string, args: Record<string, unknown> = {}) => {
       rpcCalls.push({ name, args });
+      if (name === 'team_post_posters') {
+        if (legacy || posters === 'missing') return { data: null, error: { code: 'PGRST202' } };
+        return { data: posters, error: null };
+      }
       if (name !== 'teammate_directory') return { data: null, error: { code: 'PGRST202' } };
       if (legacy) return { data: null, error: { code: 'PGRST202' } };
       const offset = Number(args.p_offset ?? 0);
@@ -58,12 +67,14 @@ describe('teammate data loading', () => {
     expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
     expect(result.profiles).toHaveLength(1013);
     expect(ranges).toEqual([[0, 499], [500, 999], [1000, 1499]]);
-    expect(rpcCalls.map(call => call.name)).toEqual(['teammate_directory', 'teammate_directory', 'teammate_directory']);
-    expect(rpcCalls.every(call => call.args.p_limit === 500)).toBe(true);
+    expect(rpcCalls.filter(call => call.name === 'teammate_directory')).toHaveLength(3);
+    expect(rpcCalls.some(call => call.name === 'team_post_posters')).toBe(true);
+    expect(rpcCalls.filter(call => call.name === 'teammate_directory').every(call => call.args.p_limit === 500)).toBe(true);
     expect(selections.every(columns => !columns.split(',').includes('email'))).toBe(true);
     expect(JSON.stringify(result)).not.toContain('@example.test');
     expect(result.upgraded).toBe(true);
     expect(result.recruitingReady).toBe(true);
+    expect(result.posters).toEqual([]);
     expect(tables).not.toContain('team_join_requests');
     expect(result).not.toHaveProperty('requests');
   });
@@ -73,6 +84,7 @@ describe('teammate data loading', () => {
     expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
     expect(result.upgraded).toBe(false); expect(result.profiles).toHaveLength(0);
     expect(result.listed).toBe(false);
+    expect(result.posters).toEqual([]);
     expect(tables.every(table => table === 'profiles')).toBe(true);
     expect(rpcCalls).toEqual([{ name: 'teammate_directory', args: { p_offset: 0, p_limit: 500 } }]);
   });
@@ -97,5 +109,34 @@ describe('teammate data loading', () => {
     expect(tables.filter(table => table === 'profiles')).toHaveLength(1);
     expect(session.from).toHaveBeenCalledWith('profiles');
     expect(session.rpc).toHaveBeenCalledWith('teammate_directory', expect.objectContaining({ p_offset: 0, p_limit: 500 }));
+    expect(session.rpc).toHaveBeenCalledWith('team_post_posters');
+  });
+  it('loads team post posters (contact + name + avatar) even when they are not in the listed directory', async () => {
+    const hiddenPoster: PosterRow = {
+      id: 'hidden-owner',
+      full_name: 'Flacko Jordy',
+      avatar_url: 'https://cdn.example.test/flacko.png',
+      linkedin_url: 'https://www.linkedin.com/in/flacko',
+      github_url: null,
+      instagram_url: null,
+    };
+    setup(false, false, [hiddenPoster]);
+    const result = await loadTeamDirectory();
+    expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
+    expect(result.profiles.some(profile => profile.id === 'hidden-owner')).toBe(false);
+    expect(result.posters).toEqual([{
+      id: 'hidden-owner',
+      name: 'Flacko Jordy',
+      avatarUrl: 'https://cdn.example.test/flacko.png',
+      linkedinUrl: 'https://www.linkedin.com/in/flacko',
+      githubUrl: null,
+      instagramUrl: null,
+    }]);
+  });
+  it('tolerates a missing team_post_posters migration without failing the directory', async () => {
+    setup(false, false, 'missing');
+    const result = await loadTeamDirectory();
+    expect(result.ok).toBe(true); if (!result.ok) throw new Error('Unexpected failure');
+    expect(result.posters).toEqual([]);
   });
 });

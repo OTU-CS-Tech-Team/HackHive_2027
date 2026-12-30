@@ -10,8 +10,10 @@ import styles from './team.module.css';
 export function TeamHub({ data }: { data: TeamDirectoryData }) {
   const params = useTeamSearchParams();
   const view = resolveTeamHubView(params.get('view'), data.upgraded);
-  const hasTeam = data.members.some(member => member.user_id === data.own.id);
   const hasTeamPost = data.teams.some(team => team.owner_id === data.own.id);
+  const ownedTeamIds = new Set(data.teams.filter(team => team.owner_id === data.own.id).map(team => team.id));
+  // Only membership on a team you don't own locks listing; owning a post does not.
+  const hasTeam = data.members.some(member => member.user_id === data.own.id && !ownedTeamIds.has(member.team_id));
   const openTeams = data.teams.filter(team => team.status === 'recruiting').length;
   const visibleProfiles = new Set(data.profiles.map(profile => profile.id));
   const tabs = [{ id: 'people', label: 'Hackers', count: data.profiles.length }, ...(data.upgraded ? [
