@@ -318,10 +318,6 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
               Instagram
               <input name="instagram_url" type="url" placeholder="https://instagram.com/…" defaultValue={profile?.instagram_url ?? ""} className={input} />
             </label>
-            <label>
-              Slack profile (optional)
-              <input name="slack_url" type="url" maxLength={500} placeholder="https://your-workspace.slack.com/team/U123ABC" defaultValue={profile?.slack_url ?? ""} className={input} />
-            </label>
           </ActionForm>
         </section>
 

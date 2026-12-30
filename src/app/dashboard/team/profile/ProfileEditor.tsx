@@ -1,65 +1,209 @@
 'use client';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { TEAM_GOALS, TEAM_ROLES, tags, safeWebUrl, safeSlackProfileUrl, type TeamProfile } from '@/lib/team/profiles';
+import { CONTACTS, contactUrl } from '@/lib/team/contacts';
+import { describeMissing } from '@/lib/team/listing';
+import { TEAM_GOALS, type ListingField, type TeamGoal, type TeamProfile } from '@/lib/team/profiles';
 import { ProfileCard } from '../ProfileCard';
 import { Modal } from '../Modal';
-import { SelectControl } from '../SelectControl';
-import { saveTeammateProfile } from '../actions';
-import styles from '../team.module.css';
+import { saveTeammateProfile, setTeamListing } from '../actions';
+import { DiscoverabilityCard, readiness } from './DiscoverabilityCard';
+import { draftFrom, missingFrom, previewOf, settle, snapshot, toFormData, type ProfileDraft } from './draft';
+import { ContactField, Required, RoleChips, Section, Segments, TextField } from './fields';
+import { TagInput } from './TagInput';
+import { useLeaveGuard } from './useLeaveGuard';
+import styles from './editor.module.css';
 
-export function ProfileEditor({ own, listed, hasTeam, returnTo }: { own: TeamProfile; listed: boolean; hasTeam: boolean; returnTo: string }) {
-  const [draft, setDraft] = useState(own);
-  const [visible, setVisible] = useState(listed && !hasTeam);
-  const [pending, startTransition] = useTransition();
+const BIO_MAX = 280;
+const FIELDS: ListingField[] = ['name', 'idea', 'skills', 'goal', 'contact'];
+const GOALS = Object.entries(TEAM_GOALS).map(([value, label]) => ({ value: value as TeamGoal, label }));
+const EXPERIENCE = [{ value: 'first', label: 'First hackathon' }, { value: 'returning', label: "I've hacked before" }, { value: '', label: 'Prefer not to say' }] as const;
+
+type Status = { kind: 'idle' } | { kind: 'saved'; message: string } | { kind: 'error'; message: string; retry: boolean };
+
+export function ProfileEditor({ own, listed, hasTeam, returnTo, focus }: { own: TeamProfile; listed: boolean; hasTeam: boolean; returnTo: string; focus?: string }) {
+  const stored = draftFrom(own, listed && !hasTeam);
+  const storedKey = snapshot(stored);
+  const [saved, setSaved] = useState(stored);
+  const [draft, setDraft] = useState(stored);
+  const [seenKey, setSeenKey] = useState(storedKey);
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [checked, setChecked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [pending, startTransition] = useTransition();
+  const form = useRef<HTMLFormElement>(null);
   const router = useRouter();
-  const set = <K extends keyof TeamProfile>(key: K, value: TeamProfile[K]) => { setDraft(current => ({ ...current, [key]: value })); setResult(null); };
-  const toggle = (key: 'roles' | 'seeking', role: string) => set(key, draft[key].includes(role) ? draft[key].filter(value => value !== role) : [...draft[key], role]);
-  const preview = { ...draft, name: draft.name || 'Your name', avatarUrl: own.avatarUrl,
-    githubUrl: safeWebUrl(draft.githubUrl), linkedinUrl: safeWebUrl(draft.linkedinUrl), instagramUrl: safeWebUrl(draft.instagramUrl), slackUrl: safeSlackProfileUrl(draft.slackUrl) };
-  return <>
-    <Link href={returnTo} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Back to teammate finder</Link>
-    <header className={styles.hero}><div><div className={styles.eyebrow}><span />YOUR TEAMMATE PROFILE</div><h1>Your place in the hive</h1><p>Add your skills and what you want to build. Your email stays out of the directory.</p></div></header>
-    <div className={styles.editorGrid}>
-      <div className={styles.editorPanel}>
-        <div className={styles.sectionHead}><h2>Your next collaboration starts here</h2><button type="button" className={`${styles.secondary} ${styles.mobileOnly}`} onClick={() => setPreviewOpen(true)}>Preview my card</button></div>
-        <form className={styles.form} onSubmit={event => {
-          event.preventDefault(); const form = new FormData(event.currentTarget); setResult(null);
-          startTransition(async () => { try { const response = await saveTeammateProfile(form); setResult(response); if (response.ok) router.refresh(); } catch { setResult({ ok: false, message: 'Your profile could not be saved. Try again.' }); } });
-        }}>
-          <div className={styles.formGrid}>
-            <label>Name<input name="full_name" required maxLength={100} value={draft.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
-            <label>School<input name="school" maxLength={100} value={draft.school} onChange={e => set('school', e.target.value)} autoComplete="organization" /></label>
+
+  const dirty = snapshot(draft) !== snapshot(saved);
+  // Fresh server data (after a save, or a change made elsewhere) replaces the baseline, never unsaved typing.
+  if (seenKey !== storedKey) {
+    setSeenKey(storedKey); setSaved(stored);
+    if (!dirty) setDraft(stored);
+  }
+  const { held, release } = useLeaveGuard(dirty);
+  const missing = missingFrom(draft);
+  const preview = previewOf(draft, own);
+
+  const jumpTo = useCallback((selector: string) => {
+    const field = form.current?.querySelector(selector);
+    if (!field) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    field.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    field.querySelector<HTMLElement>('input:checked, input, textarea')?.focus({ preventScroll: true });
+  }, []);
+  const jumpToField = useCallback((field: ListingField) => jumpTo(`[data-field="${field}"]`), [jumpTo]);
+  useEffect(() => {
+    const field = FIELDS.find(item => item === focus);
+    if (field) jumpToField(field);
+  }, [focus, jumpToField]);
+
+  const update = (changes: Partial<ProfileDraft>) => {
+    setDraft(current => ({ ...current, ...changes }));
+    if (status.kind !== 'idle') setStatus({ kind: 'idle' });
+    const after = missingFrom({ ...draft, ...changes });
+    if (after.length !== missing.length) setAnnouncement(readiness(after));
+  };
+  const fail = (message: string, retry = false) => { setStatus({ kind: 'error', message, retry }); setChecked(true); };
+  const discard = () => { setDraft(saved); setStatus({ kind: 'idle' }); setChecked(false); setAnnouncement('Changes discarded.'); };
+
+  const toggleVisible = () => {
+    if (!draft.visible && missing.length) {
+      fail(`Add ${describeMissing(missing)} first.`);
+      jumpToField(missing[0]);
+      return;
+    }
+    update({ visible: !draft.visible });
+  };
+
+  const save = () => {
+    if (pending || !dirty) return;
+    const next = settle(draft);
+    setDraft(next);
+    const badLink = CONTACTS.find(({ id }) => contactUrl(id, next.links[id]) === undefined);
+    const gaps = missingFrom(next);
+    if (!next.name.trim()) { fail('Add your name to save.'); jumpToField('name'); return; }
+    if (badLink) { fail(`Check your ${badLink.label} link.`); jumpTo(`[data-link="${badLink.id}"]`); return; }
+    if (next.visible && gaps.length) { fail(`Add ${describeMissing(gaps)}, or turn off Discoverability.`); jumpToField(gaps[0]); return; }
+    setStatus({ kind: 'idle' });
+    startTransition(async () => {
+      try {
+        const response = await saveTeammateProfile(toFormData(next));
+        if (!response.ok) { fail(response.message); if (response.missing?.length) jumpToField(response.missing[0]); return; }
+        const visible = response.listed ?? next.visible;
+        const message = visible ? "Saved. You're visible to other hackers." : gaps.length || hasTeam ? 'Saved.' : "Saved. You're still hidden.";
+        setSaved({ ...next, visible });
+        setDraft(current => current.visible === next.visible ? { ...current, visible } : current);
+        setChecked(false); setStatus({ kind: 'saved', message }); setAnnouncement(message);
+        router.refresh();
+      } catch { fail('Your profile could not be saved. Try again.', true); }
+    });
+  };
+
+  const goVisible = () => {
+    if (pending) return;
+    startTransition(async () => {
+      try {
+        const response = await setTeamListing(true);
+        if (!response.ok) { fail(response.message); return; }
+        setSaved(current => ({ ...current, visible: true })); setDraft(current => ({ ...current, visible: true }));
+        setStatus({ kind: 'saved', message: response.message }); setAnnouncement(response.message);
+        router.refresh();
+      } catch { fail("Couldn't change your visibility. Try again."); }
+    });
+  };
+
+  const leave = () => {
+    const anchor = held;
+    // Clear the draft first so the guard is gone before the click is replayed.
+    flushSync(() => { release(); discard(); });
+    if (anchor?.isConnected) anchor.click(); else router.push(returnTo);
+  };
+
+  const canGoVisible = status.kind === 'saved' && !dirty && !saved.visible && !missing.length && !hasTeam;
+  const changing = draft.visible !== saved.visible;
+  const saveLabel = status.kind === 'error' && status.retry && dirty ? 'Try again' : changing ? (draft.visible ? 'Save and go visible' : 'Save and hide') : 'Save changes';
+  const barText = pending ? 'Saving…' : status.kind === 'error' ? status.message
+    : dirty ? (changing ? (draft.visible ? 'Not visible until you save' : 'Still visible until you save') : 'Unsaved changes')
+    : status.kind === 'saved' ? status.message : 'All changes saved';
+  const left = BIO_MAX - draft.bio.length;
+
+  return (
+    <div className={styles.root}>
+      <Link href={returnTo} className={styles.back}><ArrowLeft size={16} aria-hidden="true" />Back to teammate finder</Link>
+      <header className={styles.head}>
+        <div><h1>Edit your teammate profile</h1><p>This is the card other hackers see. Your email is never shown.</p></div>
+        <button type="button" className={`${styles.secondary} ${styles.previewButton}`} onClick={() => setPreviewOpen(true)}>Preview card</button>
+      </header>
+      <div className={styles.grid}>
+        <form ref={form} noValidate onSubmit={event => { event.preventDefault(); save(); }}>
+          <DiscoverabilityCard visible={draft.visible} live={saved.visible && !dirty} hasTeam={hasTeam} missing={missing} onToggle={toggleVisible} onJump={jumpToField} />
+
+          <Section title="About you">
+            <div className={styles.pair}>
+              <div data-field="name">
+                <TextField label={<>Name <Required /></>} value={draft.name} maxLength={100} autoComplete="name" onChange={name => update({ name })}
+                  error={checked && !draft.name.trim() ? 'Add your name.' : undefined} />
+              </div>
+              <TextField label="School" value={draft.school} maxLength={100} autoComplete="organization" onChange={school => update({ school })} />
+            </div>
+            <div className={styles.field} data-field="idea">
+              <label htmlFor="profile-idea" className={styles.label}>What do you want to build? <Required /></label>
+              <textarea id="profile-idea" className={styles.input} rows={4} maxLength={BIO_MAX} value={draft.bio} placeholder="A campus accessibility tool, a first hardware project…"
+                aria-describedby="profile-idea-help" aria-invalid={checked && draft.visible && missing.includes('idea') ? true : undefined}
+                onChange={event => {
+                  update({ bio: event.target.value });
+                  const remaining = BIO_MAX - event.target.value.length;
+                  if (remaining <= 20 && remaining !== left) setAnnouncement(`${remaining} characters left`);
+                }} />
+              <p id="profile-idea-help" className={styles.help}>{draft.bio.trim().length < 10 ? 'At least 10 characters.' : `${draft.bio.length}/${BIO_MAX}`}</p>
+            </div>
+            <Segments legend="Hackathon experience" name="experience" options={[...EXPERIENCE]} value={draft.experience ?? ''} onChange={value => update({ experience: value || null })} />
+          </Section>
+
+          <div data-field="skills">
+            <Section title="What you bring" note="Pick a role or add a skill. Required to go visible.">
+              <RoleChips legend="Roles you can take on" selected={draft.roles} onChange={roles => update({ roles })} />
+              <TagInput label="Skills" noun="skill" placeholder="Type a skill, press Enter" tags={draft.skills} text={draft.typing.skills} announce={setAnnouncement}
+                onChange={(skills, text) => update({ skills, typing: { ...draft.typing, skills: text } })} />
+            </Section>
           </div>
-          <label>What would you love to build?<textarea name="team_bio" required={visible} minLength={visible ? 10 : undefined} maxLength={280} value={draft.bio} onChange={e => set('bio', e.target.value)} placeholder="A campus accessibility tool? Your first hardware project? Tell your next team what excites you." /><span className={styles.small}>{draft.bio.length}/280 characters · At least 10 to publish.</span></label>
-          <fieldset><legend>I can help with</legend><div className={styles.chipGroup}>{TEAM_ROLES.map(role => <label className={styles.choice} key={role}><input type="checkbox" name="team_roles" value={role} checked={draft.roles.includes(role)} onChange={() => toggle('roles', role)} />{role}</label>)}</div></fieldset>
-          <label>My skills<input name="team_skills" defaultValue={own.skills.join(', ')} onChange={e => set('skills', tags(e.target.value))} maxLength={329} placeholder="React, Python, Figma…" /><span className={styles.small}>Separate skills with commas. Up to 10 tags, 32 characters each.</span></label>
-          <fieldset><legend>I&apos;m looking for teammates who can help with</legend><div className={styles.chipGroup}>{TEAM_ROLES.map(role => <label className={styles.choice} key={role}><input type="checkbox" name="team_seeking" value={role} checked={draft.seeking.includes(role)} onChange={() => toggle('seeking', role)} />{role}</label>)}</div></fieldset>
-          <label>Project interests<input name="team_interests" defaultValue={own.interests.join(', ')} onChange={e => set('interests', tags(e.target.value))} maxLength={329} placeholder="Accessibility, climate, games…" /><span className={styles.small}>Use commas to separate up to 10 interests.</span></label>
-          <div className={styles.formGrid}>
-            <label>My goal<SelectControl label="My goal" name="team_goal" value={draft.goal ?? ''} onValueChange={value => set('goal', (value || null) as TeamProfile['goal'])} options={[{value:'',label:'Choose a goal'},...Object.entries(TEAM_GOALS).map(([value,label])=>({value,label}))]} /></label>
-            <label>Hackathon experience<SelectControl label="Hackathon experience" name="team_experience" value={draft.experience ?? ''} onValueChange={value => set('experience', (value || null) as TeamProfile['experience'])} options={[{value:'',label:'Prefer not to say'},{value:'first',label:'My first hackathon'},{value:'returning',label:"I've hacked before"}]} /></label>
+
+          <Section title="Who you're looking for">
+            <div data-field="goal"><Segments legend={<>Your goal <Required /></>} name="goal" options={GOALS} value={draft.goal} onChange={goal => update({ goal })} /></div>
+            <RoleChips legend="Roles you need" selected={draft.seeking} onChange={seeking => update({ seeking })} />
+            <TagInput label="Project interests" noun="interest" placeholder="Type an interest, press Enter" tags={draft.interests} text={draft.typing.interests} announce={setAnnouncement}
+              onChange={(interests, text) => update({ interests, typing: { ...draft.typing, interests: text } })} />
+          </Section>
+
+          <div data-field="contact">
+            <Section title="How to reach you" note="Add at least one. Hackers use it to message you. Required to go visible.">
+              {CONTACTS.map(({ id }) => <ContactField key={id} id={id} value={draft.links[id]} showError={checked} onChange={value => update({ links: { ...draft.links, [id]: value } })} />)}
+            </Section>
           </div>
-          <div className={styles.sectionDivider}><h2>Where teammates can reach you</h2><p className={styles.small}>Add your Slack member profile to make your listing available. Social links are optional.</p></div>
-          <label>Slack member profile<input type="url" name="slack_url" required={visible} value={draft.slackUrl ?? ''} onChange={e => set('slackUrl', e.target.value)} maxLength={500} placeholder="https://workspace.slack.com/team/U123ABC" /><a href="https://slack.com/help/articles/360003827751-Create-a-link-to-a-members-profile" target="_blank" rel="noopener noreferrer" className={styles.small}>How to copy your Slack member link</a></label>
-          <div className={styles.formGrid}>
-            <label>GitHub<input type="url" name="github_url" value={draft.githubUrl ?? ''} onChange={e => set('githubUrl', e.target.value)} maxLength={500} placeholder="https://github.com/you" /></label>
-            <label>LinkedIn<input type="url" name="linkedin_url" value={draft.linkedinUrl ?? ''} onChange={e => set('linkedinUrl', e.target.value)} maxLength={500} placeholder="https://linkedin.com/in/you" /></label>
+
+          <div className={styles.saveBar} data-error={status.kind === 'error' || undefined}>
+            <p className={styles.saveText} role={status.kind === 'error' ? 'alert' : undefined}>
+              {dirty && !pending && status.kind !== 'error' && <span className={styles.dot} aria-hidden="true" />}{barText}
+            </p>
+            <div className={styles.saveActions}>
+              {dirty && <button type="button" className={styles.quiet} disabled={pending} onClick={discard}>Discard</button>}
+              {canGoVisible ? <button type="button" className={styles.primary} disabled={pending} onClick={goVisible}>Go visible</button>
+                : <button type="submit" className={styles.primary} aria-disabled={!dirty || pending || undefined}>{saveLabel}</button>}
+            </div>
           </div>
-          <label>Instagram (optional)<input type="url" name="instagram_url" value={draft.instagramUrl ?? ''} onChange={e => set('instagramUrl', e.target.value)} maxLength={500} placeholder="https://instagram.com/you" /></label>
-          <label className={styles.checkLabel}><input type="checkbox" name="looking_for_team" checked={visible} disabled={hasTeam} onChange={e => { setVisible(e.target.checked); setResult(null); }} />Make my profile discoverable to other eligible hackers</label>
-          <p className={styles.small}>To publish, add a short bio, at least one skill or role, a goal, and your Slack member link. Uncheck discoverability to save an unfinished draft.</p>
-          {hasTeam && <p className={styles.small}>You already have a team here. Your individual listing stays hidden until you leave and choose to be discoverable again.</p>}
-          {result && <p className={styles.feedback} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
-          <div className={styles.inlineActions}><button type="submit" className={styles.primary} disabled={pending}>{pending ? 'Saving your profile…' : 'Save teammate profile'}</button><Link href={returnTo} className={styles.quiet}>Back to browsing</Link></div>
         </form>
+        <aside className={styles.preview} aria-labelledby="card-preview"><h2 id="card-preview">Your card</h2><ProfileCard profile={preview} preview /></aside>
       </div>
-      <aside className={`${styles.preview} ${styles.desktopPreview}`}><h2>Your card · live preview</h2><ProfileCard profile={preview} preview /><p className={`${styles.small} mt-3`}>Only saved changes appear in the directory. Listing visibility is controlled by the checkbox.</p></aside>
+      <p className={styles.srOnly} aria-live="polite">{announcement}</p>
+      {previewOpen && <Modal title="Your card" onClose={() => setPreviewOpen(false)}><ProfileCard profile={preview} preview /></Modal>}
+      {held && <Modal title="Leave without saving?" onClose={release}>
+        <p>Your changes will be lost.</p>
+        <div className={styles.modalActions}><button type="button" className={styles.primary} onClick={release}>Keep editing</button><button type="button" className={styles.secondary} onClick={leave}>Leave</button></div>
+      </Modal>}
     </div>
-    {previewOpen && <Modal title="Your teammate card" onClose={() => setPreviewOpen(false)}><ProfileCard profile={preview} preview /><p className={`${styles.small} mt-3`}>Save your profile to publish these changes.</p></Modal>}
-  </>;
+  );
 }

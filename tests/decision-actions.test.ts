@@ -224,18 +224,38 @@ describe('sendWaveEmails', () => {
   ];
 
   beforeEach(() => {
-    state.rpc = () => ({ data: claimed, error: null });
+    let claims = 0;
+    state.rpc = (name) => {
+      // First claim returns the batch; later claims are empty so the send loop stops.
+      if (name === 'claim_wave_emails_budgeted') {
+        claims += 1;
+        return {
+          data:
+            claims === 1
+              ? claimed.map((row) => ({ ...row, attempts: 1, ambiguous: false }))
+              : [],
+          error: null,
+        };
+      }
+      if (name === 'release_wave_email_claim') return { data: null, error: null };
+      if (name === 'clear_wave_email_dispatch') return { data: null, error: null };
+      if (name === 'mark_wave_email_ambiguous') return { data: null, error: null };
+      return { data: null, error: null };
+    };
     // An update hands back the row it saved, as .select() does.
     state.respond = (call) => (call.op === 'select' ? { data: null, error: null, count: 4 } : { data: [{ application_id: 'x' }], error: null });
   });
 
   it('sends each claimed email and records the result', async () => {
-    sendDecisionEmail.mockResolvedValueOnce({ sent: true }).mockResolvedValueOnce({ sent: false, error: 'bounced' });
+    sendDecisionEmail.mockResolvedValueOnce({ sent: true }).mockResolvedValueOnce({ sent: false, error: 'bounced', statusCode: 403 });
     const { sendWaveEmails } = await actions();
 
     const result = await sendWaveEmails(7);
 
-    expect(state.rpcCalls).toEqual([{ name: 'claim_wave_emails', args: { p_wave_id: 7, p_limit: 25 } }]);
+    expect(state.rpcCalls).toContainEqual({
+      name: 'claim_wave_emails_budgeted',
+      args: { p_wave_id: 7, p_limit: 25, p_include_ambiguous: true },
+    });
     expect(sendDecisionEmail.mock.calls).toEqual([
       [{ to: 'one@test.com', firstName: 'One', decision: 'accepted', idempotencyKey: `wave-7-${appId(1)}` }],
       [{ to: 'two@test.com', firstName: null, decision: 'waitlisted', idempotencyKey: `wave-7-${appId(2)}` }],
@@ -249,13 +269,33 @@ describe('sendWaveEmails', () => {
     expect(state.calls.at(-1)).toMatchObject({ table: 'wave_emails', op: 'select', filters: ['wave_id=7', 'sent_at is null'] });
   });
 
-  it('says when a result could not be saved because the email was no longer due', async () => {
-    state.respond = (call) => (call.op === 'select' ? { data: null, error: null, count: 0 } : { data: [], error: null });
+  it('requeues on daily_quota_exceeded without marking failed', async () => {
+    sendDecisionEmail
+      .mockResolvedValueOnce({ sent: true })
+      .mockResolvedValueOnce({ sent: false, error: 'quota', errorName: 'daily_quota_exceeded', statusCode: 429 });
+    state.respond = (call) => (call.op === 'select' ? { data: null, error: null, count: 1 } : { data: [{ application_id: 'x' }], error: null });
     const { sendWaveEmails } = await actions();
 
     const result = await sendWaveEmails(7);
 
-    expect(result.message).toContain('no longer due');
+    expect(result).toMatchObject({ ok: true, sent: 1, failed: 0, remaining: 1, stoppedReason: 'quota' });
+    expect(result.message).toContain('queued');
+    expect(state.rpcCalls.filter((call) => call.name === 'release_wave_email_claim')).toEqual([
+      { name: 'release_wave_email_claim', args: { p_wave_id: 7, p_application_id: appId(2) } },
+    ]);
+    expect(writes('wave_emails').every((call) => !(call.values as { error?: string }).error)).toBe(true);
+  });
+
+  it('stops with budget when claim returns nothing but unsent remain', async () => {
+    state.rpc = () => ({ data: [], error: null });
+    state.respond = () => ({ data: null, error: null, count: 40 });
+    const { sendWaveEmails } = await actions();
+
+    const result = await sendWaveEmails(7);
+
+    expect(result).toMatchObject({ ok: true, sent: 0, failed: 0, remaining: 40, stoppedReason: 'budget' });
+    expect(result.message).toContain('queued');
+    expect(sendDecisionEmail).not.toHaveBeenCalled();
   });
 
   it('spaces sends out for the rate limit', async () => {

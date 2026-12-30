@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { createClient, createSessionClient } from "@/lib/supabase/server";
-import { TABS, type Tab } from "@/components/dashboard/tabs";
+import { hubTabs, type Tab } from "@/components/dashboard/tabs";
 
 export type DashboardAccess = {
   userId: string;
@@ -23,7 +23,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export const isConfirmedHacker = (application: { decision: string | null; rsvp?: string | null } | null | undefined) =>
   application?.decision === "accepted" && application.rsvp === "confirmed";
 
-/** Same access rule as the dashboard shell: admins and confirmed hackers get every tab. */
+/** Same access rule as the dashboard shell: admins get every tab, confirmed hackers every open one. */
 export async function getAccess(supabase: Supabase, userId: string) {
   const [{ data: admin }, { data: application }] = await Promise.all([
     supabase.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle(),
@@ -31,7 +31,7 @@ export async function getAccess(supabase: Supabase, userId: string) {
   ]);
   const allowed =
     admin || isConfirmedHacker(application)
-      ? (Object.keys(TABS) as Tab[])
+      ? hubTabs(Boolean(admin))
       : (["application"] as Tab[]);
   return { admin, allowed };
 }
@@ -59,9 +59,9 @@ export async function getDashboardAccess(): Promise<DashboardAccess | null> {
 
   const isAdmin = Boolean(admin);
   const accepted = isConfirmedHacker(application);
-  // Same rule as getAccess: confirmed hackers and admins get the whole hub.
+  // Same rule as getAccess: admins get the whole hub, confirmed hackers its open tabs.
   const allowed =
-    isAdmin || accepted ? (Object.keys(TABS) as Tab[]) : (["application"] as Tab[]);
+    isAdmin || accepted ? hubTabs(isAdmin) : (["application"] as Tab[]);
 
   return {
     userId: user.id,

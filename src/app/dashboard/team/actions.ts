@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { requireTeamAccess } from '@/lib/team/access';
 import { profileInput, teammateProfileSchema, recruitingInput, recruitingTeamSchema, uuid } from '@/lib/team/schema';
-import { safeSlackProfileUrl, safeWebUrl } from '@/lib/team/profiles';
-import { LISTING_COLUMNS, teammateListingIssue } from '@/lib/team/listing';
+import { safeWebUrl, type ListingField } from '@/lib/team/profiles';
+import { LISTING_COLUMNS, missingListingFields, teammateListingIssue } from '@/lib/team/listing';
 
-export type TeamActionResult = { ok: boolean; message: string };
+export type TeamActionResult = { ok: boolean; message: string; missing?: ListingField[] };
+export type ProfileSaveResult = TeamActionResult & { listed?: boolean };
 function done(message: string): TeamActionResult {
   revalidatePath('/dashboard/team'); revalidatePath('/dashboard/team/profile'); revalidatePath('/dashboard');
   return { ok: true, message };
@@ -26,7 +27,7 @@ export async function setTeamListing(listed: boolean, found = false): Promise<Te
     if (profileError) return failure(profileError);
     if (!profile) return failure(null);
     const issue = teammateListingIssue(profile);
-    if (issue) return { ok: false, message: `${issue} Open Edit profile to finish your card.` };
+    if (issue) return { ok: false, message: `${issue} Open Edit profile to finish your card.`, missing: missingListingFields(profile) };
   }
   const { error } = await access.session.rpc('confirm_teammate_availability', { p_listed: listed, p_found: found });
   if (error?.code === 'PGRST202') {
@@ -34,20 +35,26 @@ export async function setTeamListing(listed: boolean, found = false): Promise<Te
     const legacy = await access.session.from('profiles').update({ looking_for_team: listed }).eq('id', access.user.id).select('id').maybeSingle();
     if (legacy.error || !legacy.data) return failure(legacy.error);
   } else if (error) return failure(error);
-  return done(found ? 'Congrats on finding your team! Your listing is hidden.' : listed ? 'Your availability is confirmed. You are discoverable.' : 'Your profile is hidden from the directory.');
+  return done(found ? 'Congrats on finding your team! Your listing is hidden.' : listed ? "You're visible to other hackers." : "You're hidden from the directory.");
 }
 
-export async function saveTeammateProfile(form: FormData): Promise<TeamActionResult> {
+export async function saveTeammateProfile(form: FormData): Promise<ProfileSaveResult> {
   const access = await requireTeamAccess();
   if (!access.ok) return failure(null);
   const parsed = teammateProfileSchema.safeParse(profileInput(form));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const profile = parsed.data;
+  if (profile.looking_for_team) {
+    const issue = teammateListingIssue(profile);
+    if (issue) return { ok: false, message: issue, missing: missingListingFields(profile) };
+  }
   const { error, data } = await access.session.from('profiles').update({ ...profile,
-    slack_url: safeSlackProfileUrl(profile.slack_url), github_url: safeWebUrl(profile.github_url),
+    github_url: safeWebUrl(profile.github_url),
     linkedin_url: safeWebUrl(profile.linkedin_url), instagram_url: safeWebUrl(profile.instagram_url),
-  }).eq('id', access.user.id).select('id').maybeSingle();
-  return error || !data ? failure(error) : done('Your teammate profile is saved.');
+  }).eq('id', access.user.id).select('id,looking_for_team').maybeSingle();
+  if (error || !data) return failure(error);
+  // Non-owner memberships still force looking_for_team=false; report what was stored.
+  return { ...done('Your teammate profile is saved.'), listed: data.looking_for_team === true };
 }
 
 export async function updateBookmark(targetId: string, enabled: boolean): Promise<TeamActionResult> {
@@ -66,10 +73,19 @@ export async function saveRecruitingTeam(form: FormData): Promise<TeamActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const id = String(form.get('id') ?? '');
   if (id && !uuid.safeParse(id).success) return failure(null);
+  // Contact links are shown via team_post_posters(). Owning a team no longer
+  // forces the hacker card hidden; still require at least one contact link.
+  const { data: owner, error: ownerError } = await access.session.from('profiles')
+    .select('linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
+  if (ownerError || !owner) return failure(ownerError);
+  const reachable = [owner.linkedin_url, owner.github_url, owner.instagram_url].some(url => safeWebUrl(url ?? null));
+  if (!reachable) {
+    return { ok: false, message: 'Add a LinkedIn, GitHub, or Instagram link on your profile before publishing a team post.' };
+  }
   const query = id ? access.session.from('recruiting_teams').update(parsed.data).eq('id', id).eq('owner_id', access.user.id)
     : access.session.from('recruiting_teams').insert({ ...parsed.data, owner_id: access.user.id });
   const { data, error } = await query.select('id').maybeSingle();
-  return error || !data ? failure(error) : done(id ? 'Team post updated.' : 'Your team post is published. Hackers can contact you on Slack.');
+  return error || !data ? failure(error) : done(id ? 'Team post updated.' : 'Your team post is published. Hackers can reach you through the links on your profile.');
 }
 
 export async function leaveTeam(teamId: string, disband = false): Promise<TeamActionResult> {
@@ -78,5 +94,5 @@ export async function leaveTeam(teamId: string, disband = false): Promise<TeamAc
   const query = disband ? access.session.from('recruiting_teams').delete().eq('id', teamId).eq('owner_id', access.user.id)
     : access.session.from('team_memberships').delete().eq('team_id', teamId).eq('user_id', access.user.id);
   const { error, data } = await query.select('id').maybeSingle();
-  return error || !data ? failure(error) : done(disband ? 'Team post removed. You can make your hacker profile visible again.' : 'You left the existing roster. Reconfirm your availability to appear in the directory again.');
+  return error || !data ? failure(error) : done(disband ? 'Team post removed.' : 'You left the existing roster. Reconfirm your availability to appear in the directory again.');
 }

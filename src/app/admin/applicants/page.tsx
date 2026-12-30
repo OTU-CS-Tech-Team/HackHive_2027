@@ -13,12 +13,15 @@ import { requireAdmin } from "@/lib/admin/require-admin";
 import { STAGED_LOAD_FAILED, loadStagedMap } from "@/lib/decisions/staged";
 import { displayTier, type HiveScore } from "@/lib/hive/view";
 import { formatDateTime } from "@/lib/time";
-import { nextReminderAt } from "@/lib/admin/draft-reminders";
+import { cooldownAnchor, nextReminderAt, type DraftReminderQueueProgress } from "@/lib/admin/draft-reminders";
+import { loadLatestReminderSentAt, loadQueueProgress } from "@/lib/admin/draft-reminder-store";
 import { ApplicantsBrowser } from "./ApplicantsBrowser";
 import { ReviewNotice } from "./DecisionControls";
 import { DraftReminder } from "./DraftReminder";
 
 export const metadata: Metadata = { title: "Applicants | HackHive 2027" };
+// Queuing + sending today's 75 reminders can take most of a minute.
+export const maxDuration = 60;
 
 type SearchParams = Promise<{ status?: string | string[]; q?: string | string[] }>;
 
@@ -134,7 +137,7 @@ function daysAgo(iso: string, now: number) {
 async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof requireAdmin>>; ids: string[] }) {
   const { data: run, error } = await session
     .from("draft_reminder_runs")
-    .select("started_at, recipients, sent, failed, skipped, sender:profiles!sent_by(full_name, email)")
+    .select("id, started_at, recipients, sent, failed, skipped, sender:profiles!sent_by(full_name, email)")
     .order("started_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -143,13 +146,31 @@ async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof 
   type Sender = { full_name: string | null; email: string | null };
   const joined = run?.sender as Sender | Sender[] | null | undefined;
   const sender = Array.isArray(joined) ? joined[0] : joined;
-  const handled = run ? run.sent + run.failed + run.skipped : 0;
-  const next = nextReminderAt(run?.started_at);
+
+  let queue: DraftReminderQueueProgress | null = null;
+  let queueError: string | null = null;
+  let lastSentAt: string | null = null;
+  if (run) {
+    try {
+      queue = await loadQueueProgress(session, run.id, run.recipients);
+    } catch (loadError) {
+      queueError = loadError instanceof Error ? loadError.message : "Couldn't load the reminder queue.";
+    }
+  }
+  try {
+    lastSentAt = await loadLatestReminderSentAt(session);
+  } catch {
+    // Cooldown falls back to started_at alone.
+  }
+  const anchor = cooldownAnchor(run?.started_at, lastSentAt);
+  const next = nextReminderAt(anchor);
   const cooldown = next && next > now ? { until: next, label: formatDateTime(new Date(next).toISOString()) } : null;
+  const pending = queue?.pending ?? 0;
+  const handled = run ? run.sent + run.failed + run.skipped : 0;
 
   return (
     <>
-      <DraftReminder ids={ids} now={now} cooldown={cooldown} />
+      <DraftReminder ids={ids} now={now} cooldown={cooldown} queue={queue} />
       <section aria-labelledby="last-reminder-heading" className="mb-4 rounded-lg border border-neutral-200 p-5">
         <h2 id="last-reminder-heading" className="text-sm font-medium text-neutral-600">
           Last reminder
@@ -167,9 +188,14 @@ async function Reminders({ session, ids }: { session: Awaited<ReturnType<typeof 
               {sender && <>By {sender.full_name || sender.email} · </>}
               {run.sent} of {run.recipients} sent
               {run.failed > 0 && ` · ${run.failed} failed`}
-              {run.skipped > 0 && ` · ${run.skipped} skipped (already submitted)`}
-              {handled < run.recipients && ` · still sending, or stopped early`}
+              {run.skipped > 0 && ` · ${run.skipped} skipped`}
+              {pending > 0
+                ? ` · ${pending} queued for later days`
+                : handled < run.recipients
+                  ? ` · finished early (${run.recipients - handled} not sent)`
+                  : null}
             </p>
+            {queueError && <p className="mt-1 text-sm text-red-700">{queueError}</p>}
           </>
         )}
       </section>

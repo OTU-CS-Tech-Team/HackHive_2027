@@ -1,20 +1,24 @@
 'use client';
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { filterTeammates, teamSchools, matchReasons, TEAM_ROLES, TEAM_GOALS, type TeamProfile, type Bookmark } from '@/lib/team/profiles';
 import { updateBookmark, type TeamActionResult } from './actions';
-import { updateTeamQuery } from './team-query';
-import { ProfileCard, ProfileRow } from './ProfileCard';
+import { updateTeamQuery, useTeamSearchParams } from './team-query';
+import { ProfileCard } from './ProfileCard';
+import { HackerCard } from './HackerCard';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { SelectControl } from './SelectControl';
 import styles from './team.module.css';
+import cards from './hacker-card.module.css';
 
+// Fills whole rows at four, three or two cards across.
+const PAGE = 12;
 const filterKeys = ['q', 'school', 'role', 'interest', 'goal', 'first', 'github'];
 export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = false }: {
   profiles: TeamProfile[]; own: TeamProfile; bookmarks: Bookmark[]; upgraded: boolean; savedOnly?: boolean;
 }) {
-  const params = useSearchParams();
+  const params = useTeamSearchParams();
   const router = useRouter();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -44,9 +48,9 @@ export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = 
       return a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id);
     });
   }, [profiles, q, school, github, savedOnly, marks, role, interest, goal, first, sort, own]);
-  const shown = Math.min(Math.max(9, Math.floor(Number(params.get('shown'))) || 9), Math.max(filtered.length, 9));
+  const shown = Math.min(Math.max(PAGE, Math.floor(Number(params.get('shown'))) || PAGE), Math.max(filtered.length, PAGE));
   const visible = filtered.slice(0, shown);
-  const nextBatch = Math.min(9, filtered.length - shown);
+  const nextBatch = Math.min(PAGE, filtered.length - shown);
   const selected = selectedId ? filtered.find(profile => profile.id === selectedId) ?? profiles.find(profile => profile.id === selectedId) ?? null : null;
   const change = (key: string, value: string) => updateTeamQuery({ [key]: value || null });
   const mutate = (work: () => Promise<TeamActionResult>) => {
@@ -74,12 +78,12 @@ export function TeamDirectory({ profiles, own, bookmarks, upgraded, savedOnly = 
       <div className={styles.inlineActions}><div className={styles.sort}><span className={styles.desktopOnly}>Sort by</span><SelectControl label="Sort hackers" value={sort} onValueChange={value => change('sort', value)} options={[{value:'recommended',label:'Suggested for you'},{value:'recent',label:'Recently confirmed'},{value:'name',label:'Name'}]} /></div><button type="button" className={`${styles.secondary} ${styles.mobileOnly}`} onClick={() => setFiltersOpen(true)}><Icon name="filters" />Filters{activeCount ? ` (${activeCount})` : ''}</button></div>
     </div>
     {feedback && <p role={feedback.ok ? 'status' : 'alert'} className={styles.feedback}>{feedback.message}</p>}
-    {visible.length ? <ul className={styles.peopleList}>{visible.map(profile => <li key={profile.id}><ProfileRow profile={profile} onOpen={() => setSelectedId(profile.id)} /></li>)}</ul> :
-      <div className={styles.empty}><span aria-hidden="true">✦</span><h3>{activeCount ? 'Your people might be one filter away.' : savedOnly ? 'Make room for a few great possibilities.' : 'A great team could start with you.'}</h3>
-        <p>{activeCount ? 'Try another skill or widen your search. Your next teammate could be from any school.' : savedOnly ? 'Save profiles as you browse. They will appear here while those hackers are discoverable.' : 'No other hackers are listed yet. Make yourself discoverable and check back as people join.'}</p>
-        {activeCount ? <button className={styles.secondary} type="button" onClick={clear}>Show all hackers</button> : savedOnly ? <button className={styles.secondary} type="button" onClick={() => updateTeamQuery({ view: null })}>Explore hackers</button> : null}
+    {visible.length ? <ul className={cards.list}>{visible.map(profile => <li key={profile.id}><HackerCard profile={profile} onOpen={() => setSelectedId(profile.id)} /></li>)}</ul> :
+      <div className={`${styles.empty} ${savedOnly ? styles.savedEmpty : ''}`}><h3>{activeCount ? 'Your people might be one filter away.' : savedOnly ? 'Save hackers as you browse' : 'A great team could start with you.'}</h3>
+        <p>{activeCount ? 'Try another skill or widen your search. Your next teammate could be from any school.' : savedOnly ? 'Open a profile and tap the bookmark. Saved hackers show up here while they stay discoverable.' : 'No other hackers are listed yet. Make yourself discoverable and check back as people join.'}</p>
+        {activeCount ? <button className={styles.secondary} type="button" onClick={clear}>Show all hackers</button> : savedOnly ? <button className={styles.cta} type="button" onClick={() => updateTeamQuery({ view: null })}>Explore hackers</button> : null}
       </div>}
-    {shown < filtered.length && <div className={styles.loadMore}><button type="button" className={styles.secondary} onClick={() => updateTeamQuery({ shown: String(shown + 9) }, false)}>Show {nextBatch} more {nextBatch === 1 ? 'hacker' : 'hackers'}</button><span className={styles.small}>Keep exploring at your own pace.</span></div>}
+    {shown < filtered.length && <div className={styles.loadMore}><button type="button" className={styles.secondary} onClick={() => updateTeamQuery({ shown: String(shown + PAGE) }, false)}>Show {nextBatch} more {nextBatch === 1 ? 'hacker' : 'hackers'}</button><span className={styles.small}>Keep exploring at your own pace.</span></div>}
     {selected && <Modal title={selected.name} onClose={() => setSelectedId(null)}>
       <ProfileCard profile={selected} saved={marks.get(selected.id)?.saved} disabled={pending}
         reasons={sort === 'recommended' ? matchReasons(own, selected) : []}
