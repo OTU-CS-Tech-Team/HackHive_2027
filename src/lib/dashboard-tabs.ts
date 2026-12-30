@@ -14,6 +14,18 @@ export const TABS = {
 
 export type Tab = keyof typeof TABS;
 
+/**
+ * Tabs only admins can see for now. Hardware checkout and the scavenger hunt open
+ * closer to the hackathon: remove a key here to show that tab to confirmed hackers.
+ */
+export const ADMIN_ONLY_TABS: readonly Tab[] = ["checkout", "hunt"];
+
+/** Every tab for admins; for confirmed hackers, every tab that has opened. */
+export function hubTabs(isAdmin: boolean): Tab[] {
+  const tabs = Object.keys(TABS) as Tab[];
+  return isAdmin ? tabs : tabs.filter((tab) => !ADMIN_ONLY_TABS.includes(tab));
+}
+
 export const PROFILE_VIEWS = {
   info: "Personal info",
   passport: "HackHive Badge",

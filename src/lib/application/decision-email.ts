@@ -35,7 +35,7 @@ const CONTENT: Record<Decision, { subject: string; paragraphs: (mark: Mark) => s
 // Accepted hackers RSVP on their dashboard (see 20261209000000_rsvp.sql).
 const DASHBOARD_HEADING = 'Confirm your spot within 7 days 🎟️';
 const DASHBOARD_BODY =
-  "Open your dashboard and let us know you're coming. Confirming unlocks your hacker dashboard: the schedule, your passport, teammates, hardware and points.";
+  "Open your dashboard and let us know you're coming. Confirming unlocks your hacker dashboard: the schedule, your passport, teammates and points.";
 const DECLINE_BODY = "Can't make it? Tell us there too, so we can offer your spot to someone on the waitlist.";
 
 // Returns the body only; sendDecisionEmail wraps it in the branded shell.

@@ -312,7 +312,7 @@ function RsvpPanel({ initial, deadline }: { initial: Rsvp | null; deadline: stri
           <PartyPopper className="size-4" aria-hidden />
           You&apos;re confirmed. See you at HackHive 2027!
         </p>
-        <p className="mt-1 text-sm text-green-900">Your full hacker dashboard is unlocked: the schedule, your passport, teammates, hardware and points.</p>
+        <p className="mt-1 text-sm text-green-900">Your full hacker dashboard is unlocked: the schedule, your passport, teammates and points.</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link href="/dashboard?tab=schedule" className={primary}>
             <CalendarDays className="size-4" aria-hidden />
