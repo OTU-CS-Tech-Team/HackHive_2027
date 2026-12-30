@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { showShopEntries, showShopPoints, watchShopGeometry, type ShopBox, type ShopGeometry } from "@/lib/prize-wall-background";
 
@@ -89,23 +88,17 @@ export function ShopLayout({
   points,
   shop,
   lead,
-  onPurchase,
 }: {
   points: number;
   shop: ShopItem[];
   lead?: ReactNode;
-  /** Buys one item. Return { error } to show a message in the popup. */
-  onPurchase?: (itemId: string) => Promise<{ error?: string } | void>;
 }) {
-  const router = useRouter();
   const ref = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const geometry = useShopWindow(ref);
   const panelsHidden = useSyncExternalStore(subscribePanels, panelsHiddenNow, () => false);
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
 
   const perPage = 6; // one per shelf
   const pages = Math.max(1, Math.ceil(shop.length / perPage));
@@ -137,30 +130,6 @@ export function ShopLayout({
       return () => window.clearTimeout(timeout);
     }
   }, [panelsHidden]);
-
-  const confirm = async () => {
-    if (!panelsHidden || !selected || !onPurchase || pending) return;
-    setPending(true);
-    setError("");
-    try {
-      const result = await onPurchase(selected.id);
-      if (result?.error) return setError(result.error);
-      setSelectedId(null);
-      router.refresh(); // reload points and stock
-    } catch {
-      setError("Purchase failed. Please try again.");
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const blocked = !selected
-    ? ""
-    : selected.stock === 0
-      ? "Sold out"
-      : points < selected.cost
-        ? "Not enough points"
-        : "";
 
   const arrow = (direction: -1 | 1, win: Box) => (
     <button
@@ -214,7 +183,6 @@ export function ShopLayout({
                 aria-label={`${label(item)}, ${item.cost} points`}
                 disabled={!panelsHidden}
                 onClick={() => {
-                  setError("");
                   setSelectedId(item.id);
                 }}
                 className="!m-0 cursor-pointer bg-transparent p-0 disabled:cursor-not-allowed"
@@ -258,7 +226,6 @@ export function ShopLayout({
         <dialog
           ref={dialog}
           onClose={() => setSelectedId(null)}
-          onCancel={(e) => pending && e.preventDefault()}
           aria-labelledby="prize-dialog-title"
           className="m-auto w-[min(360px,calc(100vw-32px))] rounded-xl border-2 bg-white p-5"
           style={{ color: INK, borderColor: INK }}
@@ -268,23 +235,9 @@ export function ShopLayout({
           </h3>
           {selected.description && <p className="mt-3 whitespace-pre-line">{selected.description}</p>}
           <p className="mt-3 font-bold">{selected.cost} pts</p>
-          {error && (
-            <p role="alert" className="mt-3 text-red-700">
-              {error}
-            </p>
-          )}
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" className={dialogButton} disabled={pending} onClick={() => dialog.current?.close()}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={`${dialogButton} text-white`}
-              style={{ background: INK }}
-              disabled={pending || !onPurchase || blocked !== ""}
-              onClick={confirm}
-            >
-              {blocked || (pending ? "Purchasing..." : "Confirm purchase")}
+            <button type="button" className={`${dialogButton} text-white`} style={{ background: INK }} onClick={() => dialog.current?.close()}>
+              Close
             </button>
           </div>
         </dialog>
