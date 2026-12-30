@@ -26,17 +26,15 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
   const teams = data.teams.filter(team => team.status === 'recruiting' && team.owner_id !== data.own.id &&
     (!role || team.roles_needed.includes(role)) && (!goal || team.goal === goal) &&
     `${team.name} ${team.pitch} ${team.roles_needed.join(' ')} ${team.interests.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
+  // Poster contact/name/avatar come only from team_post_posters() — never the
+  // hacker directory. Publishing a team always hides the owner's listing via
+  // team_add_owner → team_internal.member_joined (looking_for_team=false).
   const posterOf = (ownerId: string): TeamPostPoster | null => {
     const fromRpc = data.posters.find(poster => poster.id === ownerId);
     if (fromRpc) return fromRpc;
-    // Pre-migration fallback: own profile always readable; others only if listed.
-    if (ownerId === data.own.id) {
-      const { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl } = data.own;
-      return { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl };
-    }
-    const listed = data.profiles.find(profile => profile.id === ownerId);
-    if (!listed) return null;
-    const { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl } = listed;
+    // Pre-migration only: own row is still readable to self via profiles_read.
+    if (ownerId !== data.own.id) return null;
+    const { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl } = data.own;
     return { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl };
   };
   const act = (work: () => Promise<TeamActionResult>, onSuccess?: () => void) => {

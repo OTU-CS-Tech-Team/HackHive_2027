@@ -1,7 +1,11 @@
--- Team posts are their own opt-in. Hub users must see the poster's name,
--- avatar, and contact links even when the poster has looking_for_team=false
--- (hacker card hidden). profiles_read and teammate_directory() intentionally
--- hide those rows; this projection is scoped to owners of recruiting teams.
+-- Team posts are their own opt-in. Publishing inserts the owner into
+-- team_memberships (team_add_owner); team_internal.member_joined then sets
+-- looking_for_team=false / team_found=true — intentional (solo hacker card
+-- hides once you're on a team). So every recruiting poster is always hidden
+-- from profiles_read / teammate_directory(). Hub users still need the
+-- poster's name, avatar, and LinkedIn/GitHub/Instagram via this projection,
+-- which ignores looking_for_team and only requires status='recruiting'.
+-- Do not change those membership triggers.
 --
 -- APPLY TO PROD before/at merge of the app change that calls this RPC.
 -- Idempotent: create or replace + revoke/grant only; no drops of existing objects.

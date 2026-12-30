@@ -86,7 +86,7 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
     bookmarks = results[0]!; teams = results[1]!; members = results[2]!;
     const posterResult = results[3] as { data: unknown[] | null; error: { code?: string } | null };
     if (posterResult.error?.code === 'PGRST202') {
-      // team_post_posters migration not applied yet; fall back to listed directory profiles.
+      // Migration not applied yet; other viewers cannot resolve poster contact until it is.
       posters = [];
     } else if (posterResult.error) {
       return { ok: false };

@@ -73,8 +73,9 @@ export async function saveRecruitingTeam(form: FormData): Promise<TeamActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const id = String(form.get('id') ?? '');
   if (id && !uuid.safeParse(id).success) return failure(null);
-  // Team cards show the poster's profile links via team_post_posters() — a team
-  // post is its own opt-in, so looking_for_team (hacker card visibility) is not required.
+  // Contact links are shown via team_post_posters(). Publishing always hides the
+  // owner's hacker card (member_joined sets looking_for_team=false), so never
+  // require looking_for_team here — only at least one contact link.
   const { data: owner, error: ownerError } = await access.session.from('profiles')
     .select('linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
   if (ownerError || !owner) return failure(ownerError);
