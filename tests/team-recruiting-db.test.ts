@@ -66,6 +66,7 @@ beforeAll(async () => {
   // Use a single prepared statement, as well as the SQL editor's execution path.
   // This catches dependency resolution before the tables/schema are created.
   await db.query(await readFile('supabase/migrations/20261024231211_teammate_discovery_and_recruiting.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20261230130000_team_owner_keeps_listing.sql', 'utf8'));
   for (let n = 1; n <= 8; n++) {
     await db.query(`insert into auth.users(id) values($1);`, [user(n)]);
     await db.query(`insert into public.profiles(id,email,full_name,school,slack_url,looking_for_team) values($1,$2,$3,'Ontario Tech','https://demo.slack.com/team/U123ABC',true);`, [user(n), `private-${n}@example.test`, `Hacker ${n}`]);
@@ -77,7 +78,7 @@ afterEach(async () => { await db.exec('reset role; rollback;'); });
 afterAll(async () => { await db.close(); });
 
 describe('teammate recruiting database authorization and invariants', () => {
-  it('publishes only the team Slack contact while keeping its owner profile private', async () => {
+  it('publishes team Slack contact and leaves a listed owner readable to other hub users', async () => {
     const team = await createTeam();
     await asOwner();
     await db.exec(await readFile('supabase/migrations/20261025011816_teammate_slack_contact.sql', 'utf8'));
@@ -86,7 +87,8 @@ describe('teammate recruiting database authorization and invariants', () => {
     await rejects(`update public.recruiting_teams set slack_url='javascript:alert(1)' where id='${team}';`);
     await asUser(2);
     expect((await db.query('select slack_url from public.recruiting_teams;')).rows).toEqual([{ slack_url: 'https://demo.slack.com/team/U123ABC' }]);
-    expect((await db.query(`select id from public.profiles where id='${user(1)}';`)).rows).toEqual([]);
+    // Owner stays looking_for_team=true after publish, so the legacy RLS branch still exposes them.
+    expect((await db.query(`select id from public.profiles where id='${user(1)}';`)).rows).toEqual([{ id: user(1) }]);
   });
 
   it('retires request writes and approvals without deleting existing teams', async () => {
@@ -149,10 +151,10 @@ describe('teammate recruiting database authorization and invariants', () => {
     await rejects(`insert into public.teammate_bookmarks(owner_id,target_id) values('${user(1)}','${user(2)}');`, /row-level security/);
   });
 
-  it('creates the owner membership and automatically hides the owner listing', async () => {
+  it('creates the owner membership without hiding the owner listing', async () => {
     const team = await createTeam();
     expect(await scalar<number>(`select count(*)::int as value from public.team_memberships where team_id='${team}';`)).toBe(1);
-    expect((await db.query(`select looking_for_team,team_found from public.profiles where id='${user(1)}';`)).rows).toEqual([{ looking_for_team: false, team_found: true }]);
+    expect((await db.query(`select looking_for_team,team_found from public.profiles where id='${user(1)}';`)).rows).toEqual([{ looking_for_team: true, team_found: false }]);
     await rejects(`insert into public.recruiting_teams(owner_id,name,pitch) values('${user(2)}','Spoofed team','Trying to assign someone else');`);
     await asUser(8);
     await rejects(`insert into public.recruiting_teams(owner_id,name,pitch) values('${user(8)}','Rejected user','Trying without accepted access');`, /row-level security/);
@@ -220,9 +222,20 @@ describe('teammate recruiting database authorization and invariants', () => {
     expect((await db.query(`select looking_for_team,team_found,team_confirmed_at is not null as confirmed from public.profiles where id='${user(2)}';`)).rows).toEqual([{ looking_for_team: true, team_found: false, confirmed: true }]);
   });
 
-  it('does not relist current members, even with a direct profile update', async () => {
-    await createTeam(); await db.query(`update public.profiles set looking_for_team=true,team_found=false where id='${user(1)}';`);
+  it('lets team owners toggle listing, but not members who joined someone else', async () => {
+    const team = await createTeam();
+    await asUser(1);
+    expect(await scalar<boolean>(`select looking_for_team as value from public.profiles where id='${user(1)}';`)).toBe(true);
+    await db.query('select public.confirm_teammate_availability(false,false);');
     expect(await scalar<boolean>(`select looking_for_team as value from public.profiles where id='${user(1)}';`)).toBe(false);
+    await db.query('select public.confirm_teammate_availability(true,false);');
+    expect(await scalar<boolean>(`select looking_for_team as value from public.profiles where id='${user(1)}';`)).toBe(true);
+
+    const request = await apply(team, 2);
+    await asUser(1); await db.query(`select public.review_team_join('${request}',true);`);
+    await asUser(2);
+    await db.query(`update public.profiles set looking_for_team=true,team_found=false where id='${user(2)}';`);
+    expect(await scalar<boolean>(`select looking_for_team as value from public.profiles where id='${user(2)}';`)).toBe(false);
     await rejects('select public.confirm_teammate_availability(true,false);', /Leave your current team/);
   });
 
