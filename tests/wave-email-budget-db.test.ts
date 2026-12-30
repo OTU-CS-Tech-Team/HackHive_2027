@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-// Runs the release-waves + daily-budget migrations in isolated PostgreSQL.
+// Runs release-waves + draft-reminder-queue + shared-budget migrations in isolated PostgreSQL.
 const db = new PGlite();
 const app = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const ADMIN = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -33,20 +33,34 @@ beforeAll(async () => {
     $$;
     create trigger applications_protect_decision before insert or update on public.applications
       for each row execute function public.protect_application_decision();
+    create table public.draft_reminder_runs (
+      id uuid primary key default gen_random_uuid(),
+      started_at timestamptz not null default now(),
+      sent_by uuid references public.profiles on delete set null,
+      recipients int not null check (recipients >= 0),
+      sent int not null default 0 check (sent >= 0),
+      failed int not null default 0 check (failed >= 0),
+      skipped int not null default 0 check (skipped >= 0)
+    );
     alter table public.applications enable row level security;
     create policy admin_all on public.applications for all to authenticated using (public.is_admin()) with check (public.is_admin());
     grant select, update on public.applications to authenticated;
     grant usage on schema public, auth to anon, authenticated, service_role;
     grant select, insert, update, delete on public.profiles to authenticated;
+    grant select, insert, update on public.draft_reminder_runs to authenticated;
     insert into public.profiles values ('${ADMIN}'), ('${HACKER}');
   `);
   await db.exec('alter default privileges in schema public grant all on tables to authenticated, anon;');
-  for (const name of ['20261122000000_release_waves.sql', '20261212000000_wave_email_daily_budget.sql']) {
+  for (const name of [
+    '20261122000000_release_waves.sql',
+    '20261211000000_draft_reminder_queue.sql',
+    '20261212000000_wave_email_daily_budget.sql',
+  ]) {
     const migration = await readFile(`supabase/migrations/${name}`, 'utf8');
     await db.exec(migration);
     await db.exec(migration); // safe to run twice
   }
-}, 30000);
+}, 60000);
 
 beforeEach(async () => {
   await db.exec('begin;');
@@ -74,7 +88,6 @@ async function asServiceRole() {
 }
 
 async function seedApps(count: number) {
-  // Insert as the migration owner (not authenticated) — same as release-waves-db tests.
   const values = Array.from({ length: count }, (_, i) => {
     const n = i + 1;
     return `('${app(n)}', 'submitted', 'user${n}@test.com', 'User${n}', null)`;
@@ -89,8 +102,12 @@ const stage = (n: number, decision = 'accepted') =>
 const release = async () =>
   (await db.query<{ wave_id: number }>(`select wave_id from public.release_wave(false, now())`)).rows[0].wave_id;
 
-const claim = async (wave: number, limit = 10) =>
-  (await db.query<{ application_id: string }>(`select application_id from public.claim_wave_emails(${wave}, ${limit})`)).rows;
+const claimBudgeted = async (wave: number, limit = 10, includeAmbiguous = false) =>
+  (
+    await db.query<{ application_id: string; attempts: number; ambiguous: boolean }>(
+      `select application_id, attempts, ambiguous from public.claim_wave_emails_budgeted(${wave}, ${limit}, ${includeAmbiguous})`,
+    )
+  ).rows;
 
 const claimPending = async (limit = 90) =>
   (
@@ -102,41 +119,41 @@ const claimPending = async (limit = 90) =>
 const releaseClaim = (wave: number, applicationId: string) =>
   db.exec(`select public.release_wave_email_claim(${wave}, '${applicationId}');`);
 
-describe('claim_wave_emails daily budget', () => {
-  it('caps a claim at the remaining UTC-day budget of 90', async () => {
-    await seedApps(95);
-    for (let n = 1; n <= 95; n++) await stage(n);
-    const wave = await release();
+const markAmbiguous = (wave: number, applicationId: string) =>
+  db.exec(`select public.mark_wave_email_ambiguous(${wave}, '${applicationId}');`);
 
-    const first = await claim(wave, 100);
-    expect(first).toHaveLength(90);
-
-    // 90 in-flight claims reserve the whole budget; nothing else is claimable today.
-    expect(await claim(wave, 100)).toEqual([]);
-  });
-
-  it('subtracts already-sent emails from today’s budget', async () => {
+describe('shared Resend daily budget', () => {
+  it('caps wave claims at the shared 90 remaining after draft reminders', async () => {
     await seedApps(5);
     for (const n of [1, 2, 3, 4, 5]) await stage(n);
     const wave = await release();
 
-    const claimed = await claim(wave, 3);
-    expect(claimed).toHaveLength(3);
-    for (const row of claimed) {
-      await db.exec(
-        `update public.wave_emails set sent_at = now(), claimed_at = null where application_id = '${row.application_id}';`,
-      );
+    // 88 draft reminders already sent today → only 2 shared slots left.
+    await db.exec('reset role;');
+    const run = (await db.query<{ id: string }>(`
+      insert into public.draft_reminder_runs (recipients, sent_by) values (88, '${ADMIN}') returning id;
+    `)).rows[0].id;
+    for (let i = 0; i < 88; i++) {
+      const id = `cccccccc-0000-0000-0000-${String(i + 1).padStart(12, '0')}`;
+      await db.exec(`
+        insert into public.applications (id, status, email, first_name, decision)
+        values ('${id}', 'draft', 'd${i}@test.com', 'D${i}', null)
+        on conflict (id) do nothing;
+        insert into public.draft_reminder_queue (id, run_id, application_id, status, sent_at)
+        values (gen_random_uuid(), '${run}', '${id}', 'sent', now());
+      `);
     }
+    await asAdmin();
 
-    // 3 sent today → 87 remaining; 2 unsent left on the wave.
-    expect((await claim(wave, 50)).map((row) => row.application_id).sort()).toEqual([app(4), app(5)].sort());
+    expect(await claimBudgeted(wave, 10)).toHaveLength(2);
+    expect(await claimBudgeted(wave, 10)).toEqual([]);
   });
 
   it('refunds attempts when a claim is released for quota', async () => {
     await seedApps(1);
     await stage(1);
     const wave = await release();
-    await claim(wave, 1);
+    await claimBudgeted(wave, 1);
 
     const before = (
       await db.query<{ attempts: number }>(`select attempts from public.wave_emails where application_id = '${app(1)}'`)
@@ -152,6 +169,30 @@ describe('claim_wave_emails daily budget', () => {
     ).rows[0];
     expect(after.attempts).toBe(0);
     expect(after.claimed_at).toBeNull();
+  });
+
+  it('keeps ambiguous rows out of the cron claim', async () => {
+    await seedApps(2);
+    await stage(1);
+    await stage(2);
+    const wave = await release();
+    await claimBudgeted(wave, 2);
+    await db.exec(`update public.wave_emails set claimed_at = null;`);
+    await markAmbiguous(wave, app(1));
+
+    await asServiceRole();
+    const rows = await claimPending(90);
+    expect(rows.map((row) => row.application_id)).toEqual([app(2)]);
+  });
+
+  it('lets an admin Retry include ambiguous rows', async () => {
+    await seedApps(1);
+    await stage(1);
+    const wave = await release();
+    await markAmbiguous(wave, app(1));
+
+    expect(await claimBudgeted(wave, 1, false)).toEqual([]);
+    expect((await claimBudgeted(wave, 1, true)).map((row) => row.application_id)).toEqual([app(1)]);
   });
 
   it('lets the service role claim across waves for the cron', async () => {
@@ -172,7 +213,19 @@ describe('claim_wave_emails daily budget', () => {
     await stage(1);
     const wave = await release();
     await asHacker();
-    expect(await claim(wave)).toEqual([]);
+    expect(await claimBudgeted(wave)).toEqual([]);
     expect(await claimPending()).toEqual([]);
+  });
+
+  it('does not replace the original claim_wave_emails function', async () => {
+    await seedApps(1);
+    await stage(1);
+    const wave = await release();
+    // Original invoker function still exists and has no budget awareness in its body
+    // from the first migration — calling it as admin still works for compatibility.
+    const { rows } = await db.query<{ application_id: string }>(
+      `select application_id from public.claim_wave_emails(${wave}, 10)`,
+    );
+    expect(rows).toHaveLength(1);
   });
 });

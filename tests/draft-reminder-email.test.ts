@@ -83,7 +83,7 @@ describe('reminder cooldown', () => {
 describe('draft reminder daily cap helpers', () => {
   it('reports how many later days the overflow needs', async () => {
     const { remainingReminderDays, DRAFT_REMINDER_DAILY_LIMIT } = await import('../src/lib/admin/draft-reminders');
-    expect(DRAFT_REMINDER_DAILY_LIMIT).toBe(75);
+    expect(DRAFT_REMINDER_DAILY_LIMIT).toBe(90);
     expect(remainingReminderDays(141)).toBe(2);
   });
 });

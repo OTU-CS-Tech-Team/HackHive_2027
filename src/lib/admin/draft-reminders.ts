@@ -1,3 +1,5 @@
+import { RESEND_SHARED_DAILY_LIMIT } from "@/lib/admin/resend-daily-budget";
+
 // How long after a "finish your application" reminder goes out before the next one
 // can, so pressing "Email drafts" twice, or two admins at once, doesn't email the
 // same applicants again. Checked on the server (startDraftReminderRun) and shown as
@@ -5,14 +7,13 @@
 export const REMINDER_COOLDOWN_HOURS = 24;
 export const REMINDER_COOLDOWN_MS = REMINDER_COOLDOWN_HOURS * 60 * 60 * 1000;
 
-// Resend's free plan allows 100 emails/day and resets at midnight UTC. Cap draft
-// reminders at 75 so ~25 stay free for applicant confirmation emails and other
-// transactional mail. Both the admin send and the daily cron share this UTC-day budget.
-export const DRAFT_REMINDER_DAILY_LIMIT = 75;
+// Shared with decision-wave emails under Resend's free 100/UTC-day plan (see
+// resend-daily-budget.ts). Leaves ~10 for applicant confirmation emails.
+export const DRAFT_REMINDER_DAILY_LIMIT = RESEND_SHARED_DAILY_LIMIT;
 
 // Paced individual sends (not resend.batch.send): batch can't carry the CID logo
 // attachments the branded shell needs. 150ms stays under Resend's ~10 req/s limit
-// and keeps a 75-email cron run well inside a 60s Hobby function.
+// and keeps a shared-budget cron run well inside a 60s Hobby function.
 export const DRAFT_REMINDER_SEND_GAP_MS = 150;
 
 // Written to draft_reminder_queue.error when an admin cancels remaining pending rows.

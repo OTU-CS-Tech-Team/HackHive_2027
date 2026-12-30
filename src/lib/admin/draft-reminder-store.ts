@@ -32,17 +32,26 @@ export function draftReminderStore(supabase: DraftReminderSupabase): DraftRemind
     },
 
     async countSentSince(sinceIso) {
-      const { count, error } = await supabase
-        .from("draft_reminder_queue")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "sent")
-        .gte("sent_at", sinceIso);
-      if (error) throw new Error(error.message);
-      return count ?? 0;
+      // Shared Resend budget: count decision-wave sends and draft reminders together.
+      const [drafts, waves] = await Promise.all([
+        supabase
+          .from("draft_reminder_queue")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "sent")
+          .gte("sent_at", sinceIso),
+        supabase
+          .from("wave_emails")
+          .select("application_id", { count: "exact", head: true })
+          .not("sent_at", "is", null)
+          .gte("sent_at", sinceIso),
+      ]);
+      if (drafts.error) throw new Error(drafts.error.message);
+      if (waves.error) throw new Error(waves.error.message);
+      return (drafts.count ?? 0) + (waves.count ?? 0);
     },
 
     async claimPending(limit) {
-      const { data, error } = await supabase.rpc("claim_draft_reminder_queue", { p_limit: limit });
+      const { data, error } = await supabase.rpc("claim_draft_reminder_queue_shared", { p_limit: limit });
       if (error) throw new Error(error.message);
       return (data ?? []) as QueueRow[];
     },

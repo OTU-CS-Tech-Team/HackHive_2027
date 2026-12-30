@@ -81,7 +81,7 @@ export function QueueStatus({
     <section aria-labelledby="queue-heading" className="rounded-xl border border-neutral-300 bg-white p-5 shadow-sm sm:p-6">
       <h2 id="queue-heading" className="text-lg font-semibold">Decision email queue</h2>
       <p className="mt-1 text-sm text-neutral-700 tabular-nums">
-        <strong>{sentToday}</strong> of {WAVE_EMAIL_DAILY_LIMIT} sent today (UTC day).{" "}
+        <strong>{sentToday}</strong> of {WAVE_EMAIL_DAILY_LIMIT} shared sends today (UTC day, includes draft reminders).{" "}
         {queued > 0 ? (
           <>
             <strong>{plural(queued, "email")}</strong> still waiting. Next automatic batch: {nextBatchLabel}.
@@ -91,8 +91,8 @@ export function QueueStatus({
         )}
       </p>
       <p className="mt-1 text-xs text-neutral-600">
-        Resend&apos;s free plan allows 100 emails/day (resets midnight UTC / ~7 PM ET). Decision waves use up to{" "}
-        {WAVE_EMAIL_DAILY_LIMIT}/day so a few stay free for confirmations.
+        Resend&apos;s free plan allows 100 emails/day (resets midnight UTC / ~7 PM ET). Decision waves and draft
+        reminders share {WAVE_EMAIL_DAILY_LIMIT}/day so ~10 stay free for confirmations.
       </p>
     </section>
   );

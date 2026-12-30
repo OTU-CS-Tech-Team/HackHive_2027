@@ -1,7 +1,7 @@
-// Decision-wave emails under Resend's free plan (100/UTC day, resets midnight UTC).
-// Cap wave sends at 90 so ~10 stay free for applicant confirmation emails and other
-// transactional mail. Draft reminders keep their own 75/day cap unchanged.
-export const WAVE_EMAIL_DAILY_LIMIT = 90;
+import { RESEND_SHARED_DAILY_LIMIT, remainingSharedDays } from "@/lib/admin/resend-daily-budget";
+
+// Decision-wave emails share Resend's free-plan daily budget with draft reminders.
+export const WAVE_EMAIL_DAILY_LIMIT = RESEND_SHARED_DAILY_LIMIT;
 
 // Paced individual sends (branded shell needs CID logo attachments; batch can't).
 // 550ms stays under Resend's default ~2 req/s and fits ~90 sends in a 60s function
@@ -15,6 +15,9 @@ export const WAVE_EMAIL_DEADLINE_MS = 52_000;
 // run ~30 minutes later drains anything the first invocation timed out on.
 export const WAVE_EMAIL_CRON_UTC_MINUTE = 5;
 
+/** Written to wave_emails.error when a send may have succeeded but wasn't recorded. */
+export const WAVE_EMAIL_AMBIGUOUS_ERROR = "Send may have succeeded; confirm before retrying";
+
 export type WaveEmailStoppedReason = "quota" | "budget" | "deadline";
 
 export type WaveEmailSendResult = {
@@ -25,21 +28,7 @@ export type WaveEmailSendResult = {
   failures: { email: string; error: string }[];
 };
 
-// Start of the current UTC day, matching Resend's free-plan reset.
-export function utcDayStartIso(now = Date.now()): string {
-  const date = new Date(now);
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
-}
-
-export function remainingWaveBudget(sentToday: number, dailyLimit = WAVE_EMAIL_DAILY_LIMIT): number {
-  return Math.max(0, dailyLimit - Math.max(0, sentToday));
-}
-
-// How many calendar days of cron (after today) are needed for the remaining unsent rows,
-export function remainingWaveDays(pending: number, dailyLimit = WAVE_EMAIL_DAILY_LIMIT): number {
-  if (pending <= 0) return 0;
-  return Math.ceil(pending / dailyLimit);
-}
+export const remainingWaveDays = remainingSharedDays;
 
 /** Next midnight UTC (when Resend's daily quota resets), as an ISO string. */
 export function nextUtcDayResetIso(now = Date.now()): string {
