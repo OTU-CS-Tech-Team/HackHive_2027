@@ -662,7 +662,7 @@ export class WaterfallScene {
       const y = between(rng, H * 0.3, poolY + 0.22 * V);
       if (x < this.cliffRight(y) + 40 * u) continue;
       if (y < this.ridgeB(x) + 10 * u) continue;
-     if (this.inWater(x, y, 30 * u)) continue; 
+      if (this.inWater(x, y, 30 * u)) continue;
       const d = clamp((y - H * 0.3) / (poolY + 0.22 * V - H * 0.3), 0, 1);
       const h = lerp(60, 135, d) * u * between(rng, 0.85, 1.15);
       if (this.trees.some((t) => Math.hypot(t.x - x, (t.y - y) * 1.6) < (t.h + h) * 0.28)) continue;
