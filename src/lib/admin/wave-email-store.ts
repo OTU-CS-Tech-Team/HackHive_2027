@@ -63,6 +63,14 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
       if (error) throw new Error(error.message);
     },
 
+    async ensureDispatch(waveId, applicationId) {
+      const { error } = await supabase.rpc("ensure_wave_email_dispatch", {
+        p_wave_id: waveId,
+        p_application_id: applicationId,
+      });
+      if (error) throw new Error(error.message);
+    },
+
     async markAmbiguous(waveId, applicationId) {
       const { error } = await supabase.rpc("mark_wave_email_ambiguous", {
         p_wave_id: waveId,
@@ -96,6 +104,13 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
         .eq("application_id", applicationId)
         .select("application_id");
       if (error) throw new Error(error.message);
+      // Known provider rejection — drop the dispatch clock so a later retry is fresh
+      // and cron does not auto-promote this row to ambiguous after 20h.
+      const { error: clearError } = await supabase.rpc("clear_wave_email_dispatch", {
+        p_wave_id: waveId,
+        p_application_id: applicationId,
+      });
+      if (clearError) throw new Error(clearError.message);
       return (data?.length ?? 0) > 0;
     },
 

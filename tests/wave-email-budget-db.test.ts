@@ -228,4 +228,89 @@ describe('shared Resend daily budget', () => {
     );
     expect(rows).toHaveLength(1);
   });
+
+  it('does not write wave_email_dispatch on claim alone', async () => {
+    await seedApps(2);
+    await stage(1);
+    await stage(2);
+    const wave = await release();
+    await claimBudgeted(wave, 2);
+
+    const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from public.wave_email_dispatch`);
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('deletes non-ambiguous dispatch when a never-sent claim is released', async () => {
+    await seedApps(2);
+    await stage(1);
+    await stage(2);
+    const wave = await release();
+    await claimBudgeted(wave, 2);
+    await db.exec(`select public.ensure_wave_email_dispatch(${wave}, '${app(1)}');`);
+    await db.exec(`select public.ensure_wave_email_dispatch(${wave}, '${app(2)}');`);
+
+    await releaseClaim(wave, app(2));
+
+    const { rows } = await db.query<{ application_id: string }>(
+      `select application_id from public.wave_email_dispatch order by application_id`,
+    );
+    expect(rows.map((row) => row.application_id)).toEqual([app(1)]);
+  });
+
+  it('keeps ambiguous dispatch rows when release runs after markAmbiguous', async () => {
+    await seedApps(1);
+    await stage(1);
+    const wave = await release();
+    await claimBudgeted(wave, 1);
+    await markAmbiguous(wave, app(1));
+    // markAmbiguous already cleared claimed_at; release is a no-op on wave_emails
+    // but must not delete the ambiguous dispatch row.
+    await releaseClaim(wave, app(1));
+
+    const { rows } = await db.query<{ ambiguous_at: string | null }>(
+      `select ambiguous_at from public.wave_email_dispatch where application_id = '${app(1)}'`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].ambiguous_at).toBeTruthy();
+  });
+
+  it('returns was_ambiguous so admin Retry can use a manual idempotency key', async () => {
+    await seedApps(1);
+    await stage(1);
+    const wave = await release();
+    await markAmbiguous(wave, app(1));
+
+    const rows = await claimBudgeted(wave, 1, true);
+    expect(rows).toEqual([{ application_id: app(1), attempts: 1, ambiguous: true }]);
+  });
+
+  it('revokes client EXECUTE on resend_shared_budget_remaining', async () => {
+    await asAdmin();
+    const { rows } = await db.query<{ ok: boolean }>(`
+      select has_function_privilege('authenticated', 'public.resend_shared_budget_remaining()', 'execute') as ok
+    `);
+    expect(rows[0].ok).toBe(false);
+
+    await expect(db.query(`select public.resend_shared_budget_remaining()`)).rejects.toThrow();
+  });
+
+  it('revokes anon EXECUTE on new email-budget helpers', async () => {
+    const helpers = [
+      'public.resend_shared_budget_remaining()',
+      'public.claim_wave_emails_budgeted(bigint, integer, boolean)',
+      'public.claim_pending_wave_emails(integer)',
+      'public.release_wave_email_claim(bigint, uuid)',
+      'public.ensure_wave_email_dispatch(bigint, uuid)',
+      'public.mark_wave_email_ambiguous(bigint, uuid)',
+      'public.clear_wave_email_dispatch(bigint, uuid)',
+      'public.claim_draft_reminder_queue_shared(integer)',
+      'public.start_draft_reminder_run_shared()',
+    ];
+    for (const fn of helpers) {
+      const { rows } = await db.query<{ ok: boolean }>(
+        `select has_function_privilege('anon', '${fn}', 'execute') as ok`,
+      );
+      expect(rows[0].ok, fn).toBe(false);
+    }
+  });
 });

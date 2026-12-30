@@ -155,13 +155,13 @@ describe('sendDecisionEmail', () => {
     expect(sent).toEqual({ sent: false, error: 'Resend returned status 502', statusCode: 502 });
   });
 
-  it('passes on the reason when the request itself dies', async () => {
+  it('flags transport failures as ambiguous so auto-retry is unsafe', async () => {
     fetchMock.mockRejectedValue(new Error('network down'));
     const { sendDecisionEmail } = await import('../src/lib/application/decision-email');
 
     const sent = await sendDecisionEmail({ to: 'sam@test.com', firstName: 'Sam', decision: 'accepted' });
 
-    expect(sent).toEqual({ sent: false, error: 'network down' });
+    expect(sent).toEqual({ sent: false, error: 'network down', ambiguous: true });
   });
 
   it.each(['RESEND_API_KEY', 'RESEND_FROM_EMAIL', 'NEXT_PUBLIC_SITE_URL'])('names %s without calling Resend when it is missing', async (name) => {
