@@ -70,13 +70,15 @@ function useSendLoop() {
 export function QueueStatus({
   sentToday,
   queued,
+  ambiguous = 0,
   nextBatchLabel,
 }: {
   sentToday: number;
   queued: number;
+  ambiguous?: number;
   nextBatchLabel: string;
 }) {
-  if (queued === 0 && sentToday === 0) return null;
+  if (queued === 0 && sentToday === 0 && ambiguous === 0) return null;
   return (
     <section aria-labelledby="queue-heading" className="rounded-xl border border-neutral-300 bg-white p-5 shadow-sm sm:p-6">
       <h2 id="queue-heading" className="text-lg font-semibold">Decision email queue</h2>
@@ -86,10 +88,17 @@ export function QueueStatus({
           <>
             <strong>{plural(queued, "email")}</strong> still waiting. Next automatic batch: {nextBatchLabel}.
           </>
+        ) : ambiguous > 0 ? (
+          "Nothing in the automatic queue."
         ) : (
           "Nothing waiting."
         )}
       </p>
+      {ambiguous > 0 && (
+        <p className="mt-1 text-sm font-medium text-red-800 tabular-nums">
+          {plural(ambiguous, "email")} need confirmation before retry (outcome unknown — cron will not resend).
+        </p>
+      )}
       <p className="mt-1 text-xs text-neutral-600">
         Resend&apos;s free plan allows 100 emails/day (resets midnight UTC / ~7 PM ET). Decision waves and draft
         reminders share {WAVE_EMAIL_DAILY_LIMIT}/day so ~10 stay free for confirmations.

@@ -46,13 +46,18 @@ type WaveEmail = {
   error: string | null;
   attempts: number;
 };
+type WaveEmailDispatch = {
+  wave_id: number;
+  application_id: string;
+  ambiguous_at: string | null;
+};
 
 const PAGE_SIZE = 1000;
 const APP_COLUMNS = "id, email, first_name, last_name, preferred_name, university, year_of_study, decision, rsvp, submitted_at";
 
 async function loadDecisions(session: Session) {
   const dayStart = utcDayStartIso();
-  const [apps, staged, waves, outcomes, settings, draftSentToday] = await Promise.all([
+  const [apps, staged, waves, outcomes, settings, draftSentToday, dispatch] = await Promise.all([
     loadAllByKeyset<App>((after) => {
       const query = session.from("applications").select(APP_COLUMNS).eq("status", "submitted").order("id").limit(PAGE_SIZE);
       return after ? query.gt("id", after) : query;
@@ -66,8 +71,23 @@ async function loadDecisions(session: Session) {
       .select("id", { count: "exact", head: true })
       .eq("status", "sent")
       .gte("sent_at", dayStart),
+    // Ambiguous sends need admin action — load every dispatch row with ambiguous_at set.
+    loadAllByKeyset<WaveEmailDispatch>(
+      (after) => {
+        const query = session
+          .from("wave_email_dispatch")
+          .select("wave_id, application_id, ambiguous_at")
+          .not("ambiguous_at", "is", null)
+          .order("application_id")
+          .limit(PAGE_SIZE);
+        return after ? query.gt("application_id", after) : query;
+      },
+      { key: "application_id" },
+    ),
   ]);
-  if (!apps.data || !staged.data || waves.error || !waves.data || !outcomes.data || !settings.data) return null;
+  if (!apps.data || !staged.data || waves.error || !waves.data || !outcomes.data || !settings.data || !dispatch.data) {
+    return null;
+  }
 
   // One wave at a time: wave_emails' key is (wave, applicant), and keyset paging needs a single column.
   const emails = await Promise.all(
@@ -100,6 +120,7 @@ async function loadDecisions(session: Session) {
     targets: targetsFrom(settings.data),
     waves: waves.data as Wave[],
     emails: emails.flatMap((result) => result.data ?? []),
+    ambiguous: dispatch.data,
     admins: admins ?? [],
     draftSentToday: draftSentToday.count ?? 0,
   };
@@ -156,6 +177,7 @@ async function Decisions() {
   const adminName = new Map(loaded.admins.map((admin) => [admin.id, admin.full_name || admin.email || "Admin"]));
   const emailsByWave = new Map<number, WaveEmail[]>();
   for (const email of loaded.emails) emailsByWave.set(email.wave_id, [...(emailsByWave.get(email.wave_id) ?? []), email]);
+  const ambiguousKeys = new Set(loaded.ambiguous.map((row) => `${row.wave_id}:${row.application_id}`));
   const dayStart = utcDayStartIso();
   // Shared Resend budget: decision-wave sends + draft reminders since midnight UTC.
   const waveSentToday = loaded.emails.filter((email) => email.sent_at && email.sent_at >= dayStart).length;
@@ -163,17 +185,22 @@ async function Decisions() {
   const waves = loaded.waves.map((wave, i) => {
     const emails = emailsByWave.get(wave.id) ?? [];
     const waiting = emails.filter((email) => !email.sent_at);
+    const ambiguous = waiting.filter((email) => ambiguousKeys.has(`${email.wave_id}:${email.application_id}`));
+    const queuedOnly = waiting.filter((email) => !ambiguousKeys.has(`${email.wave_id}:${email.application_id}`));
     return {
       wave,
       number: i + 1,
       emails,
       waiting,
+      ambiguous,
+      queuedOnly,
       unsent: waiting.length,
       lastError: waiting.find((email) => email.error)?.error ?? null,
     };
   });
   const stuck = waves.filter((wave) => wave.unsent > 0);
-  const queued = stuck.reduce((sum, wave) => sum + wave.unsent, 0);
+  const queued = stuck.reduce((sum, wave) => sum + wave.queuedOnly.length, 0);
+  const ambiguousTotal = stuck.reduce((sum, wave) => sum + wave.ambiguous.length, 0);
   const nextBatchLabel = formatDateTime(nextWaveEmailCronIso());
   const acceptedTotal = accepts.length;
   const declined = loaded.apps.filter((app) => app.decision === "accepted" && app.rsvp === "declined" && !stagedById.has(app.id)).length;
@@ -181,25 +208,53 @@ async function Decisions() {
   return (
     <ReviewNotice>
       <div className="space-y-8">
-        <QueueStatus sentToday={sentToday} queued={queued} nextBatchLabel={nextBatchLabel} />
+        <QueueStatus
+          sentToday={sentToday}
+          queued={queued}
+          ambiguous={ambiguousTotal}
+          nextBatchLabel={nextBatchLabel}
+        />
 
-        {stuck.map(({ wave, number, unsent, lastError, waiting }) => (
+        {stuck.map(({ wave, number, unsent, lastError, waiting, ambiguous, queuedOnly }) => (
           <div key={wave.id} role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 text-sm">
                 <p className="font-semibold">
                   Wave {number}: {plural(unsent, "email")} still waiting
+                  {ambiguous.length > 0 ? ` (${ambiguous.length} need confirmation before retry)` : ""}
                 </p>
                 <p className="text-amber-900">
-                  {sentToday >= WAVE_EMAIL_DAILY_LIMIT
-                    ? `Today's ${WAVE_EMAIL_DAILY_LIMIT} budget is used. Automatic send ${nextBatchLabel}.`
-                    : `Remaining budget today: ${Math.max(0, WAVE_EMAIL_DAILY_LIMIT - sentToday)}. Or retry below.`}
+                  {ambiguous.length > 0
+                    ? "Confirm whether these went out in Resend, then press Retry. Automatic cron will not resend them."
+                    : sentToday >= WAVE_EMAIL_DAILY_LIMIT
+                      ? `Today's ${WAVE_EMAIL_DAILY_LIMIT} budget is used. Automatic send ${nextBatchLabel}.`
+                      : `Remaining budget today: ${Math.max(0, WAVE_EMAIL_DAILY_LIMIT - sentToday)}. Or retry below.`}
                 </p>
                 {lastError && <p className="break-words text-amber-900">Last error: {lastError}</p>}
               </div>
               <RetryUnsent waveId={wave.id} unsent={unsent} />
             </div>
-            <WaitingList waiting={waiting} appById={appById} />
+            {ambiguous.length > 0 && (
+              <div className="mt-3">
+                <h3 className="text-sm font-semibold text-red-800">
+                  Needs confirmation <span className="font-normal tabular-nums">({ambiguous.length})</span>
+                </h3>
+                <WaitingList waiting={ambiguous} appById={appById} ambiguous />
+              </div>
+            )}
+            {queuedOnly.length > 0 && (
+              <div className={ambiguous.length > 0 ? "mt-3" : undefined}>
+                {ambiguous.length > 0 && (
+                  <h3 className="text-sm font-semibold text-amber-900">
+                    Queued for automatic send <span className="font-normal tabular-nums">({queuedOnly.length})</span>
+                  </h3>
+                )}
+                <WaitingList waiting={queuedOnly} appById={appById} />
+              </div>
+            )}
+            {ambiguous.length === 0 && queuedOnly.length === 0 && (
+              <WaitingList waiting={waiting} appById={appById} />
+            )}
           </div>
         ))}
 
@@ -323,7 +378,7 @@ async function Decisions() {
               <p className="text-sm text-neutral-600">No waves yet.</p>
             ) : (
               <ol className="divide-y divide-neutral-100">
-                {waves.toReversed().map(({ wave, number, emails, unsent, waiting }) => {
+                {waves.toReversed().map(({ wave, number, emails, unsent, waiting, ambiguous, queuedOnly }) => {
                   const delivered = emails.filter((email) => email.sent_at);
                   return (
                     <li key={wave.id}>
@@ -339,7 +394,10 @@ async function Decisions() {
                               {DECISIONS.map((decision) => countOf(emails, decision))
                                 .filter(Boolean)
                                 .join(", ")}
-                              . {unsent ? `${unsent} waiting · ${delivered.length} sent.` : "All sent."}
+                              .{" "}
+                              {unsent
+                                ? `${unsent} waiting${ambiguous.length ? ` (${ambiguous.length} need confirmation)` : ""} · ${delivered.length} sent.`
+                                : "All sent."}
                             </span>
                           </span>
                           <span className="shrink-0 pt-0.5 text-sm underline underline-offset-2">
@@ -348,7 +406,23 @@ async function Decisions() {
                           </span>
                         </summary>
                         <div className="space-y-4 pt-1 pb-3">
-                          {unsent > 0 && (
+                          {ambiguous.length > 0 && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-red-800">
+                                Needs confirmation <span className="font-normal tabular-nums">({ambiguous.length})</span>
+                              </h3>
+                              <WaitingList waiting={ambiguous} appById={appById} compact ambiguous />
+                            </div>
+                          )}
+                          {queuedOnly.length > 0 && (
+                            <div>
+                              <h3 className="text-sm font-semibold text-amber-900">
+                                Still waiting <span className="font-normal tabular-nums">({queuedOnly.length})</span>
+                              </h3>
+                              <WaitingList waiting={queuedOnly} appById={appById} compact />
+                            </div>
+                          )}
+                          {unsent > 0 && ambiguous.length === 0 && queuedOnly.length === 0 && (
                             <div>
                               <h3 className="text-sm font-semibold text-amber-900">
                                 Still waiting <span className="font-normal tabular-nums">({unsent})</span>
@@ -485,10 +559,12 @@ function WaitingList({
   waiting,
   appById,
   compact = false,
+  ambiguous = false,
 }: {
   waiting: WaveEmail[];
   appById: Map<string, App>;
   compact?: boolean;
+  ambiguous?: boolean;
 }) {
   const rows = waiting
     .map((email) => ({ email, app: appById.get(email.application_id) }))
@@ -496,16 +572,25 @@ function WaitingList({
     .toSorted((a, b) => fullName(a.app).localeCompare(fullName(b.app)));
   if (!rows.length) return null;
   return (
-    <ul className={`divide-y divide-amber-100/80 ${compact ? "mt-1" : "mt-3 rounded-md border border-amber-200 bg-white/70"}`}>
+    <ul
+      className={`divide-y ${
+        ambiguous
+          ? compact
+            ? "mt-1 divide-red-100/80"
+            : "mt-3 divide-red-100/80 rounded-md border border-red-200 bg-white/70"
+          : compact
+            ? "mt-1 divide-amber-100/80"
+            : "mt-3 divide-amber-100/80 rounded-md border border-amber-200 bg-white/70"
+      }`}
+    >
       {rows.map(({ email, app }) => {
         const parts = [
           NOUNS[email.decision],
+          ambiguous ? "confirm in Resend before retry" : null,
           email.attempts > 0 ? `${email.attempts} attempt${email.attempts === 1 ? "" : "s"}` : null,
           email.error ? `last error: ${email.error}` : null,
         ].filter(Boolean);
-        return (
-          <NameRow key={app.id} app={app} warning={parts.join(" · ")} />
-        );
+        return <NameRow key={app.id} app={app} warning={parts.join(" · ")} />;
       })}
     </ul>
   );

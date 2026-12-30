@@ -7,10 +7,11 @@
 -- Creates:
 --   public.wave_email_dispatch
 --   public.resend_email_caller_allowed()
---   public.resend_shared_budget_remaining()
+--   public.resend_shared_budget_remaining()  (no client EXECUTE grant)
 --   public.claim_wave_emails_budgeted(bigint, int, boolean)
 --   public.claim_pending_wave_emails(int)
 --   public.release_wave_email_claim(bigint, uuid)
+--   public.ensure_wave_email_dispatch(bigint, uuid)
 --   public.mark_wave_email_ambiguous(bigint, uuid)
 --   public.clear_wave_email_dispatch(bigint, uuid)
 --   public.claim_draft_reminder_queue_shared(int)
@@ -64,6 +65,10 @@ declare
   sent_count int;
   inflight int;
 begin
+  if not public.resend_email_caller_allowed() then
+    raise exception 'Admins only';
+  end if;
+
   select
     (
       select count(*)::int from public.wave_emails
@@ -98,6 +103,7 @@ $$;
 
 -- Claim unsent emails for one wave under the shared budget. p_include_ambiguous
 -- lets an admin Retry force rows the cron skips (past idempotency / ambiguous).
+-- Does not write wave_email_dispatch: that happens only when a send is attempted.
 create or replace function public.claim_wave_emails_budgeted(
   p_wave_id bigint,
   p_limit int,
@@ -138,7 +144,8 @@ begin
 
   return query
   with picked as (
-    select w.wave_id, w.application_id
+    select w.wave_id, w.application_id,
+      (d.ambiguous_at is not null) as was_ambiguous
     from public.wave_emails w
     join public.applications a on a.id = w.application_id
     left join public.wave_email_dispatch d
@@ -163,25 +170,20 @@ begin
     set claimed_at = now(), attempts = w.attempts + 1
     from picked p
     where w.wave_id = p.wave_id and w.application_id = p.application_id
-    returning w.wave_id, w.application_id, w.decision, w.attempts
-  ), tracked as (
-    insert into public.wave_email_dispatch (wave_id, application_id, first_attempt_at, ambiguous_at)
-    select c.wave_id, c.application_id, now(), null
+    returning w.wave_id, w.application_id, w.decision, w.attempts, p.was_ambiguous
+  ), cleared as (
+    update public.wave_email_dispatch d
+    set ambiguous_at = null
     from claimed c
-    on conflict (wave_id, application_id) do update
-      set ambiguous_at = case
-        when p_include_ambiguous then null
-        else public.wave_email_dispatch.ambiguous_at
-      end
-    returning public.wave_email_dispatch.wave_id,
-      public.wave_email_dispatch.application_id,
-      public.wave_email_dispatch.ambiguous_at
+    where p_include_ambiguous
+      and d.wave_id = c.wave_id
+      and d.application_id = c.application_id
+      and c.was_ambiguous
+    returning d.wave_id, d.application_id
   )
-  select c.application_id, c.decision, a.email, a.first_name, c.attempts,
-    (t.ambiguous_at is not null)
+  select c.application_id, c.decision, a.email, a.first_name, c.attempts, c.was_ambiguous
   from claimed c
-  join public.applications a on a.id = c.application_id
-  left join tracked t on t.wave_id = c.wave_id and t.application_id = c.application_id;
+  join public.applications a on a.id = c.application_id;
 end;
 $$;
 
@@ -259,12 +261,6 @@ begin
     from picked p
     where w.wave_id = p.wave_id and w.application_id = p.application_id
     returning w.wave_id, w.application_id, w.decision, w.attempts
-  ), tracked as (
-    insert into public.wave_email_dispatch (wave_id, application_id, first_attempt_at, ambiguous_at)
-    select c.wave_id, c.application_id, now(), null
-    from claimed c
-    on conflict (wave_id, application_id) do nothing
-    returning public.wave_email_dispatch.wave_id, public.wave_email_dispatch.application_id
   )
   select c.wave_id, c.application_id, c.decision, a.email, a.first_name, c.attempts, false
   from claimed c
@@ -273,7 +269,8 @@ end;
 $$;
 
 -- Hands a claimed row back without marking it failed. Refunds the attempt so a
--- daily_quota_exceeded 429 does not burn the counter. Leaves dispatch.first_attempt_at.
+-- daily_quota_exceeded 429 does not burn the counter. Deletes a non-ambiguous
+-- dispatch row so never-sent claims are not later marked stuck/ambiguous.
 create or replace function public.release_wave_email_claim(p_wave_id bigint, p_application_id uuid)
 returns void
 language plpgsql
@@ -293,6 +290,32 @@ begin
     and application_id = p_application_id
     and sent_at is null
     and claimed_at is not null;
+
+  delete from public.wave_email_dispatch
+  where wave_id = p_wave_id
+    and application_id = p_application_id
+    and ambiguous_at is null;
+end;
+$$;
+
+
+-- Records that a send is about to be attempted (starts the idempotency clock).
+-- Not written on claim alone, so deadline/quota releases never create dispatch rows.
+create or replace function public.ensure_wave_email_dispatch(p_wave_id bigint, p_application_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.resend_email_caller_allowed() then
+    raise exception 'Admins only';
+  end if;
+
+  insert into public.wave_email_dispatch (wave_id, application_id, first_attempt_at, ambiguous_at)
+  values (p_wave_id, p_application_id, now(), null)
+  on conflict (wave_id, application_id) do update
+    set first_attempt_at = public.wave_email_dispatch.first_attempt_at;
 end;
 $$;
 
@@ -470,20 +493,23 @@ begin
 end;
 $$;
 
-revoke all on function public.resend_email_caller_allowed() from public, anon, authenticated;
-revoke all on function public.resend_shared_budget_remaining() from public, anon, authenticated;
+revoke all on function public.resend_email_caller_allowed() from public, anon, authenticated, service_role;
+revoke all on function public.resend_shared_budget_remaining() from public, anon, authenticated, service_role;
 revoke all on function public.claim_wave_emails_budgeted(bigint, int, boolean) from public, anon, authenticated;
 revoke all on function public.claim_pending_wave_emails(int) from public, anon, authenticated;
 revoke all on function public.release_wave_email_claim(bigint, uuid) from public, anon, authenticated;
+revoke all on function public.ensure_wave_email_dispatch(bigint, uuid) from public, anon, authenticated;
 revoke all on function public.mark_wave_email_ambiguous(bigint, uuid) from public, anon, authenticated;
 revoke all on function public.clear_wave_email_dispatch(bigint, uuid) from public, anon, authenticated;
 revoke all on function public.claim_draft_reminder_queue_shared(int) from public, anon, authenticated;
 revoke all on function public.start_draft_reminder_run_shared() from public, anon, authenticated;
 
-grant execute on function public.resend_shared_budget_remaining() to authenticated, service_role;
+-- Budget remaining is only for other security-definer helpers (same owner); not
+-- callable by clients. Admin/service paths use the claim/start RPCs below.
 grant execute on function public.claim_wave_emails_budgeted(bigint, int, boolean) to authenticated, service_role;
 grant execute on function public.claim_pending_wave_emails(int) to authenticated, service_role;
 grant execute on function public.release_wave_email_claim(bigint, uuid) to authenticated, service_role;
+grant execute on function public.ensure_wave_email_dispatch(bigint, uuid) to authenticated, service_role;
 grant execute on function public.mark_wave_email_ambiguous(bigint, uuid) to authenticated, service_role;
 grant execute on function public.clear_wave_email_dispatch(bigint, uuid) to authenticated, service_role;
 grant execute on function public.claim_draft_reminder_queue_shared(int) to authenticated, service_role;

@@ -74,6 +74,8 @@ export type SendDecisionEmailResult = {
   error?: string;
   errorName?: string;
   statusCode?: number | null;
+  /** True when the request may have reached Resend (timeout/network) so auto-retry is unsafe. */
+  ambiguous?: boolean;
 };
 
 export async function sendDecisionEmail({ to, firstName, decision, idempotencyKey }: {
@@ -124,7 +126,12 @@ export async function sendDecisionEmail({ to, firstName, decision, idempotencyKe
     };
   } catch (error) {
     console.error('Decision email failed:', error);
-    return { sent: false, error: error instanceof Error ? error.message : 'The request failed' };
+    // Fetch/timeout/abort: the request may already have been accepted by Resend.
+    return {
+      sent: false,
+      error: error instanceof Error ? error.message : 'The request failed',
+      ambiguous: true,
+    };
   }
 }
 

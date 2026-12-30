@@ -27,20 +27,26 @@ function mockStore(overrides: Partial<WaveEmailStore> = {}): WaveEmailStore & {
   sent: string[];
   failed: { id: string; error: string }[];
   ambiguous: { waveId: number; applicationId: string }[];
+  ensured: { waveId: number; applicationId: string }[];
 } {
   const released: { waveId: number; applicationId: string }[] = [];
   const sent: string[] = [];
   const failed: { id: string; error: string }[] = [];
   const ambiguous: { waveId: number; applicationId: string }[] = [];
+  const ensured: { waveId: number; applicationId: string }[] = [];
   return {
     released,
     sent,
     failed,
     ambiguous,
+    ensured,
     claimForWave: vi.fn(async () => [] as ClaimedWaveEmail[]),
     claimPending: vi.fn(async () => [] as ClaimedWaveEmail[]),
     releaseClaim: vi.fn(async (waveId, applicationId) => {
       released.push({ waveId, applicationId });
+    }),
+    ensureDispatch: vi.fn(async (waveId, applicationId) => {
+      ensured.push({ waveId, applicationId });
     }),
     markAmbiguous: vi.fn(async (waveId, applicationId) => {
       ambiguous.push({ waveId, applicationId });
@@ -99,6 +105,10 @@ describe('processWaveEmailBatch', () => {
 
     expect(result).toMatchObject({ sent: 2, failed: 0, remaining: 0 });
     expect(store.sent).toEqual([appId(1), appId(2)]);
+    expect(store.ensured).toEqual([
+      { waveId: 1, applicationId: appId(1) },
+      { waveId: 1, applicationId: appId(2) },
+    ]);
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ idempotencyKey: `wave-1-${appId(1)}` }),
     );
@@ -123,10 +133,45 @@ describe('processWaveEmailBatch', () => {
 
     expect(result).toMatchObject({ sent: 1, failed: 0, remaining: 2, stoppedReason: 'quota' });
     expect(store.failed).toEqual([]);
+    expect(store.ambiguous).toEqual([]);
     expect(store.released).toEqual([
       { waveId: 1, applicationId: appId(2) },
       { waveId: 1, applicationId: appId(3) },
     ]);
+    // Row 3 was never attempted — ensureDispatch only for rows we tried to send.
+    expect(store.ensured).toEqual([
+      { waveId: 1, applicationId: appId(1) },
+      { waveId: 1, applicationId: appId(2) },
+    ]);
+  });
+
+  it('releases never-sent rows on deadline without marking them ambiguous', async () => {
+    let now = 0;
+    const store = mockStore({
+      claimForWave: vi.fn().mockResolvedValueOnce([row(1), row(2), row(3)]).mockResolvedValueOnce([]),
+      countUnsent: vi.fn(async () => 2),
+    });
+    send.mockImplementation(async () => {
+      now = 100; // past deadline before the next row
+      return { sent: true };
+    });
+
+    const result = await processWaveEmailBatch(store, {
+      waveId: 1,
+      send,
+      pause,
+      gapMs: 0,
+      deadlineMs: 50,
+      clock: () => now,
+    });
+
+    expect(result.stoppedReason).toBe('deadline');
+    expect(store.ambiguous).toEqual([]);
+    expect(store.released).toEqual([
+      { waveId: 1, applicationId: appId(2) },
+      { waveId: 1, applicationId: appId(3) },
+    ]);
+    expect(store.ensured).toEqual([{ waveId: 1, applicationId: appId(1) }]);
   });
 
   it('marks ambiguous when send succeeds but recording sent_at fails', async () => {
@@ -142,6 +187,21 @@ describe('processWaveEmailBatch', () => {
     expect(result.sent).toBe(0);
     expect(store.ambiguous).toEqual([{ waveId: 1, applicationId: appId(1) }]);
     expect(result.failures[0]?.error).toBe(WAVE_EMAIL_AMBIGUOUS_ERROR);
+  });
+
+  it('marks ambiguous when sendDecisionEmail flags a transport/timeout failure', async () => {
+    const store = mockStore({
+      claimForWave: vi.fn().mockResolvedValueOnce([row(1), row(2)]).mockResolvedValueOnce([]),
+      countUnsent: vi.fn(async () => 2),
+    });
+    send.mockResolvedValueOnce({ sent: false, error: 'timeout', ambiguous: true });
+
+    const result = await processWaveEmailBatch(store, { waveId: 1, send, pause, gapMs: 0 });
+
+    expect(store.ambiguous).toEqual([{ waveId: 1, applicationId: appId(1) }]);
+    expect(store.released).toEqual([{ waveId: 1, applicationId: appId(2) }]);
+    expect(store.failed).toEqual([]);
+    expect(result.failures[0]?.error).toBe('timeout');
   });
 
   it('marks ambiguous when the send throws before a definite failure', async () => {
@@ -172,6 +232,7 @@ describe('processWaveEmailBatch', () => {
     expect(result).toMatchObject({ sent: 1, failed: 1, remaining: 0 });
     expect(store.failed).toEqual([{ id: appId(1), error: 'bounce' }]);
     expect(store.released).toEqual([]);
+    expect(store.ambiguous).toEqual([]);
   });
 
   it('reports budget when claim returns nothing but unsent remain', async () => {
@@ -184,6 +245,7 @@ describe('processWaveEmailBatch', () => {
 
     expect(result).toMatchObject({ sent: 0, failed: 0, remaining: 40, stoppedReason: 'budget' });
     expect(send).not.toHaveBeenCalled();
+    expect(store.ensured).toEqual([]);
   });
 
   it('claims across waves when no waveId is given (cron)', async () => {

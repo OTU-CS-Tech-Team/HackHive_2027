@@ -25,6 +25,8 @@ export type WaveEmailStore = {
   claimForWave: (waveId: number, limit: number, includeAmbiguous?: boolean) => Promise<ClaimedWaveEmail[]>;
   claimPending: (limit: number) => Promise<ClaimedWaveEmail[]>;
   releaseClaim: (waveId: number, applicationId: string) => Promise<void>;
+  /** Starts the idempotency clock — call only when a send is about to be attempted. */
+  ensureDispatch: (waveId: number, applicationId: string) => Promise<void>;
   markAmbiguous: (waveId: number, applicationId: string) => Promise<void>;
   recordSent: (waveId: number, applicationId: string, sentAt: string) => Promise<boolean>;
   recordFailed: (waveId: number, applicationId: string, error: string) => Promise<boolean>;
@@ -36,7 +38,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 function idempotencyKey(waveId: number, applicationId: string, attempts: number, ambiguous: boolean) {
   // Same key for automatic retries inside the idempotency window. Admin Retry of an
   // ambiguous row (past that window) uses a distinct key only after the organizer
-  // confirmed — never used by cron.
+  // confirmed — never used by cron. `ambiguous` is the value from before claim cleared it.
   if (ambiguous) return `wave-${waveId}-${applicationId}-manual-${attempts}`;
   return `wave-${waveId}-${applicationId}`;
 }
@@ -49,9 +51,10 @@ async function releaseAll(store: WaveEmailStore, rows: ClaimedWaveEmail[]) {
 
 /**
  * Sends wave emails in small claims until `limit`, the shared UTC-day budget, a
- * quota 429, or the function deadline says stop. A send that may have succeeded
- * without recording sent_at is marked ambiguous so cron will not auto-retry it
- * after Resend's 24h idempotency window.
+ * quota 429, or the function deadline says stop. A send whose outcome is unknown
+ * (timeout/network, or success without recording sent_at) is marked ambiguous so
+ * cron will not auto-retry it. Never-sent rows released on deadline/quota do not
+ * get a dispatch row.
  */
 export async function processWaveEmailBatch(
   store: WaveEmailStore,
@@ -106,6 +109,7 @@ export async function processWaveEmailBatch(
     for (let index = 0; index < claimed.length; index++) {
       const row = claimed[index];
       if (clock() - started > deadlineMs) {
+        // Never attempted — release without marking ambiguous.
         await releaseAll(store, claimed.slice(index));
         stoppedReason = "deadline";
         stopBatch = true;
@@ -115,7 +119,10 @@ export async function processWaveEmailBatch(
       await pause(Math.max(0, lastStart + gapMs - clock()));
       lastStart = clock();
 
-      let result: Awaited<ReturnType<typeof sendDecisionEmail>>;
+      // Idempotency clock starts only when we are about to hit Resend.
+      await store.ensureDispatch(row.wave_id, row.application_id);
+
+      let result: Awaited<ReturnType<typeof send>>;
       try {
         result = await send({
           to: row.email,
@@ -124,19 +131,14 @@ export async function processWaveEmailBatch(
           idempotencyKey: idempotencyKey(row.wave_id, row.application_id, row.attempts, row.ambiguous),
         });
       } catch (error) {
-        // Unknown whether Resend accepted the message — do not auto-retry later.
+        // Unexpected throw after the request may have left the process.
+        const message = error instanceof Error ? error.message : "Send failed";
         await store.markAmbiguous(row.wave_id, row.application_id);
-        for (const remaining of claimed.slice(index + 1)) {
-          await store.releaseClaim(remaining.wave_id, remaining.application_id);
-        }
-        failures.push({
-          email: row.email,
-          error: error instanceof Error ? error.message : WAVE_EMAIL_AMBIGUOUS_ERROR,
-        });
+        await releaseAll(store, claimed.slice(index + 1));
+        failures.push({ email: row.email, error: message });
         stopBatch = true;
         break;
       }
-
       const completedAt = new Date(clock()).toISOString();
 
       if (result.sent) {
@@ -146,7 +148,6 @@ export async function processWaveEmailBatch(
             sent += 1;
             continue;
           }
-          // Provider accepted the mail but we could not stamp sent_at.
           await store.markAmbiguous(row.wave_id, row.application_id);
           failures.push({ email: row.email, error: WAVE_EMAIL_AMBIGUOUS_ERROR });
         } catch {
@@ -157,7 +158,18 @@ export async function processWaveEmailBatch(
       }
 
       const error = result.error ?? "Send failed";
+      // Transport/timeout: request may have reached Resend — do not auto-retry.
+      if (result.ambiguous) {
+        await store.markAmbiguous(row.wave_id, row.application_id);
+        await releaseAll(store, claimed.slice(index + 1));
+        failures.push({ email: row.email, error });
+        stopBatch = true;
+        break;
+      }
+
       if (isRetryableSendError({ message: error, name: result.errorName, statusCode: result.statusCode })) {
+        // Known provider rejection (429/5xx) — safe to release and retry later.
+        // releaseClaim also drops the non-ambiguous dispatch row for this attempt.
         await releaseAll(store, claimed.slice(index));
         stoppedReason = "quota";
         stopBatch = true;
