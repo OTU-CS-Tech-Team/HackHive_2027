@@ -130,7 +130,7 @@ beforeEach(() => {
   revalidatePath.mockClear();
   processDraftReminderBatch.mockResolvedValue({ sent: 2, skipped: 0, failed: [] });
   state.rpc = (name) => {
-    if (name === 'start_draft_reminder_run') return { data: [state.startResult], error: null };
+    if (name === 'start_draft_reminder_run_shared') return { data: [state.startResult], error: null };
     return { data: [], error: null };
   };
 
@@ -185,8 +185,8 @@ describe('startDraftReminderRun', () => {
       pending: 0,
       failed: [],
     });
-    expect(state.rpcCalls).toEqual([{ name: 'start_draft_reminder_run', args: undefined }]);
-    expect(processDraftReminderBatch).toHaveBeenCalledWith(expect.anything(), { limit: 75 });
+    expect(state.rpcCalls).toEqual([{ name: 'start_draft_reminder_run_shared', args: undefined }]);
+    expect(processDraftReminderBatch).toHaveBeenCalledWith(expect.anything(), { limit: 90 });
   });
 
   it('blocks a new run while pending queue rows remain', async () => {
@@ -214,7 +214,7 @@ describe('startDraftReminderRun', () => {
   });
 
   it('blocks a new run when today\'s UTC budget is exhausted', async () => {
-    state.startResult = { ...state.startResult, ok: false, code: 'budget', sent_today: 75, queued: 0, run_id: null };
+    state.startResult = { ...state.startResult, ok: false, code: 'budget', sent_today: 90, queued: 0, run_id: null };
     const { startDraftReminderRun } = await actions();
     const result = await startDraftReminderRun();
     expect(result.ok).toBe(false);

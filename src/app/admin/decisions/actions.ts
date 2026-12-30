@@ -126,10 +126,11 @@ export async function sendWaveEmails(waveId: number): Promise<SendResult> {
   const store = waveEmailStore(supabase);
   try {
     // Wrap claim so Drive mirroring starts alongside the sends for the same batch.
+    // includeAmbiguous: admin Retry may force rows the cron skipped as unsafe auto-retries.
     const tracking = {
       ...store,
-      async claimForWave(id: number, limit: number) {
-        const rows = await store.claimForWave(id, limit);
+      async claimForWave(id: number, limit: number, includeAmbiguous?: boolean) {
+        const rows = await store.claimForWave(id, limit, includeAmbiguous);
         // Google Drive keeps accepted hackers' indemnification PDFs. Start alongside
         // the sends (never awaited); after() keeps the function alive until it's done.
         if (rows.length) {
@@ -143,7 +144,11 @@ export async function sendWaveEmails(waveId: number): Promise<SendResult> {
       },
     };
 
-    const result = await processWaveEmailBatch(tracking, { waveId, limit: WAVE_EMAIL_BATCH });
+    const result = await processWaveEmailBatch(tracking, {
+      waveId,
+      limit: WAVE_EMAIL_BATCH,
+      includeAmbiguous: true,
+    });
 
     const why = result.failures.length ? ` ${result.failures.map((f) => f.error).join(" ")}` : "";
     let message = `Sent ${result.sent}${result.failed ? `, ${result.failed} failed` : ""}.${why}`;

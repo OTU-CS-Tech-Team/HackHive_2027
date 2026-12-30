@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { loadAllByKeyset } from "@/lib/admin/applicants";
-import { nextWaveEmailCronIso, utcDayStartIso, WAVE_EMAIL_DAILY_LIMIT } from "@/lib/admin/wave-emails";
+import { utcDayStartIso } from "@/lib/admin/draft-reminders";
+import { nextWaveEmailCronIso, WAVE_EMAIL_DAILY_LIMIT } from "@/lib/admin/wave-emails";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import type { Decision } from "@/lib/application/decision-email";
 import type { Application } from "@/lib/application/schema";
@@ -50,7 +51,8 @@ const PAGE_SIZE = 1000;
 const APP_COLUMNS = "id, email, first_name, last_name, preferred_name, university, year_of_study, decision, rsvp, submitted_at";
 
 async function loadDecisions(session: Session) {
-  const [apps, staged, waves, outcomes, settings] = await Promise.all([
+  const dayStart = utcDayStartIso();
+  const [apps, staged, waves, outcomes, settings, draftSentToday] = await Promise.all([
     loadAllByKeyset<App>((after) => {
       const query = session.from("applications").select(APP_COLUMNS).eq("status", "submitted").order("id").limit(PAGE_SIZE);
       return after ? query.gt("id", after) : query;
@@ -59,6 +61,11 @@ async function loadDecisions(session: Session) {
     session.from("release_waves").select("id, includes_rejections, released_by, released_at").order("released_at").order("id"),
     loadOutcomes(session),
     session.from("review_settings").select("otu_seats, lower_years_seats, general_seats").eq("id", 1).maybeSingle(),
+    session
+      .from("draft_reminder_queue")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "sent")
+      .gte("sent_at", dayStart),
   ]);
   if (!apps.data || !staged.data || waves.error || !waves.data || !outcomes.data || !settings.data) return null;
 
@@ -94,6 +101,7 @@ async function loadDecisions(session: Session) {
     waves: waves.data as Wave[],
     emails: emails.flatMap((result) => result.data ?? []),
     admins: admins ?? [],
+    draftSentToday: draftSentToday.count ?? 0,
   };
 }
 
@@ -149,7 +157,9 @@ async function Decisions() {
   const emailsByWave = new Map<number, WaveEmail[]>();
   for (const email of loaded.emails) emailsByWave.set(email.wave_id, [...(emailsByWave.get(email.wave_id) ?? []), email]);
   const dayStart = utcDayStartIso();
-  const sentToday = loaded.emails.filter((email) => email.sent_at && email.sent_at >= dayStart).length;
+  // Shared Resend budget: decision-wave sends + draft reminders since midnight UTC.
+  const waveSentToday = loaded.emails.filter((email) => email.sent_at && email.sent_at >= dayStart).length;
+  const sentToday = waveSentToday + loaded.draftSentToday;
   const waves = loaded.waves.map((wave, i) => {
     const emails = emailsByWave.get(wave.id) ?? [];
     const waiting = emails.filter((email) => !email.sent_at);

@@ -189,7 +189,7 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
   const supabase = await requireAdmin();
   const store = draftReminderStore(supabase);
 
-  const { data, error } = await supabase.rpc("start_draft_reminder_run");
+  const { data, error } = await supabase.rpc("start_draft_reminder_run_shared");
   if (error) return { ok: false, message: error.message };
   const started = firstRpcRow<StartReminderRow>(data);
   if (!started) return { ok: false, message: "Couldn't start the reminder run." };
@@ -211,7 +211,7 @@ export async function startDraftReminderRun(): Promise<ReminderRunResult> {
       case "budget":
         return {
           ok: false,
-          message: `Today's draft-reminder budget is already used (${started.sent_today} sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
+          message: `Today's shared email budget is already used (${started.sent_today} decision/reminder emails sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
         };
       case "empty":
         return { ok: false, message: "Nothing to send." };

@@ -193,7 +193,7 @@ export function DraftReminder({
           </h2>
           <p className="mt-1 text-sm text-neutral-600">
             Email everyone with a draft a friendly reminder to finish and submit their application. Sends up to{" "}
-            {DRAFT_REMINDER_DAILY_LIMIT} per day automatically.
+            {DRAFT_REMINDER_DAILY_LIMIT}/day shared with decision emails automatically.
           </p>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:items-end">
@@ -303,7 +303,7 @@ export function DraftReminder({
           <p className="text-sm text-neutral-600">
             Up to {todayCap} reminder{todayCap === 1 ? "" : "s"} go out today.{" "}
             {overflow > 0
-              ? `The other ${plural(overflow, "email")} stay queued and go out automatically on following days (~${laterDays} more day${laterDays === 1 ? "" : "s"}), ${DRAFT_REMINDER_DAILY_LIMIT} per day, so we stay under Resend’s free daily limit.`
+              ? `The other ${plural(overflow, "email")} stay queued and go out automatically on following days (~${laterDays} more day${laterDays === 1 ? "" : "s"}), sharing the ${DRAFT_REMINDER_DAILY_LIMIT}/day Resend budget with decision emails.`
               : `That covers everyone in today’s batch.`}
           </p>
           <p className="text-sm text-neutral-600">

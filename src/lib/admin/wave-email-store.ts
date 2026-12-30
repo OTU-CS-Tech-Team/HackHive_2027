@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Decision } from "@/lib/application/decision-email";
-import type { ClaimedWaveEmail, WaveEmailStore } from "@/lib/admin/wave-email-send";
+import type { WaveEmailStore } from "@/lib/admin/wave-email-send";
 
 /** Minimal Supabase surface used by wave-email helpers (admin session or service role). */
 export type WaveEmailSupabase = {
@@ -17,12 +17,18 @@ type ClaimRow = {
   decision: Decision;
   email: string;
   first_name: string | null;
+  attempts?: number;
+  ambiguous?: boolean;
 };
 
 export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
   return {
-    async claimForWave(waveId, limit) {
-      const { data, error } = await supabase.rpc("claim_wave_emails", { p_wave_id: waveId, p_limit: limit });
+    async claimForWave(waveId, limit, includeAmbiguous = false) {
+      const { data, error } = await supabase.rpc("claim_wave_emails_budgeted", {
+        p_wave_id: waveId,
+        p_limit: limit,
+        p_include_ambiguous: includeAmbiguous,
+      });
       if (error) throw new Error(error.message);
       return ((data ?? []) as ClaimRow[]).map((row) => ({
         wave_id: waveId,
@@ -30,6 +36,8 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
         decision: row.decision,
         email: row.email,
         first_name: row.first_name,
+        attempts: row.attempts ?? 1,
+        ambiguous: Boolean(row.ambiguous),
       }));
     },
 
@@ -42,11 +50,21 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
         decision: row.decision,
         email: row.email,
         first_name: row.first_name,
+        attempts: row.attempts ?? 1,
+        ambiguous: Boolean(row.ambiguous),
       }));
     },
 
     async releaseClaim(waveId, applicationId) {
       const { error } = await supabase.rpc("release_wave_email_claim", {
+        p_wave_id: waveId,
+        p_application_id: applicationId,
+      });
+      if (error) throw new Error(error.message);
+    },
+
+    async markAmbiguous(waveId, applicationId) {
+      const { error } = await supabase.rpc("mark_wave_email_ambiguous", {
         p_wave_id: waveId,
         p_application_id: applicationId,
       });
@@ -61,7 +79,13 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
         .eq("application_id", applicationId)
         .select("application_id");
       if (error) throw new Error(error.message);
-      return (data?.length ?? 0) > 0;
+      if ((data?.length ?? 0) < 1) return false;
+      const { error: clearError } = await supabase.rpc("clear_wave_email_dispatch", {
+        p_wave_id: waveId,
+        p_application_id: applicationId,
+      });
+      if (clearError) throw new Error(clearError.message);
+      return true;
     },
 
     async recordFailed(waveId, applicationId, errorMessage) {
@@ -83,15 +107,4 @@ export function waveEmailStore(supabase: WaveEmailSupabase): WaveEmailStore {
       return count ?? 0;
     },
   };
-}
-
-/** How many wave emails have been marked sent since the given ISO (UTC day start). */
-export async function countWaveEmailsSentSince(supabase: WaveEmailSupabase, sinceIso: string): Promise<number> {
-  const { count, error } = await supabase
-    .from("wave_emails")
-    .select("application_id", { count: "exact", head: true })
-    .not("sent_at", "is", null)
-    .gte("sent_at", sinceIso);
-  if (error) throw new Error(error.message);
-  return count ?? 0;
 }

@@ -227,11 +227,19 @@ describe('sendWaveEmails', () => {
     let claims = 0;
     state.rpc = (name) => {
       // First claim returns the batch; later claims are empty so the send loop stops.
-      if (name === 'claim_wave_emails') {
+      if (name === 'claim_wave_emails_budgeted') {
         claims += 1;
-        return { data: claims === 1 ? claimed : [], error: null };
+        return {
+          data:
+            claims === 1
+              ? claimed.map((row) => ({ ...row, attempts: 1, ambiguous: false }))
+              : [],
+          error: null,
+        };
       }
       if (name === 'release_wave_email_claim') return { data: null, error: null };
+      if (name === 'clear_wave_email_dispatch') return { data: null, error: null };
+      if (name === 'mark_wave_email_ambiguous') return { data: null, error: null };
       return { data: null, error: null };
     };
     // An update hands back the row it saved, as .select() does.
@@ -244,7 +252,10 @@ describe('sendWaveEmails', () => {
 
     const result = await sendWaveEmails(7);
 
-    expect(state.rpcCalls).toContainEqual({ name: 'claim_wave_emails', args: { p_wave_id: 7, p_limit: 25 } });
+    expect(state.rpcCalls).toContainEqual({
+      name: 'claim_wave_emails_budgeted',
+      args: { p_wave_id: 7, p_limit: 25, p_include_ambiguous: true },
+    });
     expect(sendDecisionEmail.mock.calls).toEqual([
       [{ to: 'one@test.com', firstName: 'One', decision: 'accepted', idempotencyKey: `wave-7-${appId(1)}` }],
       [{ to: 'two@test.com', firstName: null, decision: 'waitlisted', idempotencyKey: `wave-7-${appId(2)}` }],

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { processWaveEmailBatch, type ClaimedWaveEmail, type WaveEmailStore } from '../src/lib/admin/wave-email-send';
-import { WAVE_EMAIL_DAILY_LIMIT, nextUtcDayResetIso, remainingWaveBudget, remainingWaveDays, utcDayStartIso } from '../src/lib/admin/wave-emails';
+import { WAVE_EMAIL_AMBIGUOUS_ERROR, WAVE_EMAIL_DAILY_LIMIT, nextUtcDayResetIso, remainingWaveDays } from '../src/lib/admin/wave-emails';
+import { utcDayStartIso } from '../src/lib/admin/draft-reminders';
+import { RESEND_SHARED_DAILY_LIMIT } from '../src/lib/admin/resend-daily-budget';
 
 const appId = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 
@@ -14,6 +16,8 @@ function row(n: number, extras: Partial<ClaimedWaveEmail> = {}): ClaimedWaveEmai
     decision: 'accepted',
     email: `user${n}@test.com`,
     first_name: `User${n}`,
+    attempts: 1,
+    ambiguous: false,
     ...extras,
   };
 }
@@ -22,18 +26,24 @@ function mockStore(overrides: Partial<WaveEmailStore> = {}): WaveEmailStore & {
   released: { waveId: number; applicationId: string }[];
   sent: string[];
   failed: { id: string; error: string }[];
+  ambiguous: { waveId: number; applicationId: string }[];
 } {
   const released: { waveId: number; applicationId: string }[] = [];
   const sent: string[] = [];
   const failed: { id: string; error: string }[] = [];
+  const ambiguous: { waveId: number; applicationId: string }[] = [];
   return {
     released,
     sent,
     failed,
+    ambiguous,
     claimForWave: vi.fn(async () => [] as ClaimedWaveEmail[]),
     claimPending: vi.fn(async () => [] as ClaimedWaveEmail[]),
     releaseClaim: vi.fn(async (waveId, applicationId) => {
       released.push({ waveId, applicationId });
+    }),
+    markAmbiguous: vi.fn(async (waveId, applicationId) => {
+      ambiguous.push({ waveId, applicationId });
     }),
     recordSent: vi.fn(async (_waveId, applicationId) => {
       sent.push(applicationId);
@@ -49,11 +59,9 @@ function mockStore(overrides: Partial<WaveEmailStore> = {}): WaveEmailStore & {
 }
 
 describe('wave email budget helpers', () => {
-  it('caps the daily budget at 90 leaving room under Resend’s 100', () => {
+  it('shares a 90/day Resend budget leaving room under the free 100', () => {
     expect(WAVE_EMAIL_DAILY_LIMIT).toBe(90);
-    expect(remainingWaveBudget(0)).toBe(90);
-    expect(remainingWaveBudget(90)).toBe(0);
-    expect(remainingWaveBudget(100)).toBe(0);
+    expect(RESEND_SHARED_DAILY_LIMIT).toBe(90);
   });
 
   it('counts remaining cron days after today', () => {
@@ -121,6 +129,35 @@ describe('processWaveEmailBatch', () => {
     ]);
   });
 
+  it('marks ambiguous when send succeeds but recording sent_at fails', async () => {
+    const store = mockStore({
+      claimForWave: vi.fn().mockResolvedValueOnce([row(1)]).mockResolvedValueOnce([]),
+      recordSent: vi.fn(async () => false),
+      countUnsent: vi.fn(async () => 1),
+    });
+    send.mockResolvedValue({ sent: true });
+
+    const result = await processWaveEmailBatch(store, { waveId: 1, send, pause, gapMs: 0 });
+
+    expect(result.sent).toBe(0);
+    expect(store.ambiguous).toEqual([{ waveId: 1, applicationId: appId(1) }]);
+    expect(result.failures[0]?.error).toBe(WAVE_EMAIL_AMBIGUOUS_ERROR);
+  });
+
+  it('marks ambiguous when the send throws before a definite failure', async () => {
+    const store = mockStore({
+      claimForWave: vi.fn().mockResolvedValueOnce([row(1), row(2)]).mockResolvedValueOnce([]),
+      countUnsent: vi.fn(async () => 2),
+    });
+    send.mockRejectedValueOnce(new Error('timeout'));
+
+    const result = await processWaveEmailBatch(store, { waveId: 1, send, pause, gapMs: 0 });
+
+    expect(store.ambiguous).toEqual([{ waveId: 1, applicationId: appId(1) }]);
+    expect(store.released).toEqual([{ waveId: 1, applicationId: appId(2) }]);
+    expect(result.failures[0]?.error).toBe('timeout');
+  });
+
   it('marks permanent failures but keeps going', async () => {
     const store = mockStore({
       claimForWave: vi.fn().mockResolvedValueOnce([row(1), row(2)]).mockResolvedValueOnce([]),
@@ -169,20 +206,20 @@ describe('processWaveEmailBatch', () => {
     ]);
   });
 
-  it('keeps claiming batches until the invocation limit is reached', async () => {
+  it('uses a manual idempotency key only for admin retries of ambiguous rows', async () => {
     const store = mockStore({
       claimForWave: vi
         .fn()
-        .mockResolvedValueOnce([row(1)])
-        .mockResolvedValueOnce([row(2)])
+        .mockResolvedValueOnce([row(1, { attempts: 2, ambiguous: true })])
         .mockResolvedValueOnce([]),
       countUnsent: vi.fn(async () => 0),
     });
     send.mockResolvedValue({ sent: true });
 
-    const result = await processWaveEmailBatch(store, { waveId: 1, send, pause, gapMs: 0, limit: 2 });
+    await processWaveEmailBatch(store, { waveId: 1, send, pause, gapMs: 0, includeAmbiguous: true });
 
-    expect(result.sent).toBe(2);
-    expect(store.claimForWave).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ idempotencyKey: `wave-1-${appId(1)}-manual-2` }),
+    );
   });
 });

@@ -114,19 +114,19 @@ function memoryStore(
 }
 
 describe('draft reminder daily helpers', () => {
-  it('caps overflow across later days at 75/day', () => {
-    expect(DRAFT_REMINDER_DAILY_LIMIT).toBe(75);
+  it('caps overflow across later days at 90/day', () => {
+    expect(DRAFT_REMINDER_DAILY_LIMIT).toBe(90);
     expect(remainingReminderDays(0)).toBe(0);
-    expect(remainingReminderDays(75)).toBe(1);
-    expect(remainingReminderDays(76)).toBe(2);
-    expect(remainingReminderDays(141)).toBe(2);
+    expect(remainingReminderDays(90)).toBe(1);
+    expect(remainingReminderDays(91)).toBe(2);
+    expect(remainingReminderDays(180)).toBe(2);
   });
 
   it('computes the remaining UTC-day budget', () => {
-    expect(remainingDailyBudget(0)).toBe(75);
-    expect(remainingDailyBudget(40)).toBe(35);
-    expect(remainingDailyBudget(75)).toBe(0);
+    expect(remainingDailyBudget(0)).toBe(90);
+    expect(remainingDailyBudget(40)).toBe(50);
     expect(remainingDailyBudget(90)).toBe(0);
+    expect(remainingDailyBudget(100)).toBe(0);
     expect(utcDayStartIso(Date.parse('2026-12-28T15:30:00Z'))).toBe('2026-12-28T00:00:00.000Z');
   });
 
@@ -190,8 +190,8 @@ describe('processDraftReminderBatch', () => {
     send.mockResolvedValue({ sent: true });
   });
 
-  it('sends at most 75 and leaves the rest pending', async () => {
-    const rows: MutableQueueRow[] = Array.from({ length: 80 }, (_, i) => ({
+  it('sends at most 90 and leaves the rest pending', async () => {
+    const rows: MutableQueueRow[] = Array.from({ length: 95 }, (_, i) => ({
       id: queue(i + 1),
       run_id: RUN,
       application_id: app(i + 1),
@@ -204,12 +204,12 @@ describe('processDraftReminderBatch', () => {
 
     const result = await processDraftReminderBatch(store, { limit: DRAFT_REMINDER_DAILY_LIMIT, send, pause, gapMs: 0 });
 
-    expect(result.sent).toBe(75);
+    expect(result.sent).toBe(90);
     expect(result.skipped).toBe(0);
     expect(result.failed).toEqual([]);
-    expect(send).toHaveBeenCalledTimes(75);
+    expect(send).toHaveBeenCalledTimes(90);
     expect(rows.filter((row) => row.status === 'pending')).toHaveLength(5);
-    expect(rows.filter((row) => row.status === 'sent')).toHaveLength(75);
+    expect(rows.filter((row) => row.status === 'sent')).toHaveLength(90);
   });
 
   it('only claims the remaining UTC-day budget when some reminders already went out today', async () => {
@@ -224,7 +224,7 @@ describe('processDraftReminderBatch', () => {
     );
     const store = memoryStore(rows, apps, { sentToday: 50 });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result.sent).toBe(20);
     expect(send).toHaveBeenCalledTimes(20);
@@ -232,9 +232,9 @@ describe('processDraftReminderBatch', () => {
 
   it('sends nothing when today\'s UTC budget is already used', async () => {
     const rows: MutableQueueRow[] = [{ id: queue(1), run_id: RUN, application_id: app(1), status: 'pending' }];
-    const store = memoryStore(rows, { [app(1)]: { email: 'a@test.com', first_name: 'Ada', status: 'draft' } }, { sentToday: 75 });
+    const store = memoryStore(rows, { [app(1)]: { email: 'a@test.com', first_name: 'Ada', status: 'draft' } }, { sentToday: 90 });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result).toMatchObject({ sent: 0, skipped: 0, failed: [], stoppedReason: 'budget' });
     expect(send).not.toHaveBeenCalled();
@@ -251,7 +251,7 @@ describe('processDraftReminderBatch', () => {
       [app(2)]: { email: 'draft@test.com', first_name: 'Draft', status: 'draft' },
     });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result).toMatchObject({ sent: 1, skipped: 1, failed: [] });
     expect(send).toHaveBeenCalledTimes(1);
@@ -277,7 +277,7 @@ describe('processDraftReminderBatch', () => {
     const store = memoryStore(rows, apps);
 
     await processDraftReminderBatch(store, { limit: 1, send, pause, gapMs: 0 });
-    await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls.map((call) => call[0])).toEqual(['one@test.com', 'two@test.com']);
@@ -295,7 +295,7 @@ describe('processDraftReminderBatch', () => {
       [app(2)]: { email: 'ok@test.com', first_name: 'Ok', status: 'draft' },
     });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result.sent).toBe(1);
     expect(result.failed).toEqual([{ email: 'bad@test.com', error: 'bounce', queueId: queue(1) }]);
@@ -316,7 +316,7 @@ describe('processDraftReminderBatch', () => {
     );
     const store = memoryStore(rows, apps);
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result).toMatchObject({ sent: 1, skipped: 0, failed: [], stoppedReason: 'quota' });
     expect(send).toHaveBeenCalledTimes(2);
@@ -335,7 +335,7 @@ describe('processDraftReminderBatch', () => {
       [app(2)]: { email: 'two@test.com', first_name: 'Two', status: 'draft' },
     });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result).toMatchObject({ sent: 0, skipped: 0, failed: [], stoppedReason: 'quota' });
     expect(rows.every((row) => row.status === 'pending' && !row.claimed_at)).toBe(true);
@@ -348,7 +348,7 @@ describe('processDraftReminderBatch', () => {
     ];
     const store = memoryStore(rows, {}, { window: { deadline: null, closed: true } });
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(result).toMatchObject({ sent: 0, skipped: 2, failed: [], stoppedReason: 'closed' });
     expect(send).not.toHaveBeenCalled();
@@ -375,7 +375,7 @@ describe('processDraftReminderBatch', () => {
       },
     );
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0 });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0 });
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(result.sent).toBe(1);
@@ -413,7 +413,7 @@ describe('processDraftReminderBatch', () => {
       { clock, sentToday: 74, sentTodayDay: '2026-12-28T00:00:00.000Z' },
     );
 
-    const result = await processDraftReminderBatch(store, { limit: 75, send, pause, gapMs: 0, clock });
+    const result = await processDraftReminderBatch(store, { limit: 90, send, pause, gapMs: 0, clock });
 
     expect(result.sent).toBe(2);
     expect(rows[0].sent_at).toBe('2026-12-29T00:00:10.000Z');
