@@ -1004,6 +1004,18 @@ export function createSunflowerScene(
   const onKey = (ev: KeyboardEvent): void => {
     // Escape belongs to an open dialog (QR, missions, socials) first.
     if (ev.key === "Escape" && !document.querySelector("dialog[open]")) zoomOut();
+    if (
+      (ev.key === " " || ev.key === "Spacebar") &&
+      state === "idle" &&
+      !document.querySelector("dialog[open]") &&
+      !isUi(ev) &&
+      !(ev.target instanceof HTMLElement &&
+        (ev.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target.tagName)))
+    ) {
+      ev.preventDefault();
+      centreFlower();
+      zoomIn();
+    }
   };
 
   target.addEventListener("pointermove", onMove as EventListener);
