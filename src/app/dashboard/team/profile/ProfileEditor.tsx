@@ -45,7 +45,7 @@ export function ProfileEditor({ own, listed, hasTeam, returnTo, focus }: { own: 
     if (!dirty) setDraft(stored);
   }
   const { held, release } = useLeaveGuard(dirty);
-  const missing = missingFrom(draft, own.slackUrl);
+  const missing = missingFrom(draft);
   const preview = previewOf(draft, own);
 
   const jumpTo = useCallback((selector: string) => {
@@ -64,7 +64,7 @@ export function ProfileEditor({ own, listed, hasTeam, returnTo, focus }: { own: 
   const update = (changes: Partial<ProfileDraft>) => {
     setDraft(current => ({ ...current, ...changes }));
     if (status.kind !== 'idle') setStatus({ kind: 'idle' });
-    const after = missingFrom({ ...draft, ...changes }, own.slackUrl);
+    const after = missingFrom({ ...draft, ...changes });
     if (after.length !== missing.length) setAnnouncement(readiness(after));
   };
   const fail = (message: string, retry = false) => { setStatus({ kind: 'error', message, retry }); setChecked(true); };
@@ -84,7 +84,7 @@ export function ProfileEditor({ own, listed, hasTeam, returnTo, focus }: { own: 
     const next = settle(draft);
     setDraft(next);
     const badLink = CONTACTS.find(({ id }) => contactUrl(id, next.links[id]) === undefined);
-    const gaps = missingFrom(next, own.slackUrl);
+    const gaps = missingFrom(next);
     if (!next.name.trim()) { fail('Add your name to save.'); jumpToField('name'); return; }
     if (badLink) { fail(`Check your ${badLink.label} link.`); jumpTo(`[data-link="${badLink.id}"]`); return; }
     if (next.visible && gaps.length) { fail(`Add ${describeMissing(gaps)}, or turn off Discoverability.`); jumpToField(gaps[0]); return; }
@@ -180,7 +180,7 @@ export function ProfileEditor({ own, listed, hasTeam, returnTo, focus }: { own: 
           </Section>
 
           <div data-field="contact">
-            <Section title="How to reach you" note={own.slackUrl ? 'Hackers can already message you on Slack. Add other links if you like.' : 'Add at least one. Hackers use it to message you. Required to go visible.'}>
+            <Section title="How to reach you" note="Add at least one. Hackers use it to message you. Required to go visible.">
               {CONTACTS.map(({ id }) => <ContactField key={id} id={id} value={draft.links[id]} showError={checked} onChange={value => update({ links: { ...draft.links, [id]: value } })} />)}
             </Section>
           </div>

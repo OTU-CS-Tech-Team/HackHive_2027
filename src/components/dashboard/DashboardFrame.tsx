@@ -148,7 +148,14 @@ export function DashboardFrame({
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       if (url.pathname !== "/dashboard" && !url.pathname.startsWith("/dashboard/")) return;
-      const href = hrefFor(url);
+      // Soft-nav ignores Next's router. /dashboard/team must not keep a leftover
+      // dashboard `tab=` (e.g. schedule) or the hub's useSearchParams stays stale.
+      let href = hrefFor(url);
+      if (url.pathname === "/dashboard/team") {
+        const clean = new URL(href, "http://dashboard.local");
+        clean.searchParams.delete("tab");
+        href = clean.pathname + clean.search;
+      }
       const next = viewFromPath(href);
       setView((current) => (sameView(current, next) ? current : next));
       // The teammate profile editor is a real route. Every other dashboard URL
@@ -174,8 +181,12 @@ export function DashboardFrame({
 
   useEffect(() => {
     let desired: string | null = null;
-    if (view.surface === "dashboard" && view.tab === "team" && hub.allowed.includes("team") && !teamDenied) desired = "/dashboard/team";
-    else if ((view.surface === "team" || view.surface === "profile") && !hub.allowed.includes("team")) desired = "/dashboard";
+    if (view.surface === "dashboard" && view.tab === "team" && hub.allowed.includes("team") && !teamDenied) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("tab");
+      const query = params.toString();
+      desired = "/dashboard/team" + (query ? `?${query}` : "");
+    } else if ((view.surface === "team" || view.surface === "profile") && !hub.allowed.includes("team")) desired = "/dashboard";
     else if (view.surface === "team" && teamDenied) desired = "/dashboard?tab=application";
     if (!desired || desired === window.location.pathname + window.location.search) return;
     window.history.replaceState({ __NA: true }, "", desired);

@@ -37,8 +37,14 @@ export function contactText(id: ContactId, url: string | null): string {
 }
 
 /** The link a teammate should use first, with its platform name. */
-export function primaryContact(profile: Pick<TeamProfile, 'slackUrl' | 'linkedinUrl' | 'githubUrl' | 'instagramUrl'>) {
-  const options = [['Slack', profile.slackUrl], ['LinkedIn', profile.linkedinUrl], ['GitHub', profile.githubUrl], ['Instagram', profile.instagramUrl]] as const;
+export function primaryContact(profile: Pick<TeamProfile, 'linkedinUrl' | 'githubUrl' | 'instagramUrl'>) {
+  const options = [['LinkedIn', profile.linkedinUrl], ['GitHub', profile.githubUrl], ['Instagram', profile.instagramUrl]] as const;
   for (const [label, href] of options) if (href) return { label, href };
   return null;
+}
+
+/** Every profile contact link the poster has, for team post cards and similar. */
+export function profileContacts(profile: Pick<TeamProfile, 'linkedinUrl' | 'githubUrl' | 'instagramUrl'>): { label: string; href: string }[] {
+  return ([['LinkedIn', profile.linkedinUrl], ['GitHub', profile.githubUrl], ['Instagram', profile.instagramUrl]] as const)
+    .flatMap(([label, href]) => href ? [{ label, href }] : []);
 }

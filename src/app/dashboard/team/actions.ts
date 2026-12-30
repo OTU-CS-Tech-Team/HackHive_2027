@@ -45,12 +45,8 @@ export async function saveTeammateProfile(form: FormData): Promise<ProfileSaveRe
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const profile = parsed.data;
   if (profile.looking_for_team) {
-    // The form has no Slack field, but a link saved earlier is still a valid contact.
-    const { data: stored, error: storedError } = await access.session.from('profiles').select('slack_url').eq('id', access.user.id).maybeSingle();
-    if (storedError || !stored) return failure(storedError);
-    const candidate = { ...profile, slack_url: stored.slack_url };
-    const issue = teammateListingIssue(candidate);
-    if (issue) return { ok: false, message: issue, missing: missingListingFields(candidate) };
+    const issue = teammateListingIssue(profile);
+    if (issue) return { ok: false, message: issue, missing: missingListingFields(profile) };
   }
   const { error, data } = await access.session.from('profiles').update({ ...profile,
     github_url: safeWebUrl(profile.github_url),
@@ -77,10 +73,21 @@ export async function saveRecruitingTeam(form: FormData): Promise<TeamActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const id = String(form.get('id') ?? '');
   if (id && !uuid.safeParse(id).success) return failure(null);
+  // Team cards show the poster's profile links; those are only readable for listed hackers.
+  const { data: owner, error: ownerError } = await access.session.from('profiles')
+    .select('looking_for_team,linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
+  if (ownerError || !owner) return failure(ownerError);
+  const reachable = [owner.linkedin_url, owner.github_url, owner.instagram_url].some(url => safeWebUrl(url ?? null));
+  if (!reachable) {
+    return { ok: false, message: 'Add a LinkedIn, GitHub, or Instagram link on your profile before publishing a team post.' };
+  }
+  if (owner.looking_for_team !== true) {
+    return { ok: false, message: 'Make your hacker profile visible before publishing a team post, so others can reach you.' };
+  }
   const query = id ? access.session.from('recruiting_teams').update(parsed.data).eq('id', id).eq('owner_id', access.user.id)
     : access.session.from('recruiting_teams').insert({ ...parsed.data, owner_id: access.user.id });
   const { data, error } = await query.select('id').maybeSingle();
-  return error || !data ? failure(error) : done(id ? 'Team post updated.' : 'Your team post is published. Hackers can contact you on Slack.');
+  return error || !data ? failure(error) : done(id ? 'Team post updated.' : 'Your team post is published. Hackers can reach you through the links on your profile.');
 }
 
 export async function leaveTeam(teamId: string, disband = false): Promise<TeamActionResult> {

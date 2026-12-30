@@ -10,7 +10,7 @@ import { saveTeammateProfile, setTeamListing } from '@/app/dashboard/team/action
 import { saveProfile } from '@/app/dashboard/actions';
 
 const complete = { full_name: 'Alex Builder', team_bio: 'An accessible campus guide', team_skills: ['Figma'],
-  team_roles: [], team_goal: 'learn', slack_url: null as string | null, linkedin_url: 'https://linkedin.com/in/alex', github_url: null, instagram_url: null };
+  team_roles: [], team_goal: 'learn', linkedin_url: 'https://linkedin.com/in/alex', github_url: null, instagram_url: null };
 const slack = 'https://demo.slack.com/team/U123ABC';
 
 function setup(profile: object | null = complete) {
@@ -74,16 +74,12 @@ describe('teammate publishing entry points', () => {
     expect(query.update).not.toHaveBeenCalledWith(expect.objectContaining({ slack_url: null }));
   });
 
-  it('accepts a stored Slack link as the contact, and rejects publishing with none', async () => {
+  it('rejects publishing when no LinkedIn, GitHub, or Instagram link is present', async () => {
     const data = form(); data.delete('linkedin_url');
-    const withSlack = setup({ ...complete, linkedin_url: null, slack_url: slack });
-    expect(await setTeamListing(true)).toMatchObject({ ok: true });
-    expect(await saveTeammateProfile(data)).toMatchObject({ ok: true });
-    expect(withSlack.query.update).toHaveBeenCalledTimes(1);
-    const without = setup({ ...complete, linkedin_url: null });
     data.set('slack_url', slack);
+    setup({ ...complete, linkedin_url: null });
     expect(await saveTeammateProfile(data)).toMatchObject({ ok: false, missing: ['contact'] });
-    expect(without.query.update).not.toHaveBeenCalled();
+    expect(await setTeamListing(true)).toMatchObject({ ok: false, missing: ['contact'] });
   });
 
   it('allows reconfirming complete cards and hiding incomplete cards', async () => {

@@ -1,7 +1,7 @@
-import { safeSlackProfileUrl, safeWebUrl, TEAM_GOALS, TEAM_ROLES, type ListingField, type TeamProfileRow } from './profiles';
+import { safeWebUrl, TEAM_GOALS, TEAM_ROLES, type ListingField, type TeamProfileRow } from './profiles';
 
-export const LISTING_COLUMNS = 'full_name,team_bio,team_skills,team_roles,team_goal,slack_url,linkedin_url,github_url,instagram_url';
-export type ListingProfile = Pick<TeamProfileRow, 'full_name' | 'team_bio' | 'team_skills' | 'team_roles' | 'team_goal' | 'slack_url'>
+export const LISTING_COLUMNS = 'full_name,team_bio,team_skills,team_roles,team_goal,linkedin_url,github_url,instagram_url';
+export type ListingProfile = Pick<TeamProfileRow, 'full_name' | 'team_bio' | 'team_skills' | 'team_roles' | 'team_goal'>
   & Partial<Pick<TeamProfileRow, 'linkedin_url' | 'github_url' | 'instagram_url'>>;
 
 const ISSUES: Record<ListingField, string> = {
@@ -25,9 +25,7 @@ export function missingListingFields(profile: ListingProfile): ListingField[] {
   const hasRole = profile.team_roles?.some(role => TEAM_ROLES.some(option => option === role));
   if (!hasSkill && !hasRole) missing.push('skills');
   if (!profile.team_goal || !Object.hasOwn(TEAM_GOALS, profile.team_goal)) missing.push('goal');
-  // Slack links saved before the editor dropped that field still count.
-  const contactable = safeSlackProfileUrl(profile.slack_url ?? null)
-    || [profile.linkedin_url, profile.github_url, profile.instagram_url].some(url => safeWebUrl(url ?? null));
+  const contactable = [profile.linkedin_url, profile.github_url, profile.instagram_url].some(url => safeWebUrl(url ?? null));
   if (!contactable) missing.push('contact');
   return missing;
 }

@@ -2,9 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireTeamAccess } from './access';
 import { missingListingFields, teammateListingIssue } from './listing';
-import { teamProfile, safeSlackProfileUrl, type TeamProfileRow, type TeamDirectoryData, type Bookmark, type RecruitingTeam, type TeamMember } from './profiles';
+import { teamProfile, type TeamProfileRow, type TeamDirectoryData, type Bookmark, type RecruitingTeam, type TeamMember } from './profiles';
 
-const LEGACY_COLUMNS = 'id,full_name,school,avatar_url,github_url,linkedin_url,instagram_url,slack_url';
+const LEGACY_COLUMNS = 'id,full_name,school,avatar_url,github_url,linkedin_url,instagram_url';
 export const PROFILE_COLUMNS = `${LEGACY_COLUMNS},team_bio,team_skills,team_roles,team_seeking,team_interests,team_goal,team_experience,team_found,team_confirmed_at`;
 const PAGE_SIZE = 500;
 type PageResult = { data: unknown[] | null; count: number | null; error: unknown };
@@ -60,30 +60,28 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
   const profiles = await loadDirectoryPages(session, columns, user.id);
   if (!profiles) return { ok: false };
   let bookmarks: Bookmark[] = [], teams: RecruitingTeam[] = [], members: TeamMember[] = [];
-  let recruitingReady = upgraded;
+  const recruitingReady = upgraded;
   if (upgraded) {
     const results = await Promise.all([
       allPages<Bookmark>(offset => session.from('teammate_bookmarks').select('id,target_id,saved', { count: 'exact' }).eq('owner_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),
       allPages<RecruitingTeam>(async offset => {
         const base = 'id,owner_id,name,pitch,roles_needed,interests,goal,capacity,status,created_at';
-        const query = (columns: string) => session.from('recruiting_teams').select(columns, { count: 'exact' }).order('id').range(offset, offset + PAGE_SIZE - 1);
-        const attempts = recruitingReady
-          ? [`${base},slack_url,spots_needed`, `${base},slack_url`, `${base},spots_needed`, base]
-          : [`${base},spots_needed`, base];
+        const query = (cols: string) => session.from('recruiting_teams').select(cols, { count: 'exact' }).order('id').range(offset, offset + PAGE_SIZE - 1);
+        // Prefer spots_needed when present; ignore legacy slack_url (unused).
+        const attempts = [`${base},spots_needed`, base];
         let used = attempts[0];
         let result = await query(used);
-        for (const columns of attempts.slice(1)) {
+        for (const cols of attempts.slice(1)) {
           if (!['42703', 'PGRST204'].includes((result.error as { code?: string } | null)?.code ?? '')) break;
-          used = columns;
-          result = await query(columns);
+          used = cols;
+          result = await query(cols);
         }
-        if (!used.includes('slack_url')) recruitingReady = false;
         return result;
       }),
       allPages<TeamMember>(offset => session.from('team_memberships').select('id,team_id,user_id,display_name', { count: 'exact' }).eq('user_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),
     ]);
     if (results.some(result => result === null)) return { ok: false };
-    bookmarks = results[0]!; teams = results[1]!.map(team => ({ ...team, slack_url: safeSlackProfileUrl(team.slack_url ?? null) })); members = results[2]!;
+    bookmarks = results[0]!; teams = results[1]!; members = results[2]!;
   }
   const missing = missingListingFields(own);
   // Apply the publishing rule here too, so old opt-ins and direct API writes

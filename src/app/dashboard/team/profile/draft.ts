@@ -33,8 +33,8 @@ export function snapshot(draft: ProfileDraft): string {
     draft.typing.skills.trim(), draft.typing.interests.trim()]);
 }
 
-export function missingFrom(draft: ProfileDraft, slackUrl: string | null): ListingField[] {
-  return missingListingFields({ full_name: draft.name, team_bio: draft.bio, team_skills: draft.skills, team_roles: draft.roles, team_goal: draft.goal, slack_url: slackUrl,
+export function missingFrom(draft: ProfileDraft): ListingField[] {
+  return missingListingFields({ full_name: draft.name, team_bio: draft.bio, team_skills: draft.skills, team_roles: draft.roles, team_goal: draft.goal,
     linkedin_url: contactUrl('linkedin', draft.links.linkedin) ?? null, github_url: contactUrl('github', draft.links.github) ?? null,
     instagram_url: contactUrl('instagram', draft.links.instagram) ?? null });
 }
