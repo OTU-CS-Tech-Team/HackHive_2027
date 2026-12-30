@@ -284,6 +284,41 @@ describe('shared Resend daily budget', () => {
     expect(rows).toEqual([{ application_id: app(1), attempts: 1, ambiguous: true }]);
   });
 
+  it('keeps ambiguous_at through an admin Retry claim and release so cron cannot resend', async () => {
+    await seedApps(2);
+    await stage(1);
+    await stage(2);
+    const wave = await release();
+    await markAmbiguous(wave, app(1));
+
+    const claimed = await claimBudgeted(wave, 2, true);
+    expect(claimed.map((row) => row.application_id).sort()).toEqual([app(1), app(2)].sort());
+    expect(claimed.find((row) => row.application_id === app(1))?.ambiguous).toBe(true);
+
+    // Ambiguous flag must still be set after claim (not cleared until sent_at).
+    const afterClaim = (
+      await db.query<{ ambiguous_at: string | null }>(
+        `select ambiguous_at from public.wave_email_dispatch where application_id = '${app(1)}'`,
+      )
+    ).rows[0];
+    expect(afterClaim.ambiguous_at).toBeTruthy();
+
+    // Handed back unsent (deadline/429 path) — release must keep the flag.
+    await releaseClaim(wave, app(1));
+    await releaseClaim(wave, app(2));
+
+    const afterRelease = (
+      await db.query<{ ambiguous_at: string | null }>(
+        `select ambiguous_at from public.wave_email_dispatch where application_id = '${app(1)}'`,
+      )
+    ).rows[0];
+    expect(afterRelease.ambiguous_at).toBeTruthy();
+
+    await asServiceRole();
+    const cron = await claimPending(90);
+    expect(cron.map((row) => row.application_id)).toEqual([app(2)]);
+  });
+
   it('revokes client EXECUTE on resend_shared_budget_remaining', async () => {
     await asAdmin();
     const { rows } = await db.query<{ ok: boolean }>(`

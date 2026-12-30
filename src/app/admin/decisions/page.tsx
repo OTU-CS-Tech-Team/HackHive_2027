@@ -215,7 +215,7 @@ async function Decisions() {
           nextBatchLabel={nextBatchLabel}
         />
 
-        {stuck.map(({ wave, number, unsent, lastError, waiting, ambiguous, queuedOnly }) => (
+        {stuck.map(({ wave, number, unsent, lastError, ambiguous, queuedOnly }) => (
           <div key={wave.id} role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 text-sm">
@@ -251,9 +251,6 @@ async function Decisions() {
                 )}
                 <WaitingList waiting={queuedOnly} appById={appById} />
               </div>
-            )}
-            {ambiguous.length === 0 && queuedOnly.length === 0 && (
-              <WaitingList waiting={waiting} appById={appById} />
             )}
           </div>
         ))}
@@ -378,7 +375,7 @@ async function Decisions() {
               <p className="text-sm text-neutral-600">No waves yet.</p>
             ) : (
               <ol className="divide-y divide-neutral-100">
-                {waves.toReversed().map(({ wave, number, emails, unsent, waiting, ambiguous, queuedOnly }) => {
+                {waves.toReversed().map(({ wave, number, emails, unsent, ambiguous, queuedOnly }) => {
                   const delivered = emails.filter((email) => email.sent_at);
                   return (
                     <li key={wave.id}>
@@ -420,14 +417,6 @@ async function Decisions() {
                                 Still waiting <span className="font-normal tabular-nums">({queuedOnly.length})</span>
                               </h3>
                               <WaitingList waiting={queuedOnly} appById={appById} compact />
-                            </div>
-                          )}
-                          {unsent > 0 && ambiguous.length === 0 && queuedOnly.length === 0 && (
-                            <div>
-                              <h3 className="text-sm font-semibold text-amber-900">
-                                Still waiting <span className="font-normal tabular-nums">({unsent})</span>
-                              </h3>
-                              <WaitingList waiting={waiting} appById={appById} compact />
                             </div>
                           )}
                           {DECISIONS.map((decision) => {
