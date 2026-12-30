@@ -26,7 +26,8 @@ export function ListingControl({ profile, listed, missing, upgraded, hasTeam, ha
   if (lastListed !== listed) { setLastListed(listed); setOverride(null); }
   const toggleRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
-  const onTeam = hasTeam || hasTeamPost;
+  // hasTeam = joined someone else's team (locks listing). Owning a team post does not.
+  const onTeam = hasTeam;
   const visible = !onTeam && (override ?? listed);
 
   const save = (next: boolean, options: { found?: boolean; confirm?: boolean } = {}) => {
@@ -58,7 +59,7 @@ export function ListingControl({ profile, listed, missing, upgraded, hasTeam, ha
   return <>
     <section className={styles.ownPanel} aria-label="Your teammate listing">
       <div className={styles.ownIdentity}><Avatar profile={profile} /><div>
-        <div className={styles.ownName}>{profile.name}{onTeam && <> <span className={styles.badge}>On a team</span></>}</div>
+        <div className={styles.ownName}>{profile.name}{onTeam ? <> <span className={styles.badge}>On a team</span></> : hasTeamPost ? <> <span className={styles.badge}>Recruiting</span></> : null}</div>
         <p className={own.status}>{onTeam ? "Hidden while you're on a team." : visible ? 'Other hackers can find you here.' : "Other hackers can't see your profile."}</p>
         {visible && upgraded && <div className={own.reconfirm}>
           <span>Still looking?</span>

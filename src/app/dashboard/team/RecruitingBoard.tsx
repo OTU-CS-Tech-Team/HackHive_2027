@@ -26,9 +26,8 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
   const teams = data.teams.filter(team => team.status === 'recruiting' && team.owner_id !== data.own.id &&
     (!role || team.roles_needed.includes(role)) && (!goal || team.goal === goal) &&
     `${team.name} ${team.pitch} ${team.roles_needed.join(' ')} ${team.interests.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
-  // Poster contact/name/avatar come only from team_post_posters() — never the
-  // hacker directory. Publishing a team always hides the owner's listing via
-  // team_add_owner → team_internal.member_joined (looking_for_team=false).
+  // Poster contact/name/avatar come from team_post_posters() — not the directory
+  // (posters may still hide their card manually; directory then misses them).
   const posterOf = (ownerId: string): TeamPostPoster | null => {
     const fromRpc = data.posters.find(poster => poster.id === ownerId);
     if (fromRpc) return fromRpc;
