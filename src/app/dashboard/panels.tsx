@@ -22,6 +22,7 @@ import styles from "./team/team.module.css";
 
 
 const card = "rounded-lg border border-neutral-200 p-5";
+const profileCard = "rounded-2xl bg-white/55 p-5 shadow-lg backdrop-blur-sm";
 const input = "w-full rounded border border-neutral-300 px-3 py-2";
 const muted = "text-sm text-neutral-600";
 const pill = "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset";
@@ -269,7 +270,7 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
   return (
     <>
       <div className="mb-6">
-        <section className={card}>
+        <section className={profileCard}>
           <h3 className="text-lg font-semibold">Points</h3>
           <p className="mb-4 text-4xl font-bold">{full.balance}</p>
           {full.history.length ? (
@@ -294,7 +295,7 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className={card}>
+        <section className={profileCard}>
           <h3 className="mb-4 text-lg font-semibold">Profile</h3>
           <ActionForm action={saveProfile} submitLabel="Save profile">
             <label>
@@ -324,7 +325,7 @@ export function ProfilePanel({ hub }: { hub: HubSession }) {
           </ActionForm>
         </section>
 
-        <section className={card}>
+        <section className={profileCard}>
           <h3 className="mb-1 text-lg font-semibold">Emergency info</h3>
           <p className={`mb-4 ${muted}`}>Private. Only organizers can see it, when they scan your passport.</p>
           <ActionForm action={saveEmergencyInfo} submitLabel="Save emergency info">

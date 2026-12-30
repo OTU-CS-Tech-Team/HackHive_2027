@@ -98,6 +98,8 @@ export interface SunflowerOptions {
    * inputs and dialogs are ignored in this mode.
    */
   pointerTarget?: "canvas" | "window";
+  /** Allow the flower to be clicked/keyboard-zoomed. Default true. */
+  zoomEnabled?: boolean;
   /** "natural": canvas keeps 16:9 at its width. "cover": fills the container, cropping. Default: cover for window mode. */
   fit?: "natural" | "cover";
   hooks?: PassportHooks;
@@ -111,6 +113,7 @@ export interface SunflowerScene {
   getPistilClientRadius(): number;
   zoomIn(): void;
   /** [5] */ zoomOut(): void;
+  setZoomEnabled(enabled: boolean): void;
   destroy(): void;
 }
 
@@ -209,6 +212,7 @@ export function createSunflowerScene(
   const zoomMs = options.zoomMs ?? 1400;
   const discFill = options.discFill ?? 0.94;
   const clickRadius = options.clickRadius ?? 6;
+  let zoomEnabled = options.zoomEnabled ?? true;
   const hooks: PassportHooks = options.hooks ?? {};
   const pointerOnWindow = options.pointerTarget === "window";
   const fit = options.fit ?? (pointerOnWindow ? "cover" : "natural");
@@ -966,7 +970,7 @@ export function createSunflowerScene(
   }
 
   function zoomIn(): void {
-    if (state !== "idle") return;
+    if (!zoomEnabled || state !== "idle") return;
     setState("zooming-in");
     zoomDir = 1;
     emit("sunflower:zoom-start");
@@ -990,18 +994,19 @@ export function createSunflowerScene(
     const r = canvas.getBoundingClientRect();
     parX = clamp(((ev.clientX - r.left) / r.width) * 2 - 1, -1, 1);
     parY = clamp(((ev.clientY - r.top) / r.height) * 2 - 1, -1, 1);
-    const near = state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev);
+    const near = zoomEnabled && state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev);
     hoverTarget = near ? 1 : 0;
     cursorEl.style.cursor = near ? "pointer" : "";
   };
   const onLeave = (): void => { parX = 0; parY = 0; hoverTarget = 0; cursorEl.style.cursor = ""; };
   const onDown = (ev: PointerEvent): void => {
-    if (state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev)) {
+    if (zoomEnabled && state === "idle" && !isUi(ev) && nearFlower(toWorld(ev), ev)) {
       centreFlower();
       zoomIn();
     }
   };
   const onKey = (ev: KeyboardEvent): void => {
+    if (!zoomEnabled) return;
     // Escape belongs to an open dialog (QR, missions, socials) first.
     if (ev.key === "Escape" && !document.querySelector("dialog[open]")) zoomOut();
     if (
@@ -1025,6 +1030,15 @@ export function createSunflowerScene(
 
   raf = requestAnimationFrame(frame);
 
+  function setZoomEnabled(enabled: boolean): void {
+    zoomEnabled = enabled;
+    if (!enabled) {
+      hoverTarget = 0;
+      cursorEl.style.cursor = "";
+      if (state === "zoomed" || state === "zooming-in") zoomOut();
+    }
+  }
+
   return {
     get state() { return state; },
     passportMount,
@@ -1033,6 +1047,7 @@ export function createSunflowerScene(
     getPistilClientRadius,
     zoomIn,
     zoomOut,
+    setZoomEnabled,
     destroy(): void {
       destroyed = true;
       cancelAnimationFrame(raf);

@@ -14,10 +14,15 @@ const SELECTION_EVENT = "dashboard-background-selection";
 const subscribeNoop = () => () => {};
 const loadSunflower = () => import("@/components/dashboard/sunflower-scene");
 
-type Selection = { tab: string; surface: "dashboard" | "team" | "profile"; requestKey: string };
+type Selection = {
+  tab: string;
+  surface: "dashboard" | "team" | "profile";
+  requestKey: string;
+  zoomEnabled?: boolean;
+};
 
 /**
- * Passport-tab background. This component owns everything about the scene's
+ * Profile-tab background. This component owns everything about the scene's
  * lifecycle:
  *   - LOADING: the scene module is dynamically imported; until its first frame
  *     is drawn, a flat sky/field gradient shows and the passport stays hidden
@@ -28,8 +33,11 @@ type Selection = { tab: string; surface: "dashboard" | "team" | "profile"; reque
  *     fade in/out. Phase changes are published through the bridge.
  *   - CLEANUP: unmounting destroys the canvas + rAF loop and resets the bridge.
  */
-function SunflowerBackground() {
+function SunflowerBackground({ zoomEnabled }: { zoomEnabled: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<SunflowerScene | null>(null);
+  const zoomEnabledRef = useRef(zoomEnabled);
+  zoomEnabledRef.current = zoomEnabled;
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -51,6 +59,7 @@ function SunflowerBackground() {
           // zoom until the dark center disc holds the passport card, centered on it
           zoomDiscPx: (w, h) => sunflowerBridge.discDiameter(w, h),
           zoomAnchor: () => sunflowerBridge.getCardCenter(),
+          zoomEnabled: zoomEnabledRef.current,
           hooks: {
             onReady: () => {
               if (cancelled) return;
@@ -65,6 +74,7 @@ function SunflowerBackground() {
             onFrame: () => sunflowerBridge.frame(),
           },
         });
+        sceneRef.current = scene;
         sunflowerBridge.register({
           zoomIn: () => scene?.zoomIn(),
           zoomOut: () => scene?.zoomOut(),
@@ -82,6 +92,10 @@ function SunflowerBackground() {
       sunflowerBridge.reset();
     };
   }, []);
+
+  useEffect(() => {
+    sceneRef.current?.setZoomEnabled(zoomEnabled);
+  }, [zoomEnabled]);
 
   return (
     <div
@@ -127,8 +141,9 @@ export function DashboardBackgroundManager() {
 
   const requestedTab = searchParams.get("tab");
   const requestedView = searchParams.get("view");
-  // Passport lives under Profile. The frame also sends tab "passport" for that view.
-  const urlTab = requestedTab === "profile" && requestedView === "passport" ? "passport" : requestedTab;
+  // Passport lives under Profile. Normalize the nested view before selection
+  // arrives from the frame.
+  const urlTab = requestedTab === "profile" && requestedView === "passport" ? "profile" : requestedTab;
   const tab = TABS.find((candidate) => candidate === (selection?.tab ?? urlTab)) ?? "schedule";
   const surface = selection?.surface
     ?? (pathname.startsWith("/dashboard/team/profile") ? "profile" : pathname === "/dashboard/team" ? "team" : "dashboard");
@@ -138,10 +153,10 @@ export function DashboardBackgroundManager() {
       : tab === "application" ? "waterfall-middle"
         : tab === "checkout" ? "pcb"
           : tab === "shop" ? "prize"
-            : tab === "passport" ? "sunflower"
+            : tab === "profile" || tab === "passport" ? "sunflower"
               : null;
 
-  // Warm the scene's code once the dashboard is idle, so opening the passport
+  // Warm the scene's code once the dashboard is idle, so opening the profile
   // tab doesn't wait on the network.
   useEffect(() => {
     if (surface !== "dashboard") return;
@@ -175,12 +190,15 @@ export function DashboardBackgroundManager() {
       <WaterfallRegion region={tab === "schedule" ? "top" : tab === "application" ? "middle" : null} />
       <PcbBackdrop active={tab === "checkout"} />
       <PrizeWallBackdrop active={tab === "shop"} />
-      {mounted && tab === "passport" && createPortal(<SunflowerBackground />, document.body)}
+      {mounted && (tab === "profile" || tab === "passport") && createPortal(
+        <SunflowerBackground zoomEnabled={selection?.zoomEnabled ?? true} />,
+        document.body,
+      )}
     </>
   );
 }
 
-export function DashboardBackgroundSelection({ tab, surface, requestKey }: Selection) {
+export function DashboardBackgroundSelection({ tab, surface, requestKey, zoomEnabled }: Selection) {
   useLayoutEffect(() => {
     const beeTab = tab === "bee";
     document.body.toggleAttribute("data-dashboard-bee", beeTab);
@@ -193,11 +211,13 @@ export function DashboardBackgroundSelection({ tab, surface, requestKey }: Selec
       sunflowerBridge.setPhase("loading");
     }
 
-    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, { detail: { tab, surface, requestKey } }));
+    window.dispatchEvent(new CustomEvent<Selection>(SELECTION_EVENT, {
+      detail: { tab, surface, requestKey, zoomEnabled },
+    }));
     return () => {
       document.body.removeAttribute("data-dashboard-bee");
       document.documentElement.removeAttribute("data-nav-sky");
     };
-  }, [requestKey, surface, tab]);
+  }, [requestKey, surface, tab, zoomEnabled]);
   return null;
 }

@@ -19,6 +19,7 @@ import { ProfileNav } from "@/components/dashboard/ProfileNav";
 import { isTab, parseProfileView, profileHref, type ProfileView, type Tab } from "@/components/dashboard/tabs";
 import { huntIsLocked } from "@/lib/dashboard/hunt-lock";
 import type { HubSession } from "@/lib/dashboard/load-hub";
+import { sunflowerBridge } from "@/lib/sunflowerBridge";
 import beeStyles from "@/app/dashboard/avatar/avatar.module.css";
 import teamStyles from "@/app/dashboard/team/team.module.css";
 import { ShopLayout } from "@/app/dashboard/ShopLayout";
@@ -115,6 +116,13 @@ export function DashboardFrame({
   const gated = gateView(view, hub.allowed, teamDenied);
   const previewing = gated.preview && hub.isAdmin;
   const effectiveAdmin = hub.isAdmin && !previewing;
+  const sunflowerPhase = useSyncExternalStore(
+    sunflowerBridge.subscribe,
+    sunflowerBridge.getPhase,
+    sunflowerBridge.getServerPhase,
+  );
+  const passportNavVisible =
+    sunflowerPhase === "off" || sunflowerPhase === "loading" || sunflowerPhase === "idle";
   const beeTheme = gated.surface === "dashboard" && gated.tab === "bee";
   const framed = gated.surface === "dashboard" && FRAMED.includes(gated.tab);
   const splitPanels = gated.tab === "shop"; // the shop draws its own panels
@@ -133,8 +141,8 @@ export function DashboardFrame({
   const backgroundTab: string =
     gated.surface === "profile"
       ? "profile"
-      : gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport"
-        ? "passport"
+      : gated.surface === "dashboard" && gated.tab === "profile"
+        ? "profile"
         : active;
 
   // Prefetch the canvas module once the hunt is open so the first visit is cheaper.
@@ -187,7 +195,14 @@ export function DashboardFrame({
 
   const sidebar = <DashboardSidebar allowed={hub.allowed} active={active} />;
   const toggle = framed || gated.surface === "team" || gated.surface === "profile" ? <BackgroundToggle key={`${gated.surface}:${active}`} /> : null;
-  const selection = <DashboardBackgroundSelection tab={backgroundTab} surface={gated.surface} requestKey={requestKey} />;
+  const selection = (
+    <DashboardBackgroundSelection
+      tab={backgroundTab}
+      surface={gated.surface}
+      requestKey={requestKey}
+      zoomEnabled={gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport"}
+    />
+  );
 
   if (gated.surface === "team") {
     return (
@@ -220,6 +235,7 @@ export function DashboardFrame({
   }
 
   const isPassportView = gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "passport";
+  const isProfileInfoView = gated.surface === "dashboard" && gated.tab === "profile" && gated.profileView === "info";
   const dashboardHeader = (
     <header
       className={`flex flex-wrap items-center gap-3 ${
@@ -292,8 +308,16 @@ export function DashboardFrame({
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         {isPassportView ? (
-          <div className="relative z-20 -mt-16 mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/20 px-4 py-3 shadow-lg backdrop-blur-xl">
+          <div className="relative z-20 -mt-16 mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/55 px-4 py-3 shadow-lg backdrop-blur-xl">
             {dashboardHeader}
+          </div>
+        ) : isProfileInfoView ? (
+          <div className="relative z-20 mb-4 max-w-full rounded-2xl border border-white/60 bg-white/55 px-4 py-3 shadow-lg backdrop-blur-sm">
+            {dashboardHeader}
+            
+              <h2 className="mb-1 text-2xl font-bold">Profile</h2>
+              <p className="mb-4 text-sm text-neutral-600">{hub.user.email}</p>
+            
           </div>
         ) : (
           !splitPanels && dashboardHeader
@@ -305,7 +329,6 @@ export function DashboardFrame({
             tab={gated.tab}
             profileView={gated.profileView}
             previewing={previewing}
-            email={hub.user.email}
             huntLocked={huntLocked}
             huntOpensAt={hub.huntOpensAt}
             schedule={schedule}
@@ -315,6 +338,7 @@ export function DashboardFrame({
             hunt={hunt}
             profile={profile}
             bee={bee}
+            passportNavVisible={passportNavVisible}
           />
         )}
       </div>
@@ -338,7 +362,6 @@ function DashboardPanel({
   tab,
   profileView,
   previewing,
-  email,
   huntLocked,
   huntOpensAt,
   schedule,
@@ -348,11 +371,11 @@ function DashboardPanel({
   hunt,
   profile,
   bee,
+  passportNavVisible,
 }: {
   tab: Tab;
   profileView: ProfileView;
   previewing: boolean;
-  email: string | null;
   huntLocked: boolean;
   huntOpensAt: number;
   schedule: ReactNode;
@@ -362,6 +385,7 @@ function DashboardPanel({
   hunt: ReactNode;
   profile: ReactNode;
   bee: ReactNode;
+  passportNavVisible: boolean;
 }) {
   switch (tab) {
     case "schedule":
@@ -385,15 +409,13 @@ function DashboardPanel({
       if (profileView === "passport") {
         return (
           <>
-            <ProfileNav active={profileView} previewingHacker={previewing} />
+            {passportNavVisible && <ProfileNav active={profileView} previewingHacker={previewing} />}
             {passport}
           </>
         );
       }
       return (
         <section>
-          <h2 className="mb-1 text-2xl font-bold">Profile</h2>
-          <p className="mb-4 text-sm text-neutral-600">{email}</p>
           <ProfileNav active={profileView} previewingHacker={previewing} />
           {profile}
         </section>
