@@ -203,7 +203,7 @@ export function createSunflowerScene(
   const HQ = HINT_PX / RES; // that, in scene px
   const CW = Math.round(W * RES);
   const CH = Math.round(H * RES);
-  const HU = Math.max(1, Math.round(RES)); // canvas px per "pixel-art" pixel (hint, motes)
+
   
   const snap = (v: number): number => Math.round(v * RES) / RES; // align to the canvas pixel grid
   const zoomMs = options.zoomMs ?? 1400;

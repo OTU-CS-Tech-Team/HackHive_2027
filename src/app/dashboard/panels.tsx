@@ -18,8 +18,8 @@ import { Passport } from "./Passport";
 import { TeamHub } from "./team/TeamHub";
 import { TeamHero } from "./team/TeamHero";
 import styles from "./team/team.module.css";
-import type { ReactNode } from "react";
-import { ShopLayout } from "./ShopLayout";
+
+
 
 const card = "rounded-lg border border-neutral-200 p-5";
 const input = "w-full rounded border border-neutral-300 px-3 py-2";
@@ -259,9 +259,7 @@ export function HuntPanel({ full }: { full: FullHub }) {
   );
 }
 
-export function ShopPanel({ full, lead }: { full: FullHub; lead?: ReactNode }) {
-  return <ShopLayout points={full.balance} shop={full.shop} lead={lead} />;
-}
+
 
 export function ProfilePanel({ hub }: { hub: HubSession }) {
   const full = hub.full;
