@@ -73,16 +73,14 @@ export async function saveRecruitingTeam(form: FormData): Promise<TeamActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const id = String(form.get('id') ?? '');
   if (id && !uuid.safeParse(id).success) return failure(null);
-  // Team cards show the poster's profile links; those are only readable for listed hackers.
+  // Team cards show the poster's profile links via team_post_posters() — a team
+  // post is its own opt-in, so looking_for_team (hacker card visibility) is not required.
   const { data: owner, error: ownerError } = await access.session.from('profiles')
-    .select('looking_for_team,linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
+    .select('linkedin_url,github_url,instagram_url').eq('id', access.user.id).maybeSingle();
   if (ownerError || !owner) return failure(ownerError);
   const reachable = [owner.linkedin_url, owner.github_url, owner.instagram_url].some(url => safeWebUrl(url ?? null));
   if (!reachable) {
     return { ok: false, message: 'Add a LinkedIn, GitHub, or Instagram link on your profile before publishing a team post.' };
-  }
-  if (owner.looking_for_team !== true) {
-    return { ok: false, message: 'Make your hacker profile visible before publishing a team post, so others can reach you.' };
   }
   const query = id ? access.session.from('recruiting_teams').update(parsed.data).eq('id', id).eq('owner_id', access.user.id)
     : access.session.from('recruiting_teams').insert({ ...parsed.data, owner_id: access.user.id });

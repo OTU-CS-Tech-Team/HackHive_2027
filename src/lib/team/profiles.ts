@@ -27,10 +27,15 @@ export type RecruitingTeam = {
   interests: string[]; goal: TeamGoal; capacity: number; status: 'recruiting' | 'closed'; created_at: string;
   spots_needed?: number | null;
 };
+/** Public fields for owners of recruiting team posts (independent of hacker-card listing). */
+export type TeamPostPoster = {
+  id: string; name: string; avatarUrl: string | null;
+  linkedinUrl: string | null; githubUrl: string | null; instagramUrl: string | null;
+};
 export type TeamMember = { id: string; team_id: string; user_id: string; display_name: string };
 export type TeamDirectoryData = {
   own: TeamProfile; missing: ListingField[]; listed: boolean; found: boolean; upgraded: boolean; profiles: TeamProfile[];
-  bookmarks: Bookmark[]; teams: RecruitingTeam[]; members: TeamMember[]; recruitingReady: boolean;
+  bookmarks: Bookmark[]; teams: RecruitingTeam[]; members: TeamMember[]; posters: TeamPostPoster[]; recruitingReady: boolean;
 };
 
 export function tags(value: string): string[] {
@@ -66,6 +71,20 @@ export function teamProfile(row: TeamProfileRow): TeamProfile {
     bio: row.team_bio ?? '', skills: row.team_skills ?? [], roles: row.team_roles ?? [],
     seeking: row.team_seeking ?? [], interests: row.team_interests ?? [], goal: row.team_goal ?? null,
     experience: row.team_experience ?? null, confirmedAt: row.team_confirmed_at ?? null,
+  };
+}
+
+export function teamPostPoster(row: {
+  id: string; full_name: string | null; avatar_url: string | null;
+  linkedin_url: string | null; github_url: string | null; instagram_url: string | null;
+}): TeamPostPoster {
+  return {
+    id: row.id,
+    name: row.full_name?.trim() || 'Hacker',
+    avatarUrl: safeWebUrl(row.avatar_url),
+    linkedinUrl: safeWebUrl(row.linkedin_url),
+    githubUrl: safeWebUrl(row.github_url),
+    instagramUrl: safeWebUrl(row.instagram_url),
   };
 }
 

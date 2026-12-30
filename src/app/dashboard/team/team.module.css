@@ -35,6 +35,11 @@
 .teamTitle { margin:0; font-size:1.12rem; font-weight:700; line-height:1.35; letter-spacing:-.02em; overflow-wrap:anywhere; }
 .teamCard { gap:0; }
 .teamCard .bio { margin:.75rem 0 0; }
+.posterIdentity { display:flex; align-items:center; gap:.75rem; margin:0 0 .85rem; min-width:0; }
+.posterIdentity .avatar { width:42px; height:46px; font-size:.85rem; opacity:1; }
+.posterIdentity .avatar[data-tone='1'] { background:#ece5d6; }
+.posterIdentity .avatar[data-tone='2'] { background:#f5eacb; }
+.posterName { margin:0; font-size:.92rem; font-weight:650; line-height:1.35; letter-spacing:-.01em; overflow-wrap:anywhere; }
 .badgeLive { color:#5a4010; background:#ffe9ae; }
 .dialogLead { margin:0 0 1.15rem; font-size:.9rem; line-height:1.6; color:#736044; }
 .postForm { gap:1.15rem; }

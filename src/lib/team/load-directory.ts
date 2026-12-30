@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireTeamAccess } from './access';
 import { missingListingFields, teammateListingIssue } from './listing';
-import { teamProfile, type TeamProfileRow, type TeamDirectoryData, type Bookmark, type RecruitingTeam, type TeamMember } from './profiles';
+import { teamProfile, teamPostPoster, type TeamProfileRow, type TeamDirectoryData, type Bookmark, type RecruitingTeam, type TeamMember, type TeamPostPoster } from './profiles';
 
 const LEGACY_COLUMNS = 'id,full_name,school,avatar_url,github_url,linkedin_url,instagram_url';
 export const PROFILE_COLUMNS = `${LEGACY_COLUMNS},team_bio,team_skills,team_roles,team_seeking,team_interests,team_goal,team_experience,team_found,team_confirmed_at`;
@@ -60,6 +60,7 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
   const profiles = await loadDirectoryPages(session, columns, user.id);
   if (!profiles) return { ok: false };
   let bookmarks: Bookmark[] = [], teams: RecruitingTeam[] = [], members: TeamMember[] = [];
+  let posters: TeamPostPoster[] = [];
   const recruitingReady = upgraded;
   if (upgraded) {
     const results = await Promise.all([
@@ -79,13 +80,23 @@ export async function loadTeamDirectory(existing?: { session: SupabaseClient; us
         return result;
       }),
       allPages<TeamMember>(offset => session.from('team_memberships').select('id,team_id,user_id,display_name', { count: 'exact' }).eq('user_id', user.id).order('id').range(offset, offset + PAGE_SIZE - 1)),
+      session.rpc('team_post_posters'),
     ]);
-    if (results.some(result => result === null)) return { ok: false };
+    if (results.slice(0, 3).some(result => result === null)) return { ok: false };
     bookmarks = results[0]!; teams = results[1]!; members = results[2]!;
+    const posterResult = results[3] as { data: unknown[] | null; error: { code?: string } | null };
+    if (posterResult.error?.code === 'PGRST202') {
+      // team_post_posters migration not applied yet; fall back to listed directory profiles.
+      posters = [];
+    } else if (posterResult.error) {
+      return { ok: false };
+    } else {
+      posters = ((posterResult.data ?? []) as Parameters<typeof teamPostPoster>[0][]).map(teamPostPoster);
+    }
   }
   const missing = missingListingFields(own);
   // Apply the publishing rule here too, so old opt-ins and direct API writes
   // cannot put empty cards into the client directory or its counts.
   return { ok: true, own: teamProfile(own), missing, listed: own.looking_for_team === true && !missing.length, found: own.team_found === true,
-    upgraded, profiles: profiles.filter(profile => !teammateListingIssue(profile)).map(teamProfile), bookmarks, teams, members, recruitingReady };
+    upgraded, profiles: profiles.filter(profile => !teammateListingIssue(profile)).map(teamProfile), bookmarks, teams, members, posters, recruitingReady };
 }

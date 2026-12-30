@@ -10,10 +10,11 @@ export function experienceLabel(experience: TeamProfile['experience']) {
   return experience ? EXPERIENCE[experience] : null;
 }
 
-export function Avatar({ profile, large = false }: { profile: TeamProfile; large?: boolean }) {
+export function Avatar({ profile, large = false }: { profile: Pick<TeamProfile, 'id' | 'name' | 'avatarUrl'>; large?: boolean }) {
   const tone = Array.from(profile.id).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 3;
+  const initials = profile.name.split(' ').filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('') || '?';
   return profile.avatarUrl ? <img src={profile.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className={`${styles.avatar} ${large ? styles.avatarLarge : ''}`} />
-    : <span className={`${styles.avatar} ${large ? styles.avatarLarge : ''}`} data-tone={tone} aria-hidden="true">{profile.name.split(' ').slice(0, 2).map(word => Array.from(word)[0]).join('')}</span>;
+    : <span className={`${styles.avatar} ${large ? styles.avatarLarge : ''}`} data-tone={tone} aria-hidden="true">{initials}</span>;
 }
 
 export function ProfileCard({ profile, saved = false, reasons = [], preview = false, disabled = false, onSave }: {

@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { TEAM_GOALS, TEAM_ROLES, type TeamDirectoryData, type RecruitingTeam, type TeamProfile } from '@/lib/team/profiles';
+import { TEAM_GOALS, TEAM_ROLES, type TeamDirectoryData, type RecruitingTeam, type TeamPostPoster } from '@/lib/team/profiles';
 import { profileContacts } from '@/lib/team/contacts';
 import { saveRecruitingTeam, leaveTeam, type TeamActionResult } from './actions';
+import { Avatar } from './ProfileCard';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { SelectControl } from './SelectControl';
@@ -25,8 +26,19 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
   const teams = data.teams.filter(team => team.status === 'recruiting' && team.owner_id !== data.own.id &&
     (!role || team.roles_needed.includes(role)) && (!goal || team.goal === goal) &&
     `${team.name} ${team.pitch} ${team.roles_needed.join(' ')} ${team.interests.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()));
-  const posterOf = (ownerId: string): TeamProfile | null =>
-    ownerId === data.own.id ? data.own : data.profiles.find(profile => profile.id === ownerId) ?? null;
+  const posterOf = (ownerId: string): TeamPostPoster | null => {
+    const fromRpc = data.posters.find(poster => poster.id === ownerId);
+    if (fromRpc) return fromRpc;
+    // Pre-migration fallback: own profile always readable; others only if listed.
+    if (ownerId === data.own.id) {
+      const { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl } = data.own;
+      return { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl };
+    }
+    const listed = data.profiles.find(profile => profile.id === ownerId);
+    if (!listed) return null;
+    const { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl } = listed;
+    return { id, name, avatarUrl, linkedinUrl, githubUrl, instagramUrl };
+  };
   const act = (work: () => Promise<TeamActionResult>, onSuccess?: () => void) => {
     setFeedback(null);
     startTransition(async () => {
@@ -101,7 +113,7 @@ export function RecruitingBoard({ data }: { data: TeamDirectoryData }) {
   </section>;
 }
 
-function TeamCard({ team, poster }: { team: RecruitingTeam; poster: TeamProfile | null }) {
+function TeamCard({ team, poster }: { team: RecruitingTeam; poster: TeamPostPoster | null }) {
   const contacts = poster ? profileContacts(poster) : [];
   return <article className={`${styles.card} ${styles.teamCard}`}>
     <div className={styles.cardMeta}>
@@ -111,6 +123,10 @@ function TeamCard({ team, poster }: { team: RecruitingTeam; poster: TeamProfile 
       </div>
       <span className={styles.small}>Up to {team.capacity} people</span>
     </div>
+    {poster && <div className={styles.posterIdentity}>
+      <Avatar profile={poster} />
+      <p className={styles.posterName}>{poster.name}</p>
+    </div>}
     <h3 className={styles.teamTitle}>{team.name}</h3>
     <p className={styles.bio}>{team.pitch}</p>
     <span className={styles.label}>Looking for</span>
