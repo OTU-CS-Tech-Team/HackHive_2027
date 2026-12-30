@@ -11,7 +11,7 @@ import { WaterfallRegion } from "./WaterfallHost";
 
 const TABS = ["schedule", "application", "team", "checkout", "hunt", "shop", "profile", "passport", "bee"] as const;
 const SELECTION_EVENT = "dashboard-background-selection";
-const subscribeNoop = () => () => {};
+const subscribeNoop = () => () => { };
 const loadSunflower = () => import("@/components/dashboard/sunflower-scene");
 
 type Selection = {
@@ -37,9 +37,11 @@ function SunflowerBackground({ zoomEnabled }: { zoomEnabled: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SunflowerScene | null>(null);
   const zoomEnabledRef = useRef(zoomEnabled);
-  zoomEnabledRef.current = zoomEnabled;
-  const [ready, setReady] = useState(false);
 
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    zoomEnabledRef.current = zoomEnabled;
+  }, [zoomEnabled]);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -160,7 +162,7 @@ export function DashboardBackgroundManager() {
   // tab doesn't wait on the network.
   useEffect(() => {
     if (surface !== "dashboard") return;
-    const warm = () => void loadSunflower().catch(() => {});
+    const warm = () => void loadSunflower().catch(() => { });
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(warm);
       return () => cancelIdleCallback(id);
