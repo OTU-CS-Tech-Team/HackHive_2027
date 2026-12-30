@@ -77,7 +77,7 @@ export function createWorld(low: boolean) {
       // Squares up to face us as the letter comes out.
       box.rotation.y += 0.32 * s.lid * (s.drop === 1 ? 1 : 0);
       gift.update(s, time, aspect);
-      winter.update(s, time, box.position.y);
+      winter.update(s, time, box.position);
       inside.intensity = s.glow * 6;
 
       const shake = s.shake * s.shake * 0.11;

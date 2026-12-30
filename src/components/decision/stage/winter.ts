@@ -11,6 +11,8 @@ import {
   Points,
   ShaderMaterial,
   SphereGeometry,
+  Vector2,
+  type Vector3,
 } from "three";
 import type { Show } from "../show";
 import { TAU, paint, prop, seeded, type Kit } from "./toon";
@@ -49,19 +51,21 @@ function createGround() {
   const ground = new Mesh(
     new CircleGeometry(40, 64).rotateX(-Math.PI / 2),
     new ShaderMaterial({
-      uniforms: { uShadow: { value: 0 } },
+      uniforms: { uGift: { value: new Vector2() }, uGlow: { value: 0 } },
       vertexShader: /* glsl */ `
         varying vec2 vP;
         void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uShadow; varying vec2 vP;
+        uniform vec2 uGift; uniform float uGlow; varying vec2 vP;
         void main() {
           float d = length(vP * vec2(1.0, 1.15));
           vec3 c = mix(vec3(0.090, 0.165, 0.40), vec3(0.040, 0.080, 0.23), smoothstep(3.0, 20.0, d));
-          float s = length(vP - vec2(0.14, 0.0)) ;
-          c = mix(c, vec3(0.07, 0.10, 0.22), uShadow * 0.75 * (1.0 - smoothstep(0.9, 1.42, s)));
+          // Warm light from the present, fading out across the snow around it.
+          float s = length(vP - uGift);
+          c = mix(c, vec3(1.0, 0.60, 0.15), uGlow * exp(-s * s / 4.5));
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
+          gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 200.0;
         }`,
     }),
   );
@@ -260,14 +264,17 @@ export function createWinter(kit: Kit, low: boolean) {
     resize(px: number) {
       for (const points of [stars, snow, puff]) uniforms(points).uPx.value = px;
     },
-    /** `height`: how far the present is off the ground, for its shadow. */
-    update(show: Show, time: number, height: number) {
+    /** `gift`: where the present is, for the light it throws on the snow. */
+    update(show: Show, time: number, gift: Vector3) {
       uniforms(snow).uTime.value = time;
       uniforms(snow).uSnow.value = show.snow;
       uniforms(puff).uPuff.value = show.puff;
       puff.visible = show.puff > 0 && show.puff < 1;
       const g = (ground.material as ShaderMaterial).uniforms;
-      g.uShadow.value = show.drop > 0 ? Math.max(0, 1 - height / 4) ** 2 : 0;
+      g.uGift.value.set(gift.x, gift.z);
+      // Comes up as the present lands, and brightens when it opens.
+      const near = show.drop > 0 ? Math.max(0, 1 - gift.y / 4) ** 2 : 0;
+      g.uGlow.value = near * (0.6 + 0.3 * show.glow);
     },
   };
 }
