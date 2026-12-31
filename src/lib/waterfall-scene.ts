@@ -145,6 +145,7 @@ const PETAL: Record<string, [string, string]> = {
 interface Rock {
   x: number; y: number; w: number; h: number;
   moss: boolean; tone: number; j: number[];
+  cliff?: boolean; warm?: number;
 }
 interface Tree {
   x: number; y: number; h: number; phase: number; lean: number;
@@ -207,6 +208,7 @@ export class WaterfallScene {
   private cascades: number[] = [];
   private ripples: Ripple[] = [];
   private streamRocks: Rock[] = [];
+  private foregroundRocks: Rock[] = [];
 
   // Other moving things
   private streamlets: Streamlet[] = [];
@@ -352,7 +354,7 @@ export class WaterfallScene {
 
     // Independent noise curves so each feature varies on its own.
     const nFallL = makeNoise(rng), nFallR = makeNoise(rng);
-    const nCliff = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeBroadNoise(rng);
+    const nCliff = makeNoise(rng), nCliffEdge = makeNoise(rng), nCliffB = makeNoise(rng), nTop = makeBroadNoise(rng);
     const nM1 = makeNoise(rng), nM2 = makeNoise(rng);
     const nHA = makeNoise(rng), nHB = makeNoise(rng);
     const nLight = makeNoise2D(rng);
@@ -372,8 +374,16 @@ export class WaterfallScene {
     const plateau = 0.3 * V;
     this.fallTop = plateau + 0.05 * V;
     this.plateauY = (x) => plateau + nTop(x / W) * 0.008 * V;
-    // The cliff to the right of the fall slants down and outward (like the art).
-    this.cliffRight = (y) => wfCx + wfW * 0.5 + W * (0.13 + 0.2 * clamp(y / H, 0, 1.2)) + nCliff(y / H) * W * 0.035;
+    // The cliff to the right of the fall slants down and outward with stepped rock contours.
+    this.cliffRight = (y) => {
+      const k = clamp((y - plateau) / Math.max(1, poolY - plateau), 0, 1.2);
+      return (
+        wfCx + wfW * 0.5 +
+        W * (0.12 + 0.14 * k + 0.08 * k * k) +
+        nCliff(y / H) * W * 0.026 +
+        nCliffEdge((y / H) * 2.0) * W * 0.008
+      );
+    };
     this.cliffBottom = (x) => poolY + 0.03 * V + nCliffB(x / W) * 0.02 * V;
 
     // Ridge lines (higher on the sunny right side, with random bumps).
@@ -387,18 +397,22 @@ export class WaterfallScene {
     // ---- streamlets: thin falls running straight down the cliff -----------
     this.streamlets = [];
     const landingRocks: Rock[] = [];
-    const top0 = this.fallTop + 0.03 * V; // streamlets can't start above the clifftop
-    const wantStreamlets = clamp(Math.round((W / 300) * (H / V)), 2, 16);
-    for (let i = 0; i < wantStreamlets; i++) {
-      const y1 = between(rng, Math.max(H * 0.22, top0 + 0.12 * V), poolY - 0.03 * V);
+    const top0 = this.fallTop + 0.055 * V; // start just below the grassy clifftop lip
+    const wantStreamlets = clamp(Math.round(W / 320) + 1, 2, 6);
+    const minStreamletGapX = 42 * u;
+    for (let tries = 0; tries < wantStreamlets * 16 && this.streamlets.length < wantStreamlets; tries++) {
+      const y1 = between(rng, Math.max(H * 0.24, top0 + 0.22 * V), poolY - 0.06 * V);
       // left side only: between the screen edge and the main fall
-      const lo = 22 * u;
-      const hi = this.fallLeft(y1) - 45 * u;
+      const lo = 28 * u;
+      const hi = this.fallLeft(y1) - 54 * u;
       if (hi <= lo) continue; // no room at this size
       const x = between(rng, lo, hi);
-      const y0 = rng() < 0.5 ? top0 : Math.max(top0, y1 - between(rng, H * 0.18, H * 0.45));
-      this.streamlets.push({ x, y0, y1, w: between(rng, 7, 15) * u, speed: between(rng, 0.8, 1.3), seed: rng() * 10 });
-      landingRocks.push(this.makeRock(rng, x, y1 + 4 * u, between(rng, 56, 90) * u, true));
+      if (this.streamlets.some((s) => Math.abs(s.x - x) < minStreamletGapX || (Math.abs(s.x - x) < 76 * u && Math.abs(s.y1 - y1) < 120 * u))) continue;
+      const y0 = rng() < 0.45 ? top0 : Math.max(top0, y1 - between(rng, H * 0.16, H * 0.36));
+      this.streamlets.push({ x, y0, y1, w: between(rng, 7, 13) * u, speed: between(rng, 0.85, 1.25), seed: rng() * 10 });
+      const ledge = this.makeRock(rng, x, y1 + 4 * u, between(rng, 38, 56) * u, rng() < 0.65, true);
+      ledge.h *= 0.7;
+      landingRocks.push(ledge);
     }
 
     // =====================================================================
@@ -452,14 +466,19 @@ export class WaterfallScene {
       return css(shade(mix([70, 140, 88], [118, 192, 60], t), 0.84 + 0.26 * rng() + 0.1 * nLight(x / W, y / H)));
     });
 
-    // Cliff: a jittered triangle mesh of slate with warm, sunlit facets.
+    // Cliff: a jittered triangle mesh of stratified slate with warm bands and sunlit facets.
     const cliffMaxX = Math.min(W, this.cliffRight(H) + 60 * u);
+    const cliffStepY = Math.max(24, 34 * u);
+    const cliffTopY0 = this.plateauY(this.cliffRight(this.fallTop));
+    const cliffTopX = this.cliffRight(cliffTopY0);
     b.save();
     b.beginPath();
     b.moveTo(0, this.plateauY(0));
-    for (let x = 0; x < cliffMaxX; x += Math.max(8, 38 * u * 0.25)) b.lineTo(x, this.plateauY(x));
-    b.lineTo(cliffMaxX, this.plateauY(cliffMaxX));
-    b.lineTo(cliffMaxX, poolY + 0.1 * V);
+    for (let x = 0; x < cliffTopX; x += Math.max(8, 38 * u * 0.25)) b.lineTo(x, this.plateauY(x));
+    b.lineTo(cliffTopX, this.plateauY(cliffTopX));
+    for (let y = this.plateauY(cliffTopX) + cliffStepY; y <= poolY + 0.1 * V; y += cliffStepY) {
+      b.lineTo(this.cliffRight(y) + Math.sin(y * 0.017) * 6 * u, y);
+    }
     b.lineTo(0, poolY + 0.1 * V);
     b.closePath();
     b.clip();
@@ -468,34 +487,97 @@ export class WaterfallScene {
       (x, y) => {
         // all random draws first, so the sequence is the same whichever branch is used
         const r = rng();
-        const lit = clamp(0.25 + 0.5 * (x / (W * 0.6)) + (rng() - 0.5) * 0.5, 0, 1);
+        const litBase = rng();
         const sh = rng();
-        // the top strip of the cliff is grass; below it is rock
-        if (y < this.plateauY(x) + 0.085 * V) return css(shade(mix(MOSS.mid, MOSS.light, sh), 0.85 + 0.25 * lit));
-        let col = mix(ROCK.dark, ROCK.light, lit * 0.8);
-        if (r < 0.1) col = mix(col, ROCK.warm, 0.7);
-        else if (r < 0.18) col = mix(col, ROCK.mid, 0.4);
-        return css(shade(col, 0.85 + 0.3 * sh));
+        const edgeX = this.cliffRight(y);
+        const topY = this.plateauY(x);
+        const grassLip = topY + (0.078 + 0.018 * nLight(x / W, 0.35)) * V;
+        const lit = clamp(0.24 + 0.48 * (x / Math.max(1, edgeX)) + (litBase - 0.5) * 0.32, 0, 1);
+        // the top strip of the cliff is grass; below it is stratified rock
+        if (y < grassLip) return css(shade(mix(MOSS.mid, MOSS.light, sh), 0.86 + 0.22 * lit));
+        // Subtle overhanging shadow directly under the grassy lip
+        const lipShade = y < grassLip + 0.032 * V ? lerp(0.74, 1, (y - grassLip) / (0.032 * V)) : 1;
+        // Darker wet slate flanking the main waterfall
+        const distFall = Math.min(Math.abs(x - this.fallLeft(y)), Math.abs(x - this.fallRight(y)));
+        const wet = y > this.fallTop ? lerp(0.76, 1, clamp(distFall / (58 * u), 0, 1)) : 1;
+        // Gentle horizontal rock strata for natural mineral bands
+        const strata = Math.sin(y / (V * 0.095) + nLight(x / W, y / H) * 2.4 + x / (W * 0.8));
+        // Slightly cooler shadow bevel on the far right cliff edge so it reads as a thick rock wall
+        const edgeDist = edgeX - x;
+        const edgeShade = edgeDist < 42 * u ? lerp(0.82, 1, clamp(edgeDist / (42 * u), 0, 1)) : 1;
+        let col = mix(ROCK.dark, ROCK.light, lit * 0.72 + (strata > 0.2 ? 0.1 : -0.06));
+        if (strata > 0.58 && r < 0.52) col = mix(col, ROCK.warm, 0.48);
+        else if (strata < -0.55) col = mix(col, ROCK.dark, 0.32);
+        else if (r < 0.07) col = mix(col, ROCK.warm, 0.32);
+        else if (r < 0.22) col = mix(col, ROCK.mid, 0.38);
+        return css(shade(col, (0.88 + 0.24 * sh) * lipShade * wet * edgeShade));
       });
     b.restore();
 
-    // Rocks: ledges down the right cliff edge, scattered boulders, and landing
-    // rocks where each thin stream hits the cliff.
+    // Rocks: embedded ledges strictly inside the left and right cliff faces,
+    // smaller landing stones below streamlets, and grounded boulders at the cliff foot.
     const rocks: Rock[] = [...landingRocks];
-    for (let y = Math.max(H * 0.06, this.fallTop + 0.08 * V); y < poolY; y += between(rng, 55, 95) * u) {
-      rocks.push(this.makeRock(rng, this.cliffRight(y) - between(rng, 0, 30) * u, y, between(rng, 80, 150) * u, rng() < 0.8));
+    const rockMinY = this.fallTop + 0.11 * V;
+    const overlapsCliffRock = (x: number, y: number, w: number, h: number, pad = 12 * u): boolean =>
+      rocks.some((r) => {
+        const dx = Math.abs(x - r.x);
+        const dy = Math.abs(y - r.y);
+        return dx < (w + r.w) * 0.46 + pad && dy < (h + r.h) * 0.52 + pad;
+      });
+
+    const cliffSpanY = Math.max(0, poolY - rockMinY - 40 * u);
+    const midY = (rockMinY + poolY) * 0.5;
+
+    // Sparse embedded ledges on the left cliff face (sized to actual left cliff area).
+    const leftCliffW = Math.max(0, this.fallLeft(midY) - 20 * u);
+    const leftTarget = clamp(Math.round((leftCliffW * cliffSpanY) / (175 * u * 175 * u)), 2, 10);
+    let leftAdded = 0;
+    for (let tries = 0; tries < leftTarget * 18 && leftAdded < leftTarget; tries++) {
+      const y = between(rng, rockMinY + 24 * u, poolY - 56 * u);
+      const w = between(rng, 44, 86) * u;
+      const minX = 12 * u;
+      const maxX = this.fallLeft(y) - w * 0.52 - 14 * u;
+      if (maxX <= minX) continue;
+      const x = between(rng, minX, maxX);
+      const rock = this.makeRock(rng, x, y, w, rng() < 0.45, true);
+      rock.h = w * between(rng, 0.34, 0.48);
+      // Keep decorative cliff ledges clear of active streamlets so water doesn't clip behind them.
+      const crossesStreamlet = this.streamlets.some(
+        (s) => y + rock.h * 0.5 > s.y0 && y - rock.h * 0.5 < s.y1 && Math.abs(x - s.x) < w * 0.52 + s.w * 0.5 + 6 * u,
+      );
+      if (crossesStreamlet || overlapsCliffRock(rock.x, rock.y, rock.w, rock.h, 16 * u)) continue;
+      rocks.push(rock);
+      leftAdded++;
     }
-    const nBoulders = Math.round((W * poolY) / (130 * u * 130 * u) * 1.5);
-    for (let i = 0; i < nBoulders * 3 && rocks.length < nBoulders + landingRocks.length + 30; i++) {
-      const x = between(rng, 0, W * 0.7);
-      const y = between(rng, Math.max(0.02 * H, this.fallTop + 0.08 * V), poolY);
-      if (x >= this.cliffRight(y) - 20 * u) continue;
-      if (x > this.fallLeft(y) - 30 * u) continue; // keep the fall clear
-      rocks.push(this.makeRock(rng, x, y, between(rng, 50, 120) * u, rng() < 0.65));
+
+    // Sparse embedded ledges on the right cliff face — kept fully inside cliffRight(y)
+    // so none float off the edge of the cliff.
+    const rightCliffW = Math.max(0, this.cliffRight(midY) - this.fallRight(midY) - 36 * u);
+    const rightTarget = clamp(Math.round((rightCliffW * cliffSpanY) / (165 * u * 165 * u)), 3, 12);
+    let rightAdded = 0;
+    for (let tries = 0; tries < rightTarget * 20 && rightAdded < rightTarget; tries++) {
+      const y = between(rng, rockMinY + 24 * u, poolY - 60 * u);
+      const w = between(rng, 52, 108) * u;
+      const minX = this.fallRight(y) + w * 0.52 + 16 * u;
+      const maxX = this.cliffRight(y) - w * 0.56 - 24 * u;
+      if (maxX <= minX) continue;
+      const x = between(rng, minX, maxX);
+      const rock = this.makeRock(rng, x, y, w, rng() < 0.42, true);
+      rock.h = w * between(rng, 0.34, 0.48);
+      if (overlapsCliffRock(rock.x, rock.y, rock.w, rock.h, 18 * u)) continue;
+      rocks.push(rock);
+      rightAdded++;
     }
-    // Boulders along the cliff foot to the left of the pool.
-    for (let x = 0; x < wfCx - wfW; x += between(rng, 55, 90) * u) {
-      rocks.push(this.makeRock(rng, x, this.cliffBottom(x), between(rng, 60, 105) * u, rng() < 0.6));
+
+    // Grounded boulders along the cliff foot on the left of the pool.
+    for (let x = 14 * u; x < wfCx - wfW * 0.85; x += between(rng, 60, 95) * u) {
+      rocks.push(this.makeRock(rng, x, this.cliffBottom(x) - 4 * u, between(rng, 48, 82) * u, rng() < 0.55));
+    }
+    // Grounded boulders at the right cliff base where the rock wall meets the meadow/bank.
+    const footRightStart = this.fallRight(poolY) + 34 * u;
+    const footRightEnd = this.cliffRight(poolY) - 18 * u;
+    for (let x = footRightStart; x < footRightEnd; x += between(rng, 64, 104) * u) {
+      rocks.push(this.makeRock(rng, x, this.cliffBottom(x) - 6 * u, between(rng, 50, 88) * u, rng() < 0.5));
     }
     rocks.sort((p, q) => p.y - q.y);
 
@@ -503,7 +585,7 @@ export class WaterfallScene {
     // in the grass on the right bank. Random placement below remains additive.
     this.trees = [];
     const leftRockCandidates = rocks
-      .filter((r) => r.moss && r.w > 90 * u && r.x < this.fallLeft(r.y) - 20 * u)
+      .filter((r) => r.moss && r.w > 54 * u && r.x < this.fallLeft(r.y) - 20 * u)
       .sort((a, b) => a.y - b.y);
     const leftRock = leftRockCandidates[Math.floor(rng() * Math.min(3, leftRockCandidates.length))];
     if (leftRock) {
@@ -543,7 +625,83 @@ export class WaterfallScene {
       const tree = this.makeTree(rng, x, ty ?? 0, h); // always built, so the random sequence stays identical
       if (ty !== undefined) this.trees.push(tree);
     }
-    for (const r of rocks) this.drawRock(b, r);
+
+    // Grass strip along the lower lip of the left plateau (below the river, behind streamlets)
+    // so the rock face transitions from lush green turf into slate, matching the right side.
+    const leftLipRng = mulberry32(this.seed + 202);
+    const leftLipEnd = this.fallLeft(this.fallTop);
+    const lipTop = this.fallTop + 0.02 * V;
+    const lipStep = Math.max(16, 28 * u);
+    const lipPts: [number, number][] = [];
+    for (let x = -4; x < leftLipEnd; x += lipStep) {
+      lipPts.push([x, this.plateauY(x) + (0.095 + between(leftLipRng, 0.004, 0.022)) * V]);
+    }
+    lipPts.push([leftLipEnd, this.plateauY(leftLipEnd) + (0.095 + between(leftLipRng, 0.004, 0.022)) * V]);
+    for (let i = 0; i < lipPts.length - 1; i++) {
+      const a = lipPts[i];
+      const d = lipPts[i + 1];
+      const midX = (a[0] + d[0]) * 0.5;
+      const midY = (a[1] + d[1]) * 0.5;
+      const tris: [[number, number], [number, number], [number, number]][] = [
+        [[a[0], lipTop], [d[0], lipTop], [d[0], d[1]]],
+        [[a[0], lipTop], [d[0], d[1]], [a[0], a[1]]],
+      ];
+      for (const tri of tris) {
+        const col = css(shade(mix(MOSS.dark, MOSS.light, between(leftLipRng, 0.25, 0.92)), between(leftLipRng, 0.88, 1.08)));
+        b.fillStyle = col;
+        b.strokeStyle = col;
+        b.lineWidth = 0.8;
+        b.beginPath();
+        b.moveTo(tri[0][0], tri[0][1]);
+        b.lineTo(tri[1][0], tri[1][1]);
+        b.lineTo(tri[2][0], tri[2][1]);
+        b.closePath();
+        b.fill();
+        b.stroke();
+      }
+      // Subtle shadow crease under each grassy overhang segment.
+      b.fillStyle = "rgba(12, 22, 34, 0.22)";
+      b.beginPath();
+      b.moveTo(a[0], a[1]);
+      b.lineTo(d[0], d[1]);
+      b.lineTo(midX, midY + 8 * u);
+      b.closePath();
+      b.fill();
+    }
+    // Carve a small recessed divot into the grassy lip wherever a clifftop streamlet spills over.
+    for (const s of this.streamlets) {
+      if (s.y0 > this.fallTop + 0.06 * V) continue;
+      const notchTop = this.fallTop + 0.024 * V;
+      const notchBot = this.plateauY(s.x) + 0.116 * V;
+      const outerHalf = s.w * 1.45 + 10 * u;
+      const innerHalf = s.w * 0.62 + 3 * u;
+      // Dark recessed channel walls flanking the carved depression.
+      b.fillStyle = css(shade(ROCK.dark, 0.85));
+      b.beginPath();
+      b.moveTo(s.x - outerHalf, notchTop);
+      b.lineTo(s.x - innerHalf, notchBot);
+      b.lineTo(s.x + innerHalf, notchBot);
+      b.lineTo(s.x + outerHalf, notchTop);
+      b.closePath();
+      b.fill();
+      // Slightly lighter wet-moss bevel on each sloped bank of the divot.
+      b.fillStyle = css(shade(MOSS.dark, 0.72));
+      b.beginPath();
+      b.moveTo(s.x - outerHalf - 4 * u, notchTop);
+      b.lineTo(s.x - outerHalf, notchTop);
+      b.lineTo(s.x - innerHalf, notchBot);
+      b.lineTo(s.x - innerHalf - 3 * u, notchBot - 4 * u);
+      b.closePath();
+      b.fill();
+      b.fillStyle = css(shade(MOSS.dark, 0.86));
+      b.beginPath();
+      b.moveTo(s.x + outerHalf + 4 * u, notchTop);
+      b.lineTo(s.x + outerHalf, notchTop);
+      b.lineTo(s.x + innerHalf, notchBot);
+      b.lineTo(s.x + innerHalf + 3 * u, notchBot - 4 * u);
+      b.closePath();
+      b.fill();
+    }
 
     // Moss and hanging vines along both edges of the fall.
     for (let y = Math.max(0, this.fallTop + 0.03 * V); y < poolY; y += 38 * u) {
@@ -588,12 +746,33 @@ export class WaterfallScene {
     // Clifftop: boulders along both river banks and on either side of the lip.
     const ry = this.fallTop;
     const hwR = 0.03 * V;
-    const edgeL = this.fallLeft(ry) - 10 * u;
-    for (let x = 10 * u; x < edgeL; x += between(rng, 60, 110) * u) {
-      shore.push(this.makeRock(rng, x, ry - hwR, between(rng, 34, 70) * u, rng() < 0.6));
-      shore.push(this.makeRock(rng, x + 30 * u, ry + hwR, between(rng, 34, 70) * u, rng() < 0.6));
+    const edgeL = this.fallLeft(ry) - 18 * u;
+    const blocksStreamletTop = (x: number, w: number): boolean =>
+      this.streamlets.some((s) => Math.abs(x - s.x) < w * 0.55 + s.w * 0.5 + 12 * u);
+    for (let x = 14 * u; x < edgeL; x += between(rng, 64, 112) * u) {
+      const topW = between(rng, 24, 48) * u;
+      shore.push(this.makeRock(rng, x, ry - hwR, topW, rng() < 0.55));
+      const botX = x + 28 * u;
+      const botW = between(rng, 24, 46) * u;
+      const botRock = this.makeRock(rng, botX, ry + hwR, botW, rng() < 0.55);
+      // Keep the front river-bank boulders off the top of any falling streamlet.
+      if (!blocksStreamletTop(botX, botW)) shore.push(botRock);
     }
-    shore.push(this.makeRock(rng, this.fallLeft(ry) - 34 * u, ry + hwR * 0.6, 96 * u, true));
+    const lipRockX = this.fallLeft(ry) - 34 * u;
+    const lipRockW = 58 * u;
+    const lipRock = this.makeRock(rng, lipRockX, ry + hwR * 0.55, lipRockW, true);
+    if (!blocksStreamletTop(lipRockX, lipRockW)) {
+      shore.push(lipRock);
+    } else {
+      // Shift the lip rock slightly left so it sits clear of the falling streamlet.
+      const shiftedX = lipRockX - 52 * u;
+      if (shiftedX > 24 * u && !blocksStreamletTop(shiftedX, lipRockW * 0.8)) {
+        lipRock.x = shiftedX;
+        lipRock.w *= 0.8;
+        lipRock.h *= 0.8;
+        shore.push(lipRock);
+      }
+    }
 
     // Rocks sitting in the stream itself (they get live foam rings).
     this.streamRocks = [];
@@ -615,8 +794,7 @@ export class WaterfallScene {
       if (this.inStream(x, y, 20 * u)) continue;
       shore.push(this.makeRock(rng, x, y, between(rng, 50, 110) * u, rng() < 0.6));
     }
-    shore.sort((p, q) => p.y - q.y);
-    for (const r of shore) this.drawRock(m, r);
+    this.foregroundRocks = [...rocks, ...shore].sort((p, q) => p.y - q.y);
 
     // Grass tufts across the lower half.
     const tufts: { x: number; y: number }[] = [];
@@ -643,6 +821,45 @@ export class WaterfallScene {
         m.lineTo(bx + 1.6 * u, t.y);
         m.closePath();
         m.fill();
+      }
+    }
+    // Grass tufts along the left side of the clifftop plateau (separate RNG so nothing else shifts).
+    const plateauRng = mulberry32(this.seed + 101);
+    const plateauEndX = this.fallLeft(this.fallTop) - 12 * u;
+    const step = 18 * u;
+    for (let gx = 4 * u; gx < plateauEndX; gx += step * between(plateauRng, 0.7, 1.3)) {
+      const topY = this.plateauY(gx);
+      const backY = between(plateauRng, topY + 0.004 * V, this.fallTop - hwR + 1.5 * u);
+      const blades = 4 + Math.floor(plateauRng() * 4);
+      for (let k = 0; k < blades; k++) {
+        const hgt = between(plateauRng, 10, 26) * u;
+        const bx = gx + (plateauRng() - 0.5) * 12 * u;
+        const lean = (plateauRng() - 0.5) * hgt * 0.45;
+        m.fillStyle = css(shade(mix(LEAF.dark, MOSS.light, plateauRng()), between(plateauRng, 0.88, 1.12)));
+        m.beginPath();
+        m.moveTo(bx - 1.4 * u, backY);
+        m.lineTo(bx + lean, backY - hgt);
+        m.lineTo(bx + 1.4 * u, backY);
+        m.closePath();
+        m.fill();
+      }
+      // Smaller tufts along the front lip edge below the river (kept clear of streamlet starts).
+      const onStreamlet = this.streamlets.some((s) => Math.abs(gx - s.x) < s.w + 10 * u);
+      if (!onStreamlet && plateauRng() < 0.85) {
+        const lipY = between(plateauRng, this.fallTop + hwR + 3 * u, topY + 0.1 * V);
+        const lipBlades = 3 + Math.floor(plateauRng() * 4);
+        for (let k = 0; k < lipBlades; k++) {
+          const hgt = between(plateauRng, 8, 18) * u;
+          const bx = gx + (plateauRng() - 0.5) * 12 * u;
+          const lean = (plateauRng() - 0.5) * hgt * 0.45;
+          m.fillStyle = css(shade(mix(MOSS.dark, MOSS.light, plateauRng()), between(plateauRng, 0.88, 1.1)));
+          m.beginPath();
+          m.moveTo(bx - 1.3 * u, lipY);
+          m.lineTo(bx + lean, lipY - hgt);
+          m.lineTo(bx + 1.3 * u, lipY);
+          m.closePath();
+          m.fill();
+        }
       }
     }
     // Soft darkening at the very bottom for depth.
@@ -893,12 +1110,26 @@ export class WaterfallScene {
     }
   }
 
-  private makeRock(rng: RNG, x: number, y: number, w: number, moss: boolean): Rock {
-    return { x, y, w, h: w * between(rng, 0.5, 0.75), moss, tone: between(rng, 0.85, 1.2), j: Array.from({ length: 8 }, () => rng()) };
+  private makeRock(rng: RNG, x: number, y: number, w: number, moss: boolean, cliff = false): Rock {
+    return {
+      x,
+      y,
+      w,
+      h: w * between(rng, 0.5, 0.75),
+      moss,
+      tone: between(rng, 0.85, 1.2),
+      j: Array.from({ length: 8 }, () => rng()),
+      cliff,
+      warm: rng(),
+    };
   }
 
   /** A chunky faceted boulder: six outline points fanned around a centre point. */
   private drawRock(c: CanvasRenderingContext2D, r: Rock): void {
+    if (r.cliff) {
+      this.drawCliffLedge(c, r);
+      return;
+    }
     const { x, y, w, h, j } = r;
     const p: [number, number][] = [
       [x - w * 0.5, y + h * 0.05 + (j[0] - 0.5) * h * 0.2],
@@ -927,6 +1158,64 @@ export class WaterfallScene {
     for (let i = 0; i < 6; i++) {
       const a = p[i], b = p[(i + 1) % 6];
       const col = css(faces[i]); // triangle i uses face colour i
+      c.fillStyle = col;
+      c.strokeStyle = col;
+      c.beginPath();
+      c.moveTo(a[0], a[1]);
+      c.lineTo(b[0], b[1]);
+      c.lineTo(ctr[0], ctr[1]);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+  }
+
+  /** A wider, flatter outcrop embedded into the cliff face with a subtle underside shadow. */
+  private drawCliffLedge(c: CanvasRenderingContext2D, r: Rock): void {
+    const { x, y, w, h, j } = r;
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const topL: [number, number] = [x - hw * (0.72 + j[1] * 0.2), y - hh * (0.78 + j[0] * 0.2)];
+    const topR: [number, number] = [x + hw * (0.7 + j[2] * 0.22), y - hh * (0.82 + j[3] * 0.16)];
+    const midL: [number, number] = [x - hw, y - hh * (0.04 - j[4] * 0.2)];
+    const midR: [number, number] = [x + hw, y + hh * (0.04 - j[5] * 0.2)];
+    const botL: [number, number] = [x - hw * (0.58 + j[6] * 0.18), y + hh * (0.82 + j[7] * 0.18)];
+    const botR: [number, number] = [x + hw * (0.56 + j[0] * 0.18), y + hh * (0.76 + j[2] * 0.22)];
+    const ctr: [number, number] = [x + (j[6] - 0.5) * w * 0.18, y - hh * (0.08 + j[7] * 0.14)];
+
+    // Soft cast shadow downward onto the cliff wall so the ledge feels anchored.
+    c.save();
+    c.fillStyle = "rgba(12, 22, 34, 0.34)";
+    c.beginPath();
+    c.moveTo(midL[0] + w * 0.04, midL[1] + h * 0.08);
+    c.lineTo(midR[0] - w * 0.02, midR[1] + h * 0.08);
+    c.lineTo(botR[0] - w * 0.04, botR[1] + h * 0.34);
+    c.lineTo(x, botR[1] + h * 0.42);
+    c.lineTo(botL[0] + w * 0.04, botL[1] + h * 0.3);
+    c.closePath();
+    c.fill();
+    c.restore();
+
+    const warmMix = (r.warm ?? 0) < 0.25 ? 0.32 : 0.08;
+    const baseFaces: RGB[] = [
+      mix(ROCK.mid, ROCK.dark, 0.45),
+      mix(ROCK.light, ROCK.mid, 0.25),
+      mix(ROCK.light, ROCK.warm, warmMix),
+      mix(ROCK.mid, ROCK.dark, 0.55),
+      shade(ROCK.dark, 0.78),
+      mix(ROCK.dark, ROCK.mid, 0.35),
+    ].map((f) => shade(f, r.tone));
+    if (r.moss) {
+      baseFaces[1] = shade(mix(MOSS.mid, MOSS.light, 0.45), r.tone);
+      baseFaces[j[0] > 0.5 ? 0 : 2] = shade(mix(MOSS.dark, MOSS.mid, 0.6), r.tone);
+    }
+    const ring: [number, number][] = [midL, topL, topR, midR, botR, botL];
+    c.lineWidth = 0.8;
+    c.lineJoin = "round";
+    for (let i = 0; i < 6; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % 6];
+      const col = css(baseFaces[i]);
       c.fillStyle = col;
       c.strokeStyle = col;
       c.beginPath();
@@ -1040,17 +1329,41 @@ export class WaterfallScene {
     }
     // Thin streams falling straight down the cliff (the terrain "filler").
     for (const s of this.streamlets) {
-      if (s.y1 < off - 40 || s.y0 > off + vh + 40) continue; // not on screen
-      // a narrow ribbon that widens from a thin point near its top
-      const half = (y: number): number => (s.w * clamp((y - s.y0) / (60 * u), 0.35, 1)) / 2;
-      const wobble = (y: number): number => Math.sin(y * 0.011 + s.seed) * 2.5 * u;
+      const fromRiver = s.y0 <= this.fallTop + 0.06 * this.vh;
+      const startY = fromRiver ? this.fallTop + 0.025 * this.vh : s.y0;
+      if (s.y1 < off - 40 || startY > off + vh + 40) continue; // not on screen
+      // Clifftop streamlets funnel out of the river through the grassy divot; lower ones widen from a thin point.
+      const lipSpan = 26 * u;
+      const half = (y: number): number => {
+        if (fromRiver && y - startY < lipSpan) {
+          const k = clamp((y - startY) / lipSpan, 0, 1);
+          return (s.w * lerp(0.95, 0.45, k)) / 2;
+        }
+        return (s.w * clamp((y - s.y0) / (60 * u), 0.35, 1)) / 2;
+      };
+      const wobble = (y: number): number =>
+        fromRiver && y - startY < lipSpan ? 0 : Math.sin(y * 0.011 + s.seed) * 2.5 * u;
       const left = (y: number): number => s.x - half(y) + wobble(y);
       const right = (y: number): number => s.x + half(y) + wobble(y);
-      this.drawWaterColumn(left, right, s.y0, s.y1, s.seed, t, s.speed, 0.9);
+      this.drawWaterColumn(left, right, startY, s.y1, s.seed, t, s.speed, 0.9);
     }
 
 
     this.blit(this.mid); // shoreline rocks and grass, over the water
+
+    // Skip anything that sits entirely above or below the visible slice.
+    for (const tr of this.trees) {
+      if (tr.y < off - 20 * u || tr.y - tr.h > off + vh) continue;
+      this.drawTree(tr, t);
+    }
+    // Rocks always render in front of trees. This is the 2D canvas equivalent
+    // of forcing rock geometry to a nearer z-depth.
+    for (const r of this.foregroundRocks) {
+      if (r.y < off - r.h || r.y > off + vh + r.h) continue;
+      this.drawRock(this.ctx, r);
+      if (this.streamRocks.includes(r)) this.drawSubmergedTop(r);
+    }
+
     this.drawFoamRings(t);
 
     // Mist and spray where the water lands.
@@ -1058,12 +1371,6 @@ export class WaterfallScene {
     if (onScreen(this.fallEnd)) this.drawSplash(this.wfCx, this.fallEnd, 1, t, 0);
     for (const s of this.streamlets) {
       if (onScreen(s.y1)) this.drawSplash(s.x, s.y1 + 4 * u, 0.3, t, s.seed);
-    }
-
-    // Skip anything that sits entirely above or below the visible slice.
-    for (const tr of this.trees) {
-      if (tr.y < off - 20 * u || tr.y - tr.h > off + vh) continue;
-      this.drawTree(tr, t);
     }
     for (const f of this.flowers) {
       if (f.y < off - 20 * u || f.y - f.h * 1.1 - f.r > off + vh) continue;
@@ -1281,6 +1588,18 @@ export class WaterfallScene {
       c.ellipse(r.x, r.y + r.h * 0.35, r.w * (0.62 + 0.04 * k), r.h * (0.3 + 0.03 * k), 0, 0, TAU);
       c.stroke();
     }
+
+  }
+
+  private drawSubmergedTop(r: Rock): void {
+    const c = this.ctx;
+    c.save();
+    this.tracePool(c);
+    c.clip();
+    c.globalAlpha = 0.72;
+    c.fillStyle = this.streamGrad;
+    c.fillRect(r.x - r.w * 0.7, r.y - r.h * 0.55, r.w * 1.4, r.h * 0.55);
+    c.restore();
   }
 
   // ---- mist, bubbles and spray where water lands ------------------------------
