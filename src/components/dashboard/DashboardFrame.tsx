@@ -321,7 +321,7 @@ export function DashboardFrame({
       >
         {previewing && <HackerPreviewBar exitHref="/dashboard?tab=schedule" />}
         {isPassportView ? (
-          <div className="relative z-20 -mt-16 mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/55 px-4 py-3 shadow-lg backdrop-blur-xl">
+          <div className={`relative z-20 ${previewing ? "mt-3" : "md:-mt-16"} mb-4 max-w-full rounded-[2rem] border border-white/35 bg-white/55 px-4 py-3 shadow-lg backdrop-blur-xl`}>
             {dashboardHeader}
           </div>
         ) : isProfileInfoView ? (

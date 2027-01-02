@@ -119,7 +119,7 @@ export interface ShopFrontOptions {
   /** Render one still frame when the OS asks for reduced motion. Default true. */
   respectReducedMotion?: boolean;
   /** Pixels to nudge the storefront right of centre (the wall still fills the canvas). Default 0. */
-  offsetX?: number;
+  offsetX?: number | ((viewportWidth: number) => number);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1671,7 +1671,8 @@ export class PrizeWallBackground {
     // storefront width: about 70% of a wide screen, the full width of a phone
     const w = Math.min(this.width, Math.max(420, Math.min(this.width * 0.7, h * 1.3)));
     const spare = this.width - w;
-    const shift = clamp(spare / 2 + this.opts.offsetX, 0, spare); // left edge of the storefront
+    const offsetX = typeof this.opts.offsetX === "function" ? this.opts.offsetX(this.width) : this.opts.offsetX;
+    const shift = clamp(spare / 2 + offsetX, 0, spare); // left edge of the storefront
     const signH = clamp(h * 0.085, 44, 80);
     let awnH = clamp(h * 0.2, 90, 180);
     let riserH = clamp(h * 0.11, 48, 100);

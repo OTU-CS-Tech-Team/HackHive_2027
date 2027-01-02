@@ -159,7 +159,12 @@ export function ShopLayout({
         style={{
           position: "relative",
           zIndex: 30,
-          ...(geometry ? { marginLeft: geometry.win.x, width: geometry.win.w } : {}),
+          ...(geometry
+            ? {
+                marginLeft: Math.max(0, geometry.win.x),
+                width: geometry.win.x < 0 ? "100%" : `min(${geometry.win.w}px, calc(100% - ${geometry.win.x}px))`,
+              }
+            : {}),
         }}
       >
         {lead}
@@ -213,10 +218,15 @@ export function ShopLayout({
           data-panel
           className={`${panel} px-5 py-3 ${muted}`}
           style={{
-          position: "relative",
-          zIndex: 20,
-          ...(geometry ? { marginLeft: geometry.win.x, width: geometry.win.w } : {}),
-        }}
+            position: "relative",
+            zIndex: 20,
+            ...(geometry
+              ? {
+                  marginLeft: Math.max(0, geometry.win.x),
+                  width: geometry.win.x < 0 ? "100%" : `min(${geometry.win.w}px, calc(100% - ${geometry.win.x}px))`,
+                }
+              : {}),
+          }}
         >
           The shop opens closer to the event.
         </p>

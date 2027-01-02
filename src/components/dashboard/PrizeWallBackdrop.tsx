@@ -17,6 +17,7 @@ export function PrizeWallBackdrop({ active = true }: { active?: boolean }) {
   useEffect(() => {
     const bg = new PrizeWallBackground(document.body, {
       dim: 0.15, // 0..1 dark overlay (default 0.2). Lower = brighter wall.
+      offsetX: (w) => (w >= 768 ? 136 : 0), // center in content column beside 17rem (272px) sidebar
     });
     background.current = bg;
     bg.setVisible(activeRef.current);
