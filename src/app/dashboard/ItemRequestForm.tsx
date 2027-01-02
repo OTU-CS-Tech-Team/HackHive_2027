@@ -59,8 +59,8 @@ function ItemCard({
   const label = name.trim() || "of this item";
   return (
     <li
-      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-lg border p-2.5 transition-colors sm:gap-3 sm:p-4 ${
-        value > 0 ? "border-amber-300 bg-amber-50" : "border-neutral-200 bg-white hover:border-neutral-300"
+      className={`relative flex min-w-0 flex-col items-center gap-2 rounded-lg p-2.5 transition-colors sm:gap-3 sm:p-4 ${
+        value > 0 ? "bg-amber-50" : "bg-white"
       }`}
     >
       {corner}
@@ -114,10 +114,10 @@ function HardwareTile({
         aria-pressed={picked}
         disabled={requested || disabled}
         onClick={onToggle}
-        className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-lg border p-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed sm:p-3 ${ring} ${
+        className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-lg p-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed sm:p-3 ${ring} ${
           picked
-            ? "border-amber-300 bg-amber-50 font-medium text-amber-900"
-            : "border-neutral-200 bg-white hover:border-neutral-300 disabled:bg-neutral-50 disabled:text-neutral-400 disabled:hover:border-neutral-200"
+            ? "bg-amber-50 font-medium text-amber-900"
+            : "bg-white disabled:bg-neutral-50 disabled:text-neutral-400"
         }`}
       >
         <span
@@ -204,7 +204,7 @@ export function ItemRequestForm({ pendingCount, requestedHardware }: { pendingCo
           });
         }}
       >
-        <fieldset className="rounded-lg border border-neutral-200 p-3 sm:p-5">
+        <fieldset className="border-0 p-0">
           <legend className="px-1 font-semibold">Hardware</legend>
           <p className="mb-4 text-sm text-neutral-600">One of each item. Tap to pick it, tap again to remove it.</p>
           <div className="flex flex-col gap-5">

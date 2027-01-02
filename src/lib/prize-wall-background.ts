@@ -72,7 +72,7 @@ export interface ShopPalette {
   productGlow: string;
   /** PRICE TAG CARD - background of the little price cards on each shelf edge. */
   tagCard: string;
-  /** PRICE TAG TEXT - the scribble and the PTS label on the price cards (the actual price is hidden). */
+  /** PRICE TAG TEXT - the point cost and PTS label on the price cards. */
   tagText: string;
 }
 
@@ -114,8 +114,12 @@ export interface ShopFrontOptions {
   dim?: number;
   /** Seed for repeatable prize placement / brick texture. Default 5. */
   seed?: number;
+  /** Point costs displayed on the six price tags. */
+  prices?: number[];
   /** Render one still frame when the OS asks for reduced motion. Default true. */
   respectReducedMotion?: boolean;
+  /** Pixels to nudge the storefront right of centre (the wall still fills the canvas). Default 0. */
+  offsetX?: number | ((viewportWidth: number) => number);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -796,7 +800,7 @@ const drawRobot: ItemFn = (g, t) => {
 //  edits stay the same.)
 // ---------------------------------------------------------------------------
 
-/** Set to false to bring the six real prizes back. */
+/** Applies to slots with no entry. Set to false to show the six drawn prizes there. */
 const COMING_SOON = true;
 
 /**
@@ -804,17 +808,16 @@ const COMING_SOON = true;
  * a wide front panel leaning back, with the dark side triangle of the fold
  * showing on the left, lettered "COMING SOON".
  */
-const drawComingSoon: ItemFn = (g) => {
+function drawComingSoon(g: Gfx, H: number): void {
   const { ctx, p } = g;
 
   const W = 150; // front panel width
-  const H = 64; // front panel height
   const rise = 8; // how much higher the right end sits (perspective)
   const lean = 0.14; // top edge leans back (shifts left)
   const slope = rise / W;
 
   // face-local (0..W, 0..H) -> shelf space
-  const TL: V2 = [-79, -66];
+  const TL: V2 = [-79, -H - 2];
   const map = (x: number, y: number): V2 => [TL[0] + x + lean * y, TL[1] - slope * x + y];
   const tl = map(0, 0);
   const bl = map(0, H);
@@ -878,7 +881,178 @@ const drawComingSoon: ItemFn = (g) => {
   ctx.fillStyle = css(shade(p.productDark, -0.05));
   spacedText(ctx, text, W / 2, H / 2 + 1, fs * 0.2);
   ctx.restore();
-};
+}
+/* -------------------------------------------------------------------------- */
+/*                               Packaged entries                             */
+/* -------------------------------------------------------------------------- */
+
+/** A real shop entry: its point cost and (optionally) a picture of it. */
+export interface ShopEntry {
+  cost?: number;
+  image?: string;
+}
+
+/** A rectangle as fractions (0..1) of the canvas, for HTML placed over it. */
+export interface ShopBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The shop window, and the package area of each of the six shelves. */
+export interface ShopGeometry {
+  win: ShopBox;
+  slots: ShopBox[];
+}
+
+/* The page and the background are mounted separately, so they talk through here. */
+let currentShop: PrizeWallBackground | null = null;
+
+function setCurrentShop(shop: PrizeWallBackground | null): void {
+  currentShop = shop;
+}
+let shopEntries: ShopEntry[] = [];
+let shopGeometry: ShopGeometry | null = null;
+const shopWatchers = new Set<(geometry: ShopGeometry | null) => void>();
+
+function publishGeometry(geometry: ShopGeometry | null): void {
+  shopGeometry = geometry;
+  shopWatchers.forEach((watch) => watch(geometry));
+}
+let shopPoints: number | null = null;
+
+/** Show the player's balance under the bottom shelf (null hides it). */
+export function showShopPoints(points: number | null): void {
+  shopPoints = points;
+  currentShop?.refresh();
+}
+/** Put entries on the shelves, whether or not the background exists yet. */
+export function showShopEntries(entries: ShopEntry[]): void {
+  shopEntries = entries;
+  currentShop?.setEntries(entries);
+}
+
+/** Be told where the shelves are, now and after each resize. Returns an unsubscribe. */
+export function watchShopGeometry(watch: (geometry: ShopGeometry | null) => void): () => void {
+  shopWatchers.add(watch);
+  watch(shopGeometry);
+  return () => {
+    shopWatchers.delete(watch);
+  };
+}
+
+/**
+ * An entry sealed in a plastic pouch. Same footprint and tilt as the COMING SOON
+ * card. `img` is null when there is no usable picture, which shows a "?".
+ */
+function drawPackage(g: Gfx, img: HTMLImageElement | null, H: number): void {
+  const { ctx, p } = g;
+
+  const W = 150; // same size and placement as the COMING SOON card
+  const slope = 8 / W;
+  const lean = 0.14;
+  const TL: V2 = [-79, -H - 2];
+  const SEAL = 13; // width of the crimped strip at each end
+  const teeth = Math.max(8, Math.round(H / 8));
+  const bite = 2.4;
+
+  // pouch outline with zig-zag (crimped) left and right ends
+  const outline = (): void => {
+    const step = H / teeth;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W, 0);
+    for (let i = 0; i < teeth; i++) {
+      ctx.lineTo(W - bite, (i + 0.5) * step);
+      ctx.lineTo(W, (i + 1) * step);
+    }
+    ctx.lineTo(0, H);
+    for (let i = teeth - 1; i >= 0; i--) {
+      ctx.lineTo(bite, (i + 0.5) * step);
+      ctx.lineTo(0, i * step);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.transform(1, -slope, lean, 1, TL[0], TL[1]);
+
+  // shadow, offset down-right
+  ctx.save();
+  ctx.translate(4, 3);
+  outline();
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.fill();
+  ctx.restore();
+
+  outline();
+  ctx.save();
+  ctx.clip();
+
+  // plastic film
+  ctx.fillStyle = lin(ctx, 0, 0, W, H, [
+    [0, T(p.productLight, 0.55, 0.92)],
+    [0.5, T(p.productLight, -0.02, 0.82)],
+    [1, T(p.productLight, -0.18, 0.92)],
+  ]);
+  ctx.fillRect(0, 0, W, H);
+
+  // contents: the picture (fitted, never stretched) or a "?"
+  const bx = SEAL + 3;
+  const by = 5;
+  const bw = W - bx * 2;
+  const bh = H - by * 2;
+  if (img) {
+    const iw = img.naturalWidth || bh;
+    const ih = img.naturalHeight || bh;
+    const k = Math.min(bw / iw, bh / ih);
+    ctx.drawImage(img, bx + (bw - iw * k) / 2, by + (bh - ih * k) / 2, iw * k, ih * k);
+  } else {
+    ctx.font = `800 ${Math.round(Math.min(H * 0.65, 72))}px "Arial Black", "Trebuchet MS", system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = css(p.productDark);
+    ctx.fillText("?", W / 2, H / 2 + 2);
+  }
+
+  // heat-sealed ends with fine ridges
+  for (const x of [0, W - SEAL]) {
+    ctx.fillStyle = T(p.productLight, -0.12, 0.75);
+    ctx.fillRect(x, 0, SEAL, H);
+    for (let i = 3; i < SEAL - 1; i += 3) {
+      ctx.fillStyle = "rgba(0,0,0,0.14)";
+      ctx.fillRect(x + i, 0, 1, H);
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.fillRect(x + i + 1, 0, 1, H);
+    }
+  }
+
+  // glossy streaks over the contents
+  const streak = (x: number, w: number, a: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(x + 24, 0);
+    ctx.lineTo(x + 24 + w, 0);
+    ctx.lineTo(x + w, H);
+    ctx.lineTo(x, H);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,255,255,${a})`;
+    ctx.fill();
+  };
+  streak(22, 16, 0.22);
+  streak(44, 4, 0.3);
+  streak(104, 8, 0.16);
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.fillRect(SEAL, 2, W - SEAL * 2, 1.4); // puffed top edge
+  ctx.restore();
+
+  outline();
+  ctx.strokeStyle = T(p.productDark, 0.1, 0.55);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
 type ItemKind = "arduino" | "speaker" | "keyboard" | "mouse" | "handheld" | "robot";
 const ITEMS: Record<ItemKind, ItemFn> = {
   arduino: drawArduino,
@@ -896,6 +1070,8 @@ const KINDS = Object.keys(ITEMS) as ItemKind[]; // exactly six: one per section
 
 interface Cell {
   x: number; y: number; u: number;
+  /** Scale and height (in item units) of the package / card on this shelf. */
+  pu: number; ph: number;
   kind: ItemKind;
   ex: number; ey: number;
   phase: number;
@@ -903,7 +1079,7 @@ interface Cell {
 }
 
 interface Layout {
-  w: number; h: number;
+  w: number; h: number; shift: number; shopW: number;
   signH: number; awnH: number; slopeH: number; valH: number;
   awnX: number; awnW: number; awnInset: number; stripes: number; scallop: number;
   winX: number; winY: number; winW: number; winH: number;
@@ -980,10 +1156,11 @@ function spacedText(ctx: Ctx, text: string, cx: number, cy: number, spacing: num
 }
 
 function paintSign(ctx: Ctx, L: Layout, p: Pal, text: string): void {
-  const { w, signH } = L;
+  const { signH, shift } = L;
+  const areaW = L.shopW;
   const bh = signH - 12;
-  const bw = clamp(w * 0.5, 210, 540);
-  const bx = (w - bw) / 2;
+  const bw = clamp(areaW * 0.5, 210, 540);
+  const bx = shift + (areaW - bw) / 2;
   const by = 6;
 
   rr(ctx, bx + 2, by + 4, bw, bh, 6);
@@ -1025,7 +1202,7 @@ function paintSign(ctx: Ctx, L: Layout, p: Pal, text: string): void {
   ctx.shadowColor = css(p.signText, 0.35);
   ctx.shadowBlur = 5;
   ctx.fillStyle = css(p.signText);
-  spacedText(ctx, text, w / 2, by + bh / 2 + 1, fs * 0.18);
+  spacedText(ctx, text, shift + areaW / 2, by + bh / 2 + 1, fs * 0.18);
   ctx.shadowBlur = 0;
   ctx.shadowColor = "transparent";
 }
@@ -1125,47 +1302,7 @@ function paintShelves(ctx: Ctx, L: Layout, p: Pal): void {
   }
 }
 
-/** A quick pen scribble that stands in for the price. Looks like a number was crossed out, but nothing is readable. */
-function scribble(
-  ctx: Ctx, x: number, y: number, w: number, h: number, rand: () => number,
-  blur = Math.max(2, h * 0.3)      // how far the soft edge spreads, in px
-): void {
-  const n = 16;
-  const layers = 6;                // more layers = smoother falloff, a bit more drawing
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  for (let pass = 0; pass < 2; pass++) {
-    const pts: V2[] = [];
-    for (let i = 0; i <= n; i++) {
-      const u = i / n;
-      // a wave with random wobble, so every tag gets a different squiggle
-      const wob = Math.sin(u * TAU * (2.2 + pass * 0.7) + rand() * 2) * 0.55 + (rand() - 0.5) * 0.9;
-      pts.push([x + u * w + (rand() - 0.5) * h * 0.25, y + wob * h * 0.42]);
-    }
-    ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length - 1; i++) {
-      ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
-    }
-    ctx.lineTo(pts[n][0], pts[n][1]);
-
-    const baseWidth = Math.max(1, h * (pass === 0 ? 0.13 : 0.08));
-    const peak = pass === 0 ? 0.4 : 0.25;                  // opacity at the centre of the line
-    const perLayer = 1 - Math.pow(1 - peak, 1 / layers);   // layers stack up to `peak` in the middle
-
-    // widest, faintest layer first; the thin core is drawn last
-    for (let k = layers - 1; k >= 0; k--) {
-      const t = k / (layers - 1);                          // 1 = outer halo, 0 = core
-      ctx.lineWidth = baseWidth + blur * 2 * t;
-      ctx.globalAlpha = perLayer;
-      ctx.stroke();
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-function paintTags(ctx: Ctx, L: Layout, p: Pal): void {
+function paintTags(ctx: Ctx, L: Layout, p: Pal, prices: number[]): void {
   L.cells.forEach((c, i) => {
     const { tagX: x, tagY: y, tagW: w, tagH: h } = c;
     rr(ctx, x - w / 2, y, w, h, 2);
@@ -1174,30 +1311,73 @@ function paintTags(ctx: Ctx, L: Layout, p: Pal): void {
     ctx.strokeStyle = "rgba(0,0,0,0.45)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    
-    // the price is hidden: a scribble where the number would be, then the "PTS" label
+
     const fs = Math.max(7, Math.round(h * 0.68));
+    const price = prices[i];
+    const label = price === undefined || !Number.isFinite(price) ? "PTS" : `${price} PTS`;
     ctx.font = `bold ${fs}px "Courier New", monospace`;
     ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    const ptsW = ctx.measureText("PTS").width;
-    const sqW = fs * 3;
-    const gap = fs * 0.55;
-    const x0 = x - (sqW + gap + ptsW) / 2;
-    ctx.strokeStyle = css(p.tagText);
-    scribble(ctx, x0, y + h / 2, sqW, h, mulberry32(101 + i * 37));
+    ctx.textAlign = "center";
     ctx.fillStyle = css(p.tagText);
-    ctx.fillText("PTS", x0 + sqW + gap, y + h / 2 + 0.5);
+    ctx.fillText(label, x, y + h / 2 + 0.5);
   });
 }
 
+function paintPoints(ctx: Ctx, L: Layout, p: Pal, points: number): void {
+  const text = `YOU HAVE ${points} PTS`;
+  const bh = clamp(L.h - L.riserTop - 12, 22, 40);
+  const y = L.riserTop + 6;
+  const cx = L.winX + L.winW / 2;
+  ctx.font = `bold ${Math.round(bh * 0.5)}px "Courier New", monospace`;
+  const bw = ctx.measureText(text).width + bh;
+  rr(ctx, cx - bw / 2, y, bw, bh, 6);
+  ctx.fillStyle = css(p.tagCard);
+  ctx.fill();
+  ctx.strokeStyle = css(p.signText, 0.7);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = css(p.tagText);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, y + bh / 2 + 1);
+}
+
+/** One soft shadow in the shape of the awning, eased on every side. */
+function paintAwningShadow(ctx: Ctx, L: Layout): void {
+  const { awnX: x, awnW: w, signH, slopeH, awnH } = L;
+  const rail = signH + slopeH;
+  const bottom = signH + awnH;
+  const dpr = ctx.getTransform().a; // shadow settings ignore the transform
+  const far = L.w * 2; // draw the shape off-screen so only its shadow shows
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 40 * dpr; // higher = softer
+  ctx.shadowOffsetX = far * dpr;
+  ctx.shadowOffsetY = 20 * dpr; // how far the shadow drops
+  const pull = 36; // keeps the blur from spilling past the sides
+  ctx.beginPath();
+  ctx.rect(x + pull - far, rail, w - pull * 2, bottom - rail);
+  ctx.fillStyle = "#000";
+  ctx.fill();
+  ctx.restore();
+}
+function unwrapGoogleImgUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname.endsWith("google.com") && parsed.pathname === "/imgres") {
+      return parsed.searchParams.get("imgurl") ?? rawUrl;
+    }
+  } catch {
+    // Invalid URL; let Image() handle or reject it
+  }
+  return rawUrl;
+}
 function paintGlassAndFrame(ctx: Ctx, L: Layout, p: Pal): void {
   const { innerX: x0, innerY: y0, innerW, innerH, f, m, paneW, cols } = L;
-  const awnBottom = L.signH + L.awnH;
 
-  // shadow thrown by the awning on the wall/window below it
-  ctx.fillStyle = lin(ctx, 0, awnBottom, 0, awnBottom + 70, [[0, "rgba(0,0,0,0.5)"], [1, "rgba(0,0,0,0)"]]);
-  ctx.fillRect(L.awnX, awnBottom, L.awnW, 70);
+
+  paintAwningShadow(ctx, L);
 
   // glass tint + recess shadow just inside the frame
   ctx.save();
@@ -1292,6 +1472,10 @@ export class PrizeWallBackground {
   private reduced = false;
   private resizeTimer = 0;
   private ro?: ResizeObserver;
+  private prices: number[] = [];
+  private entries: ShopEntry[] = [];
+  /** One loader per picture URL; `ok` flips to true once it has loaded. */
+  private readonly images = new Map<string, { img: HTMLImageElement; ok: boolean }>();
 
   constructor(container: HTMLElement = document.body, options: ShopFrontOptions = {}) {
     this.container = container;
@@ -1300,8 +1484,11 @@ export class PrizeWallBackground {
       speed: options.speed ?? 1,
       dim: clamp(options.dim ?? 0.1, 0, 1),
       seed: options.seed ?? 5,
+      prices: options.prices ?? [],
       respectReducedMotion: options.respectReducedMotion ?? true,
+      offsetX: options.offsetX ?? 0,
     };
+    this.prices = options.prices ?? [];
     const merged: ShopPalette = { ...makeMonochromePalette(options.hue ?? 150), ...(options.colors ?? {}) };
     const pal = {} as Pal;
     (Object.keys(merged) as Array<keyof ShopPalette>).forEach((k) => {
@@ -1337,7 +1524,9 @@ export class PrizeWallBackground {
     this.reduced =
       this.opts.respectReducedMotion && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    setCurrentShop(this);
     this.resize();
+    this.setEntries(shopEntries);
     window.addEventListener("resize", this.onResize);
     document.addEventListener("visibilitychange", this.onVisibility);
     if (!isBody && typeof ResizeObserver !== "undefined") {
@@ -1363,6 +1552,70 @@ export class PrizeWallBackground {
     else this.pause();
   }
 
+  setPrices(prices: number[]): void {
+    this.prices = prices.slice(0, this.L?.cells.length ?? 6);
+    if (this.L) this.paintLayers(mulberry32(this.opts.seed));
+    this.redrawStill();
+  }
+
+  private getGeometry(): ShopGeometry {
+    const { w, h, cells, winX, winY, winW, winH } = this.L;
+    return {
+      win: { left: winX / w, top: winY / h, width: winW / w, height: winH / h },
+      slots: cells.map((c) => ({
+        left: (c.x - 82 * c.pu) / w,
+        top: (c.y - (c.ph + 11) * c.pu) / h,
+        width: (164 * c.pu) / w,
+        height: ((c.ph + 12) * c.pu) / h,
+      })),
+    };
+  }
+
+  refresh(): void {
+    if (!this.L) return;
+    this.paintLayers(mulberry32(this.opts.seed));
+    this.redrawStill();
+  }
+
+  /** Put entries on the shelves (first six). Each one is shown in a plastic package. */
+  setEntries(entries: ShopEntry[]): void {
+    const next = entries.slice(0, 6);
+    if (JSON.stringify(next) === JSON.stringify(this.entries)) return;
+    this.entries = next;
+    for (const { image } of next) if (image) this.loadImage(image);
+    this.setPrices(next.map((e) => e.cost ?? NaN));
+  }
+
+  private loadImage(rawUrl: string): void {
+    const url = unwrapGoogleImgUrl(rawUrl);
+    if (this.images.has(url)) return;
+
+    const img = new Image();
+    const record = { img, ok: false, failed: false };
+    this.images.set(url, record);
+
+    img.onload = () => {
+      // 1x1 and 2x2 images are spacers, not real pictures
+      const isSpacer = img.naturalWidth <= 2 && img.naturalHeight <= 2;
+      record.ok = !isSpacer;
+      record.failed = isSpacer;
+      this.redrawStill();
+    };
+
+    img.onerror = () => {
+      record.ok = false;
+      record.failed = true;
+      this.redrawStill();
+    };
+
+    img.src = url;
+  }
+
+  /** With reduced motion there is no animation loop, so repaint by hand. */
+  private redrawStill(): void {
+    if (this.reduced && this.L) this.drawFrame(2.4);
+  }
+
   /** Pause the animation (the last frame stays visible). */
   pause(): void {
     this.running = false;
@@ -1377,6 +1630,10 @@ export class PrizeWallBackground {
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.ro?.disconnect();
     this.canvas.remove();
+    if (currentShop === this) {
+      currentShop = null;
+      publishGeometry(null);
+    }
   }
 
   /* ------------------------------ lifecycle ------------------------------ */
@@ -1406,11 +1663,16 @@ export class PrizeWallBackground {
     this.L = this.computeLayout(rand);
     this.paintLayers(rand);
     if (this.reduced) this.drawFrame(2.4);
+    if (currentShop === this) publishGeometry(this.getGeometry());
   }
 
   private computeLayout(rand: () => number): Layout {
-    const w = this.width;
     const h = this.height;
+    // storefront width: about 70% of a wide screen, the full width of a phone
+    const w = Math.min(this.width, Math.max(420, Math.min(this.width * 0.7, h * 1.3)));
+    const spare = this.width - w;
+    const offsetX = typeof this.opts.offsetX === "function" ? this.opts.offsetX(this.width) : this.opts.offsetX;
+    const shift = clamp(spare / 2 + offsetX, 0, spare); // left edge of the storefront
     const signH = clamp(h * 0.085, 44, 80);
     let awnH = clamp(h * 0.2, 90, 180);
     let riserH = clamp(h * 0.11, 48, 100);
@@ -1429,8 +1691,9 @@ export class PrizeWallBackground {
     const margin = clamp(w * 0.06, 20, 120);
     const f = clamp(w * 0.01, 7, 14);
     const m = f * 0.8;
-    const winX = margin;
-    const winW = w - margin * 2;
+    const winInset = margin + w * 0.01; // bigger number = narrower window
+    const winX = shift + winInset;
+    const winW = w - winInset * 2;
     const winY = signH + awnH + gap;
     const innerX = winX + f;
     const innerY = winY + f;
@@ -1447,8 +1710,9 @@ export class PrizeWallBackground {
     const shelfT = clamp(spacing * 0.085, 10, 20);
     const sd = clamp(spacing * 0.13, 18, 36);
 
-    const awnX = Math.max(0, margin * 0.3);
-    const awnW = w - awnX * 2;
+    const awnPad = margin * 0.3;
+    const awnX = shift + awnPad;
+    const awnW = w - awnPad * 2;
     const stripeTarget = clamp(awnW / 18, 34, 62);
     const stripes = Math.max(6, 2 * Math.round(awnW / (2 * stripeTarget)));
     const awnInset = clamp(awnW * 0.035, 12, 46);
@@ -1470,9 +1734,14 @@ export class PrizeWallBackground {
         const contactY = shelfFront - sd * 0.45;
         const usable = spacing - shelfT - sd * 0.45 - 12;
         const u = Math.max(0.2, Math.min((paneW * 0.8) / 205, usable / 168));
+        // packages and cards fill 80% of the pane, leaving room above for the name
+        const room = contactY - (innerY + r * spacing);
+        const pu = (paneW * 0.7) / 159; // 150 wide plus the lean
+        const tall80 = Math.max(24, Math.min(room * 0.7, room - 38));
+        const ph = Math.max(40, tall80 / pu - 10);
         const tagH = clamp(shelfT * 0.82, 8, 15);
         cells.push({
-          x: cx, y: contactY, u,
+          x: cx, y: contactY, u, pu, ph,
           kind: order[r * cols + c], // 6 cells, 6 prizes: each shown once
           ex: clamp((cxWin - cx) / (innerW * 0.5), -1, 1) * 0.55,
           ey: -0.5,
@@ -1486,7 +1755,7 @@ export class PrizeWallBackground {
     }
 
     return {
-      w, h, signH, awnH, slopeH: awnH * 0.6, valH: awnH * 0.4,
+      w: this.width, h, shift, shopW: w, signH, awnH, slopeH: awnH * 0.6, valH: awnH * 0.4,
       awnX, awnW, awnInset, stripes, scallop,
       winX, winY, winW, winH, f, m, cols, rows, paneW,
       innerX, innerY, innerW, innerH, spacing, shelfT, sd,
@@ -1508,13 +1777,14 @@ export class PrizeWallBackground {
       paintSign(b, L, p, this.opts.signText);
       paintInterior(b, L, p);
       paintShelves(b, L, p);
-      paintTags(b, L, p);
+      paintTags(b, L, p, this.prices);
     }
     const f = this.front.getContext("2d");
     if (f) {
       f.setTransform(dpr, 0, 0, dpr, 0, 0);
       f.clearRect(0, 0, L.w, L.h);
       paintGlassAndFrame(f, L, p);
+      if (shopPoints !== null) paintPoints(f, L, p, shopPoints);
     }
   }
 
@@ -1537,10 +1807,13 @@ export class PrizeWallBackground {
 
     // prizes
     const g = this.gfx;
-    for (const c of L.cells) {
+    for (const [i, c] of L.cells.entries()) {
       ctx.save();
       ctx.translate(c.x, c.y);
-      ctx.scale(c.u, c.u);
+      const entry = this.entries[i];
+      const packaged = Boolean(entry) || COMING_SOON;
+      const u = packaged ? c.pu : c.u;
+      ctx.scale(u, u);
       // contact shadow
       ctx.fillStyle = "rgba(0,0,0,0.38)";
       ctx.beginPath();
@@ -1552,7 +1825,13 @@ export class PrizeWallBackground {
       ctx.fill();
       g.ex = c.ex;
       g.ey = c.ey;
-      (COMING_SOON ? drawComingSoon : ITEMS[c.kind])(g, t + c.phase);
+      if (entry) {
+        const record = entry.image ? this.images.get(entry.image) : undefined;
+        drawPackage(g, record?.ok ? record.img : null, c.ph);
+      } else {
+        if (COMING_SOON) drawComingSoon(g, c.ph);
+        else ITEMS[c.kind](g, t + c.phase);
+      }
       ctx.restore();
     }
 
@@ -1561,8 +1840,8 @@ export class PrizeWallBackground {
 
     // very slow sign glow
     ctx.save();
-    ctx.translate(w / 2, L.signH / 2);
-    ctx.scale(Math.min(w * 0.3, 280) / (L.signH * 0.5), 1);
+    ctx.translate(L.shift + L.shopW / 2, L.signH / 2);
+    ctx.scale(Math.min(L.shopW * 0.3, 280) / (L.signH * 0.5), 1);
     glow(ctx, 0, 0, L.signH * 0.5, p.signText, 0.05 + 0.04 * wave(t, 0.1));
     ctx.restore();
 
@@ -1592,11 +1871,6 @@ export class PrizeWallBackground {
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     };
 
-    // soft shadow the awning throws on the wall at its sides
-    ctx.fillStyle = lin(ctx, awnX, 0, awnX - 12, 0, [[0, "rgba(0,0,0,0.22)"], [1, "rgba(0,0,0,0)"]]);
-    ctx.fillRect(awnX - 12, signH, 12, slopeH + L.valH);
-    ctx.fillStyle = lin(ctx, right, 0, right + 12, 0, [[0, "rgba(0,0,0,0.22)"], [1, "rgba(0,0,0,0)"]]);
-    ctx.fillRect(right, signH, 12, slopeH + L.valH);
 
     // sloped top
     for (let i = 0; i < n; i++) {
