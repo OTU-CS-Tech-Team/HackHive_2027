@@ -11,7 +11,7 @@ export default function AttendancePage() {
     <main className="mx-auto max-w-5xl mt-6">
       <header className="mb-4">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Attendance</h1>
-        <p className="mt-1 text-sm text-neutral-600">Check in accepted hackers: scan their pass, search, or tick the box.</p>
+        <p className="mt-1 text-sm text-neutral-600">Check in hackers who confirmed their spot: scan their pass, search, or tick the box.</p>
       </header>
       <Suspense fallback={<p role="status" className="rounded-lg border border-neutral-200 p-5">Loading attendance…</p>}>
         <Attendance />
@@ -32,6 +32,7 @@ async function Attendance() {
         .from("applications")
         .select("id, first_name, last_name, preferred_name, email, university")
         .eq("decision", "accepted")
+        .eq("rsvp", "confirmed")
         .order("id")
         .limit(PAGE_SIZE);
       return after ? query.gt("id", after) : query;

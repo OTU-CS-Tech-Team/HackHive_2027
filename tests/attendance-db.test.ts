@@ -18,10 +18,11 @@ beforeAll(async () => {
       select coalesce(current_setting('test.admin',true),'false')::boolean;
     $$;
     create table public.profiles(id uuid primary key);
-    create table public.applications(id uuid primary key, user_id uuid);
+    create table public.applications(id uuid primary key, user_id uuid, decision text, rsvp text);
     insert into public.profiles values ('${HACKER}');
-    insert into public.applications values ('${APP}', '${HACKER}');
+    insert into public.applications values ('${APP}', '${HACKER}', 'accepted', 'confirmed');
     grant usage on schema public, auth to anon, authenticated;
+    grant select on public.applications to authenticated;
     create publication supabase_realtime;
   `);
   await db.exec(await readFile('supabase/migrations/20261222000000_attendance.sql', 'utf8'));
@@ -47,6 +48,20 @@ describe('attendance', () => {
     await db.exec(`reset role; insert into public.attendance(application_id) values ('${APP}');`);
     await as('authenticated', false, HACKER);
     expect((await db.query('select * from public.attendance')).rows).toEqual([]);
+    await expect(checkIn()).rejects.toThrow(/row-level security/);
+  });
+
+  it('only takes accepted hackers, but can undo one whose decision changed', async () => {
+    await as('authenticated', true, HACKER);
+    await checkIn();
+    await db.exec(`reset role; update public.applications set decision = 'waitlisted'; set local role authenticated;`);
+    expect((await db.query('delete from public.attendance returning application_id')).rows).toHaveLength(1);
+    await expect(checkIn()).rejects.toThrow(/row-level security/);
+  });
+
+  it.each(['declined', null])('refuses an accepted hacker whose RSVP is %s', async (rsvp) => {
+    await db.query('update public.applications set rsvp = $1', [rsvp]);
+    await as('authenticated', true, HACKER);
     await expect(checkIn()).rejects.toThrow(/row-level security/);
   });
 

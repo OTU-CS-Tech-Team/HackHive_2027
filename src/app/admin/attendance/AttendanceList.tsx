@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ScanLine } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTime } from "@/lib/time";
 import { Camera } from "../scan/Scanner";
 import { checkInByPass, setCheckedIn, type CheckInResult } from "./actions";
+import { createLiveRefresh } from "./live-refresh";
 
 export type Attendee = {
   id: string;
@@ -19,6 +21,8 @@ export type Attendee = {
 
 const FILTERS = { all: "All", waiting: "Not checked in", present: "Checked in" } as const;
 type Filter = keyof typeof FILTERS;
+
+let channelCount = 0;
 
 const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600";
 const button = `inline-flex min-h-11 items-center gap-2 rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 ${ring}`;
@@ -40,37 +44,37 @@ export function AttendanceList({ attendees }: { attendees: Attendee[] }) {
   const [, startTransition] = useTransition();
   const [live, setLive] = useState(false);
   const router = useRouter();
+  const [liveRefresh] = useState(() => createLiveRefresh(() => router.refresh()));
+  const scanSession = useRef(0); // bumped on start/stop, so a late result can tell its scan is over
 
   // Live sync between desks: any check-in or undo anywhere re-renders the list from the server.
   useEffect(() => {
     const supabase = createClient();
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let joined = false;
-    // ponytail: refetches the whole list per burst of changes; patch rows from the payload if the rush makes it slow.
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 300);
-    };
+    let active = true;
 
-    // A channel left over from a fast remount would swallow this one's subscription.
-    const stale = supabase.getChannels().find((c) => c.topic === "realtime:attendance");
-    if (stale) void supabase.removeChannel(stale);
-
+    // Leaving a channel waits on the server, so a fast remount using the same name would
+    // be handed the old one. A new name each time keeps them apart.
     const channel = supabase
-      .channel("attendance")
-      .on("postgres_changes", { event: "*", schema: "public", table: "attendance" }, refresh)
+      .channel(`attendance-${++channelCount}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "attendance" }, (payload) => {
+        const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as { application_id?: string };
+        liveRefresh.changed(`${payload.eventType}:${row.application_id}`);
+      })
       .subscribe((status) => {
+        if (!active) return;
         const ok = status === "SUBSCRIBED";
-        if (ok && joined) refresh(); // back after a dropout: catch up on what was missed
+        if (ok && joined) liveRefresh.changed("rejoined"); // back after a dropout: catch up on what was missed
         if (ok) joined = true;
         setLive(ok);
       });
 
     return () => {
-      clearTimeout(timer);
+      active = false;
+      liveRefresh.cancel();
       void supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [liveRefresh]);
 
   const query = search.trim().toLowerCase();
   const found = query ? shown.filter((a) => matches(a, query)) : shown;
@@ -82,15 +86,18 @@ export function AttendanceList({ attendees }: { attendees: Attendee[] }) {
     startTransition(async () => {
       setShown({ id: a.id, at: on ? new Date().toISOString() : null });
       const result = await setCheckedIn(a.id, on).catch((): CheckInResult => ({ ok: false, message: "Network error, try again." }));
+      if (result.change) liveRefresh.mine(result.change);
       setNotice(result);
     });
   }
 
   async function onScan(token: string) {
+    const scan = scanSession.current;
     setLocked(true);
     setNotice({ ok: true, message: "Reading pass…" });
     const result = await checkInByPass(token).catch((): CheckInResult => ({ ok: false, message: "Network error, scan again." }));
-    setNotice(result);
+    if (result.change) liveRefresh.mine(result.change);
+    if (scan === scanSession.current) setNotice(result);
   }
 
   const noticeTone = !notice
@@ -138,14 +145,17 @@ export function AttendanceList({ attendees }: { attendees: Attendee[] }) {
           <form
             className="flex-1"
             onSubmit={(e) => {
-              // Enter checks in the only person left matching, for type-and-go at the desk.
+              // Enter checks someone in only when they're the one person listed, for type-and-go at the desk.
               e.preventDefault();
-              const waiting = found.filter((a) => !a.checkedInAt);
-              if (query && waiting.length === 1) {
-                toggle(waiting[0], true);
+              if (!query) return;
+              const [only] = visible;
+              if (visible.length !== 1) {
+                setNotice({ ok: false, message: visible.length ? `${visible.length} people match. Keep typing or tick their box.` : `Nobody in ${FILTERS[filter]} matches that.` });
+              } else if (only.checkedInAt) {
+                setNotice({ ok: true, already: true, message: `${only.name} is already checked in.` });
+              } else {
+                toggle(only, true);
                 setSearch("");
-              } else if (query) {
-                setNotice({ ok: false, message: waiting.length ? `${waiting.length} people match. Keep typing or tick their box.` : "Nobody left to check in matches that." });
               }
             }}
           >
@@ -165,6 +175,7 @@ export function AttendanceList({ attendees }: { attendees: Attendee[] }) {
             type="button"
             aria-pressed={scanning}
             onClick={() => {
+              scanSession.current++;
               setScanning((on) => !on);
               setLocked(false);
               setNotice(null);
@@ -232,12 +243,20 @@ export function AttendanceList({ attendees }: { attendees: Attendee[] }) {
       ) : (
         <p className="rounded-lg border border-neutral-200 p-5 text-neutral-600">
           {!shown.length
-            ? "Nobody has been accepted yet."
+            ? "Nobody has confirmed their spot yet."
             : query
               ? `Nobody in ${FILTERS[filter]} matches “${search.trim()}”.`
               : filter === "present"
                 ? "Nobody is checked in yet."
                 : "Everyone is checked in."}
+          {query && !found.length && (
+            <>
+              {" "}Only hackers who confirmed their RSVP are listed.{" "}
+              <Link href={`/admin/confirmed?q=${encodeURIComponent(search.trim())}`} className={`underline ${ring}`}>
+                Look them up in Confirmed Hackers
+              </Link>
+            </>
+          )}
         </p>
       )}
     </>

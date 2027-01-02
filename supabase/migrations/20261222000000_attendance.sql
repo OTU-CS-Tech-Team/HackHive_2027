@@ -1,4 +1,4 @@
--- Event-day attendance: admins tick off accepted hackers as they arrive, from
+-- Event-day attendance: admins tick off confirmed hackers as they arrive, from
 -- /admin/attendance (pass scan, search or checkbox). One row = checked in;
 -- deleting the row undoes it. A separate table, not a column on applications,
 -- because hackers can write parts of their own application row.
@@ -14,7 +14,17 @@ alter table public.attendance enable row level security;
 drop policy if exists "attendance_admin_all" on public.attendance;
 create policy "attendance_admin_all" on public.attendance
   for all to authenticated
-  using ((select public.is_admin())) with check ((select public.is_admin()));
+  using ((select public.is_admin()))
+  -- Only accepted hackers who confirmed their RSVP can be checked in (same rule as
+  -- is_accepted()). Undoing still works if their decision or RSVP changes later.
+  with check (
+    (select public.is_admin())
+    and exists (
+      select 1 from public.applications
+      where applications.id = attendance.application_id
+        and applications.decision = 'accepted' and applications.rsvp = 'confirmed'
+    )
+  );
 
 revoke all on public.attendance from anon;
 grant select, insert, delete on public.attendance to authenticated;
