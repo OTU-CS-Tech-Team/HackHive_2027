@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import {
   RSVP_LABELS,
   RSVP_STATES,
+  applicantSearchHref,
   countStates,
   hackerName,
   isRsvpState,
@@ -178,12 +179,18 @@ async function ConfirmedHackers({ searchParams }: { searchParams: SearchParams }
             <tbody className="divide-y divide-neutral-100">
               {shown.map((hacker) => {
                 const state = rsvpState(hacker, now);
+                const name = hackerName(hacker) || "—";
+                const applicantsHref = applicantSearchHref(hacker);
                 return (
                   <tr key={hacker.id}>
                     <td className="px-4 py-2 font-medium">
-                      <Link href={`/admin/applicants/${hacker.id}`} className="hover:underline">
-                        {hackerName(hacker) || "—"}
-                      </Link>
+                      {applicantsHref ? (
+                        <Link href={applicantsHref} className="hover:underline">
+                          {name}
+                        </Link>
+                      ) : (
+                        name
+                      )}
                     </td>
                     <td className="px-4 py-2 [overflow-wrap:anywhere]">{hacker.email}</td>
                     <td className="px-4 py-2">{hacker.university ?? "—"}</td>

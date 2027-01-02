@@ -44,6 +44,15 @@ export function rsvpState(hacker: Pick<AcceptedHacker, "rsvp" | "rsvp_deadline">
 export const hackerName = (hacker: Pick<AcceptedHacker, "first_name" | "last_name" | "preferred_name">) =>
   [hacker.preferred_name?.trim() || hacker.first_name, hacker.last_name].filter(Boolean).join(" ");
 
+/** Applicants list filtered to this person — there is no /admin/applicants/[id] page. */
+export function applicantSearchHref(
+  hacker: Pick<AcceptedHacker, "email" | "first_name" | "last_name" | "preferred_name">,
+): string | null {
+  const q = hacker.email.trim() || hackerName(hacker).trim();
+  if (!q) return null;
+  return `/admin/applicants?q=${encodeURIComponent(q)}`;
+}
+
 export function countStates(hackers: readonly AcceptedHacker[], now: number): Record<RsvpState, number> {
   const counts: Record<RsvpState, number> = { confirmed: 0, pending: 0, overdue: 0, declined: 0 };
   for (const hacker of hackers) counts[rsvpState(hacker, now)]++;
