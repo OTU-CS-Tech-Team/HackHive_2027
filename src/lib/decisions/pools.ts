@@ -6,7 +6,8 @@ import { POOLS, type Pool } from "@/lib/review/pools";
 // - a blind review placement keeps its pool;
 // - anyone else accepted by hand is slotted in by the review rule: Ontario
 //   Tech if it has room, else lower years if they're 1st/2nd year and it has
-//   room, else everyone else (even past its target).
+//   room, else everyone else (even past its target);
+// - a hacker who RSVP'd no holds no seat (supabase/migrations/20261209000000_rsvp.sql).
 
 export type PoolTargets = Record<Pool, number>;
 
@@ -25,6 +26,9 @@ export const isOtu = (university: string | null) => !!university && OTU_NAMES.ha
 
 /** year_of_study is "1".."5" (5 = 5th+) or "6" (graduate). */
 export const isLowerYear = (year: string | null) => year?.trim() === "1" || year?.trim() === "2";
+
+/** Whether a released decision still holds a seat: accepted, and not declined. */
+export const holdsSeat = (app: { decision: string | null; rsvp?: string | null }) => app.decision === "accepted" && app.rsvp !== "declined";
 
 /** sent: released. staged: staged, not released. review: placed by blind review, nothing staged yet. */
 export type AcceptState = "sent" | "staged" | "review";

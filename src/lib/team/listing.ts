@@ -1,16 +1,42 @@
-import { safeSlackProfileUrl, TEAM_GOALS, TEAM_ROLES, type TeamProfileRow } from './profiles';
+import { safeWebUrl, TEAM_GOALS, TEAM_ROLES, type ListingField, type TeamProfileRow } from './profiles';
 
-export const LISTING_COLUMNS = 'full_name,team_bio,team_skills,team_roles,team_goal,slack_url';
-type ListingProfile = Pick<TeamProfileRow, 'full_name' | 'team_bio' | 'team_skills' | 'team_roles' | 'team_goal' | 'slack_url'>;
+export const LISTING_COLUMNS = 'full_name,team_bio,team_skills,team_roles,team_goal,linkedin_url,github_url,instagram_url';
+export type ListingProfile = Pick<TeamProfileRow, 'full_name' | 'team_bio' | 'team_skills' | 'team_roles' | 'team_goal'>
+  & Partial<Pick<TeamProfileRow, 'linkedin_url' | 'github_url' | 'instagram_url'>>;
+
+const ISSUES: Record<ListingField, string> = {
+  name: 'Add your name before making your profile discoverable.',
+  idea: 'Describe what you would like to build in at least 10 characters before making your profile discoverable.',
+  skills: 'Add at least one skill or choose a role you can take on before making your profile discoverable.',
+  goal: 'Choose your hackathon goal before making your profile discoverable.',
+  contact: 'Add a LinkedIn, GitHub or Instagram link so teammates can contact you.',
+};
+
+const LABELS: Record<ListingField, string> = {
+  name: 'your name', idea: 'what you want to build', skills: 'a role or skill', goal: 'your goal', contact: 'a contact link',
+};
 
 // Only publishing needs a complete card. Hidden drafts can be saved at any stage.
-export function teammateListingIssue(profile: ListingProfile): string | null {
-  if (!profile.full_name?.trim()) return 'Add your name before making your profile discoverable.';
-  if ((profile.team_bio?.trim().length ?? 0) < 10) return 'Describe what you would like to build in at least 10 characters before making your profile discoverable.';
+export function missingListingFields(profile: ListingProfile): ListingField[] {
+  const missing: ListingField[] = [];
+  if (!profile.full_name?.trim()) missing.push('name');
+  if ((profile.team_bio?.trim().length ?? 0) < 10) missing.push('idea');
   const hasSkill = profile.team_skills?.some(skill => skill.trim().length > 0);
   const hasRole = profile.team_roles?.some(role => TEAM_ROLES.some(option => option === role));
-  if (!hasSkill && !hasRole) return 'Add at least one skill or choose a role you can help with before making your profile discoverable.';
-  if (!profile.team_goal || !Object.hasOwn(TEAM_GOALS, profile.team_goal)) return 'Choose your hackathon goal before making your profile discoverable.';
-  if (!safeSlackProfileUrl(profile.slack_url ?? null)) return 'Add your Slack member-profile link so teammates can contact you.';
-  return null;
+  if (!hasSkill && !hasRole) missing.push('skills');
+  if (!profile.team_goal || !Object.hasOwn(TEAM_GOALS, profile.team_goal)) missing.push('goal');
+  const contactable = [profile.linkedin_url, profile.github_url, profile.instagram_url].some(url => safeWebUrl(url ?? null));
+  if (!contactable) missing.push('contact');
+  return missing;
+}
+
+export function teammateListingIssue(profile: ListingProfile): string | null {
+  const [first] = missingListingFields(profile);
+  return first ? ISSUES[first] : null;
+}
+
+/** "your goal and a contact link" */
+export function describeMissing(fields: ListingField[]): string {
+  const labels = fields.map(field => LABELS[field]);
+  return labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
 }

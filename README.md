@@ -11,8 +11,12 @@ name, email or school. **View application** shows the full application and resum
 not sent yet", with **Undo**); nobody is emailed. Staged decisions go out together
 when an admin releases a wave on `/admin/decisions`: the decisions are saved, the
 emails go out through Resend in batches, and rejections are held back until the
-final wave. Only accepted applicants (and admins) get the full `/dashboard`; the
-email to accepted applicants links to it. If an email fails, the wave history shows
+final wave. Accepted hackers then have 7 days to RSVP on their `/dashboard`
+(the email links to it): **I'm coming** unlocks the full dashboard, **I can't make
+it** gives their seat back (final; confirmed hackers can still back out later).
+Nothing expires on its own: `/admin/confirmed` (Confirmed Hackers) lists who's
+confirmed, declined, not answered and overdue, with a CSV export, and declined
+seats drop off the Decisions page's trackers so you can promote from the waitlist. If an email fails, the wave history shows
 it; use **Retry** there. **Resend email** on an applicant only works once their wave
 email has gone (otherwise it would email them twice).
 
@@ -26,7 +30,7 @@ the waitlist: blind review's waitlist order first, then Hive Mind rank.
 
 Migrations, in order: `20261121000000_blind_review.sql`,
 `20261122000000_release_waves.sql`, `20261123000000_review_decisions.sql`,
-`20261124000000_staged_clock_and_votes.sql`.
+`20261124000000_staged_clock_and_votes.sql`, then for RSVPs `20261209000000_rsvp.sql`.
 
 **Delete** permanently removes someone's account, application, profile, points,
 team posts and uploaded files, after you type `DELETE` to confirm. It can't be
@@ -65,20 +69,25 @@ can browse. Individual profiles appear only while their owners opt in; directory
 projections exclude emails. The app uses the signed-in user's RLS permissions.
 
 Profiles include skills, roles, interests, project ideas, experience, goals, and
-a Slack member link. `/dashboard/team/profile` provides a focused editor and live
+a contact link. `/dashboard/team/profile` provides a focused editor and live
 preview. Search and URL filters cover all authorized rows, including directories
 larger than the API row limit. Suggested results explain complementary roles or
-shared interests. Nine cards load initially, with a load-more control. Saved
+shared interests. Hackers show as a card grid, twelve at first, with a load-more control. Saved
 profiles are private to their owner.
 
-Hacker cards and recruiting posts link directly to **Message on Slack** in a new
-tab. There are no on-site introductions, messages, join requests, or approvals.
-A profile without a Slack link displays that information plainly. Listing a new
-profile or publishing a team post requires a valid Slack member-profile URL.
-Teams publish a project pitch, open roles, interests, goal, team-size limit, and
-an explicit Slack contact. Owners edit or close their posts after forming a team
-on Slack. Team posts do not alter registration submissions. Existing roster data
-is retained, and existing members can leave their legacy roster if needed.
+Hacker cards link to one main contact in a new tab: LinkedIn, GitHub, or
+Instagram. Becoming discoverable requires at least one of them, plus a name, a
+short project idea, a role or skill, and a goal. Hackers show or hide themselves
+with the Discoverability switch in the hub or the editor. There are no on-site
+introductions, messages, join requests, or approvals. Publishing a team post
+requires a visible hacker profile with at least one of those contact links.
+Teams publish a project pitch, open roles, interests, goal, and team-size limit.
+Team post cards link to the poster's LinkedIn, GitHub, and Instagram profiles
+(whichever they have). Owners edit or close their posts after forming a team.
+Team posts do not alter registration submissions. Existing roster data is
+retained, and existing members can leave their legacy roster if needed. Legacy
+`slack_url` columns may still exist in the database; the app no longer reads or
+writes them.
 
 ### Deployment and verification
 
@@ -88,12 +97,12 @@ Apply these migrations before deploying:
 - `supabase/migrations/20261024231211_teammate_discovery_and_recruiting.sql`
 - `supabase/migrations/20261025011816_teammate_slack_contact.sql`
 
-The last migration adds a separately published team Slack contact and revokes
-legacy join-request writes and approvals. Historical records are preserved.
-The larger discovery migration is one atomic `DO` statement; copy the whole file
-when using the SQL editor. `supabase/diagnostics/teammate_migration_state.sql`
-reports schema objects without reading hacker data. Missing new contact columns
-fall back to readable posts with editing disabled until the migration is applied.
+These migrations add teammate discovery, recruiting posts, and historical Slack
+contact columns (unused by the app). They also revoke legacy join-request writes
+and approvals. Historical records are preserved. The larger discovery migration
+is one atomic `DO` statement; copy the whole file when using the SQL editor.
+`supabase/diagnostics/teammate_migration_state.sql` reports schema objects
+without reading hacker data.
 
 Run `npm test`, `npm run lint`, and `npm run build`. Tests cover safe projections,
 1,013-row loading, matching, URL validation, RLS, SQL rollback, and retirement of
@@ -101,14 +110,14 @@ request writes in isolated PostgreSQL using PGlite.
 
 ### Preview fixtures and motion
 
-`npm run team:seed` creates 12 fictional discoverable hackers and three recruiting
+`npm run team:seed` creates 15 fictional discoverable hackers and three recruiting
 posts on the project configured in `.env`. Names include `(TEST)`, bios identify
-fictional data, and emails use `example.test`. Slack links are fictional member
-placeholders in `hackhive-demo.slack.com`; other links use `example.com`. No signup
-emails or messages are sent. The script requires a local service-role key, which
-is never passed to the browser. Existing posts and legacy data are preserved on
-reruns. `npm run team:seed:clean` removes only accounts with the fixture's protected
-metadata marker and matching test email pattern, plus their cascading data.
+fictional data, and emails use `example.test`. Contact links use `example.com`.
+No signup emails or messages are sent. The script requires a local service-role
+key, which is never passed to the browser. Existing posts and legacy data are
+preserved on reruns. `npm run team:seed:clean` removes only accounts with the
+fixture's protected metadata marker and matching test email pattern, plus their
+cascading data.
 
 Cards use an aligned grid, warm neutral surfaces, dark text, and amber outlines.
 Styled Radix selects support keyboards and work inside dialogs. A Three.js
@@ -203,8 +212,10 @@ next HackHive build/deployment; this is not a live API connection.
 The sync script resolves CS Club's latest `main` commit, reads the literal
 `ARCHIVE_YEARS` and `hackhiveProjects` exports, validates the content, and downloads
 thumbnails from that same commit. It never executes upstream code. Source data
-must remain literal arrays/objects. Network failures or invalid content stop
-the build rather than silently publishing stale data.
+must remain literal arrays/objects. Transient GitHub/network failures are
+retried with backoff. If retries still fail and a usable generated dataset
+already exists on disk, the sync keeps that data and warns instead of failing
+the build. Invalid content and non-transient errors still fail the build.
 
 `src/data/generated/hackhive.json` and `public/museum/projects/` are generated and
 gitignored. The JSON records its source commit. Do not edit generated files.

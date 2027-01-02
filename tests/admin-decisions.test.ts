@@ -110,6 +110,7 @@ const { afterTasks, drive } = vi.hoisted(() => ({
   drive: { roleDriveFileIds: vi.fn(), trashDriveCopies: vi.fn() },
 }));
 
+vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath, updateTag: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => client, createServiceClient: () => service }));
 vi.mock('@/lib/application/decision-email', () => ({ sendDecisionEmail }));
@@ -118,6 +119,8 @@ vi.mock('@/lib/email', () => ({
   sendDraftReminderEmail: vi.fn(),
   firstNameOf: (name: string | null) => name?.split(' ')[0] ?? null,
 }));
+vi.mock('@/lib/admin/draft-reminder-queue', () => ({ processDraftReminderBatch: vi.fn() }));
+vi.mock('@/lib/admin/draft-reminder-store', () => ({ draftReminderStore: vi.fn(), loadQueueProgress: vi.fn() }));
 vi.mock('@/lib/hive/openai', () => ({ hiveDeps: vi.fn() }));
 vi.mock('next/server', () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
 vi.mock('@/lib/indemnification/drive-mirror', () => drive);

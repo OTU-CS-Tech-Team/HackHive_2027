@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { loadAllByKeyset } from "@/lib/admin/applicants";
-import { sendDecisionEmail, type Decision } from "@/lib/application/decision-email";
+import { processWaveEmailBatch } from "@/lib/admin/wave-email-send";
+import { WAVE_EMAIL_BATCH, WAVE_EMAIL_DAILY_LIMIT, type WaveEmailStoppedReason } from "@/lib/admin/wave-emails";
+import { waveEmailStore } from "@/lib/admin/wave-email-store";
+import type { Decision } from "@/lib/application/decision-email";
 import { loadStagedDecisions } from "@/lib/decisions/staged";
 import { reconcileDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { compareForReview, displayTier, type HiveScore } from "@/lib/hive/view";
@@ -13,7 +16,8 @@ import type { ActionResult } from "../actions";
 
 // Decisions are staged first and only reach applicants when a wave is released.
 // Staging emails nobody; release_wave() (SQL) is the only thing that changes
-// applications.decision from here, and sendWaveEmails sends what a wave owes.
+// applications.decision from here, and sendWaveEmails sends what a wave owes
+// under the shared UTC-day budget (rest wait for the daily cron).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DECISIONS: readonly string[] = ["accepted", "waitlisted", "rejected"];
@@ -94,87 +98,86 @@ export async function releaseWave(includeRejections: boolean, stagedBefore: stri
   revalidatePath("/admin", "layout");
   const row = (Array.isArray(data) ? data[0] : data) as { wave_id: number; released: number } | null;
   if (!row) return { ok: false, message: "The wave wasn't released. Refresh the page and try again." };
-  return { ok: true, message: "Wave released. Sending emails…", waveId: Number(row.wave_id), released: Number(row.released) };
+  const released = Number(row.released);
+  const todayCap = Math.min(released, WAVE_EMAIL_DAILY_LIMIT);
+  const overflow = Math.max(0, released - WAVE_EMAIL_DAILY_LIMIT);
+  const message =
+    overflow > 0
+      ? `Wave released. Sending up to ${todayCap} today; ${overflow} stay queued for automatic sends after midnight UTC.`
+      : "Wave released. Sending emails…";
+  return { ok: true, message, waveId: Number(row.wave_id), released };
 }
 
-export type SendResult = ActionResult & { sent: number; failed: number; remaining: number };
+export type SendResult = ActionResult & {
+  sent: number;
+  failed: number;
+  remaining: number;
+  stoppedReason?: WaveEmailStoppedReason;
+};
 
-// Resend's default limit is 2 requests a second; each send can take up to 10s
-// (its timeout), so stop starting new ones well before the page's 60s limit.
-const BATCH = 25;
-const SPACING_MS = 550;
-const DEADLINE_MS = 40_000;
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Sends the next batch of a wave's unsent emails. The page calls it until nothing is left. */
+/** Sends the next batch of a wave's unsent emails under today's UTC budget. The page
+ *  calls it until today's budget is used or nothing is left; the rest go out via cron. */
 export async function sendWaveEmails(waveId: number): Promise<SendResult> {
   const { supabase } = await requireAdmin();
-  if (!Number.isSafeInteger(waveId) || waveId <= 0) return { ok: false, message: "Unknown wave.", sent: 0, failed: 0, remaining: 0 };
-
-  const started = Date.now();
-  const { data, error } = await supabase.rpc("claim_wave_emails", { p_wave_id: waveId, p_limit: BATCH });
-  if (error) return { ok: false, message: `Couldn't start sending (${error.message}).`, sent: 0, failed: 0, remaining: -1 };
-  const claimed = (data ?? []) as { application_id: string; decision: Decision; email: string; first_name: string | null }[];
-
-  // Google Drive keeps accepted hackers' indemnification PDFs, and trashes the copy
-  // of anyone this wave moved off accepted. This batch's claim is exactly the
-  // applicants whose released decision is due, so a wave of any size is covered
-  // one batch at a time. Started now so it runs alongside the sends (never
-  // awaited, never affects this result); after() keeps the function alive until
-  // it's done. Best effort: failures are logged, not retried.
-  if (claimed.length) {
-    const rows = claimed.map((row) => ({ table: "applications" as const, id: row.application_id }));
-    const drive = Promise.resolve()
-      .then(() => reconcileDriveCopies(rows))
-      .catch((error) => console.error("Drive mirror failed for wave", waveId, error));
-    after(() => drive);
+  if (!Number.isSafeInteger(waveId) || waveId <= 0) {
+    return { ok: false, message: "Unknown wave.", sent: 0, failed: 0, remaining: 0 };
   }
 
-  let sent = 0;
-  let failed = 0;
-  const reasons = new Set<string>();
-  let lastStart = 0;
-  const record = (applicationId: string, fields: Record<string, string | null>) =>
-    supabase.from("wave_emails").update(fields).eq("wave_id", waveId).eq("application_id", applicationId).select("application_id");
-  for (const row of claimed) {
-    if (Date.now() - started > DEADLINE_MS) {
-      // Out of time: hand the rest back for the next batch.
-      await record(row.application_id, { claimed_at: null });
-      continue;
-    }
-    await sleep(Math.max(0, lastStart + SPACING_MS - Date.now()));
-    lastStart = Date.now();
-    // Same key for every try at this wave's email to this applicant, so if the
-    // send went through but recording it didn't, a retry is dropped by Resend
-    // (keys last 24 hours) instead of emailing them twice.
-    const result = await sendDecisionEmail({
-      to: row.email,
-      firstName: row.first_name,
-      decision: row.decision,
-      idempotencyKey: `wave-${waveId}-${row.application_id}`,
+  const store = waveEmailStore(supabase);
+  try {
+    // Wrap claim so Drive mirroring starts alongside the sends for the same batch.
+    // includeAmbiguous: admin Retry may force rows the cron skipped as unsafe auto-retries.
+    const tracking = {
+      ...store,
+      async claimForWave(id: number, limit: number, includeAmbiguous?: boolean) {
+        const rows = await store.claimForWave(id, limit, includeAmbiguous);
+        // Google Drive keeps accepted hackers' indemnification PDFs. Start alongside
+        // the sends (never awaited); after() keeps the function alive until it's done.
+        if (rows.length) {
+          const driveRows = rows.map((row) => ({ table: "applications" as const, id: row.application_id }));
+          const drive = Promise.resolve()
+            .then(() => reconcileDriveCopies(driveRows))
+            .catch((error) => console.error("Drive mirror failed for wave", waveId, error));
+          after(() => drive);
+        }
+        return rows;
+      },
+    };
+
+    const result = await processWaveEmailBatch(tracking, {
+      waveId,
+      limit: WAVE_EMAIL_BATCH,
+      includeAmbiguous: true,
     });
-    if (result.sent) sent++;
-    else {
-      failed++;
-      reasons.add(result.error ?? "Send failed");
-    }
-    const { data: saved, error: saveError } = await record(
-      row.application_id,
-      result.sent ? { sent_at: new Date().toISOString(), error: null, claimed_at: null } : { error: result.error ?? "Send failed", claimed_at: null },
-    );
-    if (saveError) reasons.add(`Couldn't record a result (${saveError.message}).`);
-    else if (!saved?.length) reasons.add(`The email to ${row.email} was no longer due when its result was saved.`);
-  }
 
-  const { count, error: countError } = await supabase
-    .from("wave_emails")
-    .select("application_id", { count: "exact", head: true })
-    .eq("wave_id", waveId)
-    .is("sent_at", null);
-  const remaining = countError ? -1 : (count ?? 0);
-  const why = reasons.size ? ` ${[...reasons].join(" ")}` : "";
-  return { ok: failed === 0 && !countError, message: `Sent ${sent}${failed ? `, ${failed} failed` : ""}.${why}`, sent, failed, remaining };
+    const why = result.failures.length ? ` ${result.failures.map((f) => f.error).join(" ")}` : "";
+    let message = `Sent ${result.sent}${result.failed ? `, ${result.failed} failed` : ""}.${why}`;
+    if (result.stoppedReason === "budget" || result.stoppedReason === "quota") {
+      message =
+        result.sent > 0 || result.remaining > 0
+          ? `Sent ${result.sent} today. ${result.remaining} queued until after midnight UTC (automatic).${why}`
+          : `Today's decision-email budget is used. ${result.remaining} queued until after midnight UTC (automatic).${why}`;
+    } else if (result.stoppedReason === "deadline" && result.remaining > 0) {
+      message = `Sent ${result.sent}. ${result.remaining} still to send in the next batch.${why}`;
+    }
+
+    return {
+      ok: result.failed === 0,
+      message,
+      sent: result.sent,
+      failed: result.failed,
+      remaining: result.remaining,
+      stoppedReason: result.stoppedReason,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Couldn't start sending (${error instanceof Error ? error.message : "unknown error"}).`,
+      sent: 0,
+      failed: 0,
+      remaining: -1,
+    };
+  }
 }
 
 type WaitlistRow = { id: string; submitted_at: string | null; hackathons_count: number | null };

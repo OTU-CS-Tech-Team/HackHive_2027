@@ -3,11 +3,12 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { sendDecisionEmail } from "@/lib/application/decision-email";
 import { after } from "next/server";
-import { firstNameOf, sendDraftReminderEmail, sendItemRequestReviewedEmail } from "@/lib/email";
+import { firstNameOf, sendItemRequestReviewedEmail } from "@/lib/email";
 import { EVENT_DATE_LABEL, isFullyWithinEventWindow } from "@/lib/event-dates";
 import { formatDateTime, fromLocalInput } from "@/lib/time";
-import { nextReminderAt } from "@/lib/admin/draft-reminders";
-import { APPLICATION_DEADLINE } from "@/lib/constants";
+import { DRAFT_REMINDER_DAILY_LIMIT, nextReminderAt, utcDayStartIso } from "@/lib/admin/draft-reminders";
+import { processDraftReminderBatch } from "@/lib/admin/draft-reminder-queue";
+import { draftReminderStore } from "@/lib/admin/draft-reminder-store";
 import { hiveDeps } from "@/lib/hive/openai";
 import { roleDriveFileIds, trashDriveCopies } from "@/lib/indemnification/drive-mirror";
 import { QUOTA_ERROR } from "@/lib/hive/errors";
@@ -149,96 +150,135 @@ export async function resendDecisionEmail(id: string): Promise<ActionResult> {
     : { ok: false, message: `The email to ${applicant.email} failed (${error}). Try again in a moment.` };
 }
 
-export type ReminderBatchResult =
-  | { ok: true; sent: number; skipped: number; failed: { email: string; error: string }[] }
-  | { ok: false; message: string };
+export type ReminderRunResult =
+  | {
+      ok: true;
+      runId: string;
+      queued: number;
+      sent: number;
+      skipped: number;
+      pending: number;
+      failed: { email: string; error: string }[];
+    }
+  | { ok: false; message: string; sent?: number; pending?: number; queued?: number };
 
-// Resend allows a few requests a second, so the emails go one at a time with a gap.
-const RESEND_GAP_MS = 600;
-// The page sends the drafts a few at a time (DraftReminder.tsx), so one call never
-// runs long; this caps what a single call will take on.
-const MAX_REMINDER_BATCH = 25;
+export type ReminderCancelResult = { ok: true; cancelled: number } | { ok: false; message: string };
 
-// Records a reminder run when the admin confirms, before anything is sent, so the
-// "Last reminder" section shows it even if the page is closed partway through.
-export async function startDraftReminderRun(recipients: number): Promise<{ ok: true; runId: string } | { ok: false; message: string }> {
+// Snapshots every current draft into draft_reminder_queue, sends up to today's
+// remaining UTC-day budget, and leaves the rest pending for the daily cron.
+// Blocked while a prior run still has pending rows, or while the 24h cooldown
+// after the latest start/send is active.
+type StartReminderCode = "ok" | "pending" | "cooldown" | "budget" | "empty";
+
+type StartReminderRow = {
+  ok: boolean;
+  code: StartReminderCode;
+  run_id: string | null;
+  queued: number;
+  last_at: string | null;
+  pending: number;
+  sent_today: number;
+};
+
+function firstRpcRow<T>(data: T | T[] | null | undefined): T | null {
+  if (!data) return null;
+  return Array.isArray(data) ? (data[0] ?? null) : data;
+}
+
+export async function startDraftReminderRun(): Promise<ReminderRunResult> {
   const supabase = await requireAdmin();
-  if (!Number.isInteger(recipients) || recipients < 1) return { ok: false, message: "Nothing to send." };
+  const store = draftReminderStore(supabase);
 
-  // One reminder per cooldown, so a double press or two admins at once can't email
-  // the same drafts twice.
-  const { data: last, error: lastError } = await supabase
-    .from("draft_reminder_runs")
-    .select("started_at")
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (lastError) return { ok: false, message: lastError.message };
-  const next = nextReminderAt(last?.started_at);
-  if (next && next > Date.now()) {
+  const { data, error } = await supabase.rpc("start_draft_reminder_run_shared");
+  if (error) return { ok: false, message: error.message };
+  const started = firstRpcRow<StartReminderRow>(data);
+  if (!started) return { ok: false, message: "Couldn't start the reminder run." };
+
+  if (!started.ok) {
+    switch (started.code) {
+      case "pending":
+        return {
+          ok: false,
+          message: `A reminder run still has ${started.pending} email${started.pending === 1 ? "" : "s"} queued for later days. Cancel it first, or wait for the daily send to finish.`,
+        };
+      case "cooldown": {
+        const next = nextReminderAt(started.last_at);
+        return {
+          ok: false,
+          message: `A reminder already went out on ${formatDateTime(started.last_at!)}. The next one can go out on ${formatDateTime(new Date(next!).toISOString())}.`,
+        };
+      }
+      case "budget":
+        return {
+          ok: false,
+          message: `Today's shared email budget is already used (${started.sent_today} decision/reminder emails sent since ${utcDayStartIso()}). Try again after midnight UTC.`,
+        };
+      case "empty":
+        return { ok: false, message: "Nothing to send." };
+      case "ok":
+        return { ok: false, message: "Couldn't start the reminder run." };
+      default: {
+        const _exhaustive: never = started.code;
+        void _exhaustive;
+        return { ok: false, message: "Couldn't start the reminder run." };
+      }
+    }
+  }
+
+  const queued = started.queued;
+  const runId = started.run_id!;
+
+  let batch: Awaited<ReturnType<typeof processDraftReminderBatch>>;
+  try {
+    batch = await processDraftReminderBatch(store, { limit: DRAFT_REMINDER_DAILY_LIMIT });
+  } catch (error) {
+    let pending = queued;
+    try {
+      pending = await store.countPending();
+    } catch {
+      // Keep the queued total as a safe upper bound.
+    }
+    revalidatePath("/admin/applicants");
     return {
       ok: false,
-      message: `A reminder already went out on ${formatDateTime(last!.started_at)}. The next one can go out on ${formatDateTime(new Date(next).toISOString())}.`,
+      message: `Queued ${queued} drafts, but today's send failed partway: ${error instanceof Error ? error.message : "unknown error"}. Check how many went out above, and leave the rest for the daily cron.`,
+      queued,
+      pending,
     };
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data, error } = await supabase
-    .from("draft_reminder_runs")
-    .insert({ recipients, sent_by: user!.id })
-    .select("id")
-    .single();
-  if (error) return { ok: false, message: error.message };
+  let pending = 0;
+  try {
+    pending = await store.countPending();
+  } catch {
+    pending = Math.max(0, queued - batch.sent - batch.skipped - batch.failed.length);
+  }
   revalidatePath("/admin/applicants");
-  return { ok: true, runId: data.id };
+  return {
+    ok: true,
+    runId,
+    queued,
+    sent: batch.sent,
+    skipped: batch.skipped,
+    pending,
+    failed: batch.failed.map(({ email, error: sendError }) => ({ email, error: sendError })),
+  };
 }
 
-// Emails a "finish your application" reminder to one batch of the drafts the admin
-// confirmed, and adds the results to the run. Anyone who has submitted since the
-// page loaded is skipped.
-export async function sendDraftReminders(ids: string[], runId: string): Promise<ReminderBatchResult> {
+// Stops an active queued run: remaining pending rows become skipped so the cron
+// won't email them on later days. Does not unsend anything already delivered.
+export async function cancelDraftReminderRun(runId: string): Promise<ReminderCancelResult> {
   const supabase = await requireAdmin();
-  if (!isIdList(ids) || ids.length > MAX_REMINDER_BATCH || !UUID.test(runId)) return { ok: false, message: "Nothing to send." };
+  if (!UUID.test(runId)) return { ok: false, message: "Unknown reminder run." };
 
-  const [{ data: drafts, error }, { data: settings }, { data: thisRun }] = await Promise.all([
-    supabase.from("applications").select("email, first_name").in("id", ids).eq("status", "draft"),
-    supabase.from("reg_settings").select("deadline").eq("id", 1).maybeSingle(),
-    supabase.from("draft_reminder_runs").select("started_at").eq("id", runId).maybeSingle(),
-  ]);
-  if (error) return { ok: false, message: error.message };
-  // Batches only belong to a run that's still in its cooldown, so an old run can't be
-  // reused to get around it.
-  const runEnds = nextReminderAt(thisRun?.started_at);
-  if (!runEnds || runEnds <= Date.now()) return { ok: false, message: "This reminder run has ended. Refresh and start a new one." };
-  // The date the apply page counts down to, or the admin's reg_settings deadline if
-  // that's earlier (submitting stops at whichever comes first). Only mentioned while
-  // it hasn't passed.
-  const closes = Math.min(APPLICATION_DEADLINE.getTime(), settings?.deadline ? Date.parse(settings.deadline) : Infinity);
-  const deadline = closes > Date.now() ? new Date(closes).toISOString() : null;
-
-  let sent = 0;
-  const failed: { email: string; error: string }[] = [];
-  for (const [i, draft] of drafts.entries()) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, RESEND_GAP_MS));
-    const result = await sendDraftReminderEmail(draft.email, { firstName: draft.first_name, deadline });
-    if (result.sent) sent++;
-    else failed.push({ email: draft.email, error: result.error ?? "Unknown error" });
-  }
-  const skipped = ids.length - drafts.length;
-
-  // The page sends one batch at a time, so adding to the totals read here is safe.
-  // The emails are already out, so a failed tally doesn't fail the batch.
-  const { data: run } = await supabase.from("draft_reminder_runs").select("sent, failed, skipped").eq("id", runId).maybeSingle();
-  if (run) {
-    await supabase
-      .from("draft_reminder_runs")
-      .update({ sent: run.sent + sent, failed: run.failed + failed.length, skipped: run.skipped + skipped })
-      .eq("id", runId);
+  const store = draftReminderStore(supabase);
+  try {
+    const cancelled = await store.cancelPending(runId);
     revalidatePath("/admin/applicants");
+    return { ok: true, cancelled };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "Couldn't cancel the reminder run." };
   }
-  return { ok: true, sent, skipped, failed };
 }
 
 // Resumes, avatars and indemnification forms live in Storage, so the account's cascade doesn't reach them.

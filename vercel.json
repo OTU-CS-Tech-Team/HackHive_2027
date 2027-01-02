@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/draft-reminders",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/wave-emails",
+      "schedule": "5 0 * * *"
+    },
+    {
+      "path": "/api/cron/wave-emails",
+      "schedule": "35 0 * * *"
+    }
+  ]
+}

@@ -1,33 +1,22 @@
 import Link from "next/link";
-import { Check, ChevronDown, ExternalLink, FileSignature, FileText, PencilLine } from "lucide-react";
+import { ChevronDown, ExternalLink, FileSignature, FileText, PencilLine } from "lucide-react";
 import type { Application } from "@/lib/application/schema";
-import { formatDay } from "@/lib/time";
 import { levelOfStudyLabel, yearOfStudyLabel } from "@/lib/application/level-of-study";
+import { formatDay } from "@/lib/time";
+import { StatusBadge, Tracker, applicantStatus, trackerSteps } from "@/components/application-status-parts";
+import { DecisionCard } from "@/components/DecisionReveal";
 
-const BADGES = {
-  draft: ["Draft", "bg-neutral-100 text-neutral-800"],
-  applied: ["Pending review", "bg-blue-100 text-blue-800"],
-  accepted: ["Accepted", "bg-green-100 text-green-800"],
-  waitlisted: ["Waitlisted", "bg-yellow-100 text-yellow-800"],
-  rejected: ["Not accepted", "bg-neutral-200 text-neutral-800"],
-} as const;
+export { StatusBadge, applicantStatus };
 
-type Status = keyof typeof BADGES;
-
-const HEADLINES: Record<Status, string> = {
+// Before a decision. Decided applications get DecisionCard instead.
+const HEADLINES = {
   draft: "Your application isn't submitted yet",
   applied: "Application submitted",
-  accepted: "You're in!",
-  waitlisted: "You're on the waitlist",
-  rejected: "Thanks for applying",
 };
 
-const NEXT_STEPS: Record<Status, string> = {
+const NEXT_STEPS = {
   draft: "Your answers are saved, but we can't review them until you submit.",
   applied: "We've got your application and will email you a decision. The rest of the dashboard unlocks if you're accepted.",
-  accepted: "The full hacker dashboard is unlocked: schedule, your passport, teammates, hardware and points.",
-  waitlisted: "We'll email you if a spot opens up.",
-  rejected: "We couldn't offer you a spot this year. We hope to see you next time.",
 };
 
 const TEAM_LABELS: Record<string, string> = {
@@ -58,80 +47,11 @@ const ETHNICITY_LABELS: Record<string, string> = {
   "prefer-not-to-say": "Prefer not to say",
 };
 
-export function applicantStatus(application: Pick<Application, "status" | "decision">): Status {
-  return application.status === "draft" ? "draft" : (application.decision ?? "applied");
-}
-
-export function StatusBadge({ status }: { status: Status }) {
-  const [label, styles] = BADGES[status];
-  return <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-sm font-medium ${styles}`}>{label}</span>;
-}
-
 // "2028-04-17" -> "April 2028", read as a plain date so no timezone shifts the month.
 function monthYear(date: string | null): string | undefined {
   const match = date?.match(/^(\d{4})-(\d{2})/);
   if (!match) return date ?? undefined;
   return new Date(Number(match[1]), Number(match[2]) - 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
-
-type Step = { label: string; detail: string; state: "done" | "current" | "upcoming" };
-
-function trackerSteps(application: Application, status: Status): Step[] {
-  const submitted = application.submitted_at ? formatDay(application.submitted_at) : "";
-  if (status === "draft") {
-    return [
-      { label: "Started", detail: "Answers saved", state: "done" },
-      { label: "Submit", detail: "Waiting on you", state: "current" },
-      { label: "Decision", detail: "By email", state: "upcoming" },
-    ];
-  }
-  if (status === "applied") {
-    return [
-      { label: "Started", detail: "Answers saved", state: "done" },
-      { label: "Submitted", detail: submitted, state: "done" },
-      { label: "In review", detail: "Decision by email", state: "current" },
-    ];
-  }
-  return [
-    { label: "Started", detail: "Answers saved", state: "done" },
-    { label: "Submitted", detail: submitted, state: "done" },
-    { label: "Decision", detail: BADGES[status][0], state: "done" },
-  ];
-}
-
-function Tracker({ steps }: { steps: Step[] }) {
-  return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="Application progress">
-      {steps.map((step, i) => (
-        <li key={step.label} className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                step.state === "done"
-                  ? "bg-neutral-900 text-white"
-                  : step.state === "current"
-                    ? "border-2 border-amber-500 bg-amber-50 text-amber-900"
-                    : "border border-neutral-300 text-neutral-400"
-              }`}
-              aria-hidden
-            >
-              {step.state === "done" ? <Check className="size-4" strokeWidth={3} /> : i + 1}
-            </span>
-            {i < steps.length - 1 && (
-              <span className={`h-0.5 flex-1 rounded ${step.state === "done" ? "bg-neutral-900" : "bg-neutral-200"}`} aria-hidden />
-            )}
-          </div>
-          <div>
-            <p className={`text-sm font-semibold ${step.state === "upcoming" ? "text-neutral-400" : "text-neutral-900"}`}>
-              {step.label}
-              <span className="sr-only"> ({step.state === "done" ? "done" : step.state === "current" ? "current step" : "not yet"})</span>
-            </p>
-            {step.detail && <p className="text-xs text-neutral-500">{step.detail}</p>}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 export const outlineButton =
@@ -140,6 +60,48 @@ export const outlineButton =
 // Hacker-facing: where the application stands, what happens next, and their files.
 export function ApplicationStatus({ application }: { application: Application }) {
   const status = applicantStatus(application);
+  const files = (status === "draft" || application.resume_path || application.indemnification_path) && (
+    <div className="mt-6 flex flex-wrap gap-2 border-t border-neutral-100 pt-6">
+      {status === "draft" && (
+        <Link
+          href="/apply"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+        >
+          <PencilLine className="size-4" aria-hidden />
+          Continue application
+        </Link>
+      )}
+      {application.resume_path && (
+        <a href="/dashboard/application/resume" target="_blank" rel="noreferrer" className={outlineButton}>
+          <FileText className="size-4" aria-hidden />
+          View resume
+          <ExternalLink className="size-3.5 text-neutral-400" aria-hidden />
+        </a>
+      )}
+      {application.indemnification_path && (
+        <a href="/dashboard/application/indemnification" target="_blank" rel="noreferrer" className={outlineButton}>
+          <FileSignature className="size-4" aria-hidden />
+          View indemnification form
+          <ExternalLink className="size-3.5 text-neutral-400" aria-hidden />
+        </a>
+      )}
+    </div>
+  );
+
+  if (status !== "draft" && status !== "applied") {
+    return (
+      <DecisionCard
+        applicationId={application.id}
+        decision={status}
+        firstName={application.preferred_name?.trim() || application.first_name?.trim() || null}
+        submittedAt={application.submitted_at}
+        rsvp={application.rsvp ?? null}
+        rsvpDeadline={application.rsvp_deadline ?? null}
+        files={files || null}
+      />
+    );
+  }
+
   return (
     <section className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -155,33 +117,7 @@ export function ApplicationStatus({ application }: { application: Application })
         <Tracker steps={trackerSteps(application, status)} />
       </div>
 
-      {(status === "draft" || application.resume_path || application.indemnification_path) && (
-        <div className="mt-6 flex flex-wrap gap-2 border-t border-neutral-100 pt-6">
-          {status === "draft" && (
-            <Link
-              href="/apply"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
-            >
-              <PencilLine className="size-4" aria-hidden />
-              Continue application
-            </Link>
-          )}
-          {application.resume_path && (
-            <a href="/dashboard/application/resume" target="_blank" rel="noreferrer" className={outlineButton}>
-              <FileText className="size-4" aria-hidden />
-              View resume
-              <ExternalLink className="size-3.5 text-neutral-400" aria-hidden />
-            </a>
-          )}
-          {application.indemnification_path && (
-            <a href="/dashboard/application/indemnification" target="_blank" rel="noreferrer" className={outlineButton}>
-              <FileSignature className="size-4" aria-hidden />
-              View indemnification form
-              <ExternalLink className="size-3.5 text-neutral-400" aria-hidden />
-            </a>
-          )}
-        </div>
-      )}
+      {files}
     </section>
   );
 }

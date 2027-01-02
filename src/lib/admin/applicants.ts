@@ -1,5 +1,58 @@
+import type { Application } from "@/lib/application/schema";
+
 type Row = { id: string; submitted_at: string | null };
 type Page<T> = { data: T[] | null; error: unknown };
+
+// How many applicant cards /admin/applicants paints per "Show more" step.
+export const APPLICANTS_LIST_BATCH = 25;
+
+// List + tab counts only need these columns. Essay answers load when a row is opened.
+export const APPLICANTS_LIST_COLUMNS =
+  "id, email, first_name, last_name, university, program, age, status, decision, submitted_at, resume_path, indemnification_path" as const;
+
+export type ApplicantListRow = {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  university: string | null;
+  program: string | null;
+  age: number | null;
+  status: "draft" | "submitted";
+  decision: "accepted" | "waitlisted" | "rejected" | null;
+  submitted_at: string | null;
+  resume_path: string | null;
+  indemnification_path: string | null;
+};
+
+export const APPLICANT_FILTERS = {
+  applied: "Pending",
+  accepted: "Accepted",
+  waitlisted: "Waitlisted",
+  rejected: "Rejected",
+  draft: "Drafts",
+} as const;
+
+export type ApplicantFilter = keyof typeof APPLICANT_FILTERS;
+
+function isApplicantFilter(value: string): value is ApplicantFilter {
+  return Object.hasOwn(APPLICANT_FILTERS, value);
+}
+
+/** Shared by the server page (SSR) and the client browser — must stay out of "use client" modules. */
+export function parseApplicantFilter(status: string | string[] | undefined): ApplicantFilter {
+  return typeof status === "string" && isApplicantFilter(status) ? status : "applied";
+}
+
+type Decision = NonNullable<Application["decision"]>;
+
+/** Admin Applicants tab: a staged decision wins over the released one. Emails nobody. */
+export type ApplicantTab = "draft" | "applied" | Decision;
+
+export function applicantTab(app: Pick<Application, "status" | "decision">, staged: Decision | null): ApplicantTab {
+  if (app.status === "draft") return "draft";
+  return staged ?? app.decision ?? "applied";
+}
 
 // Keyset paging (Supabase returns at most 1000 rows per query): rows inserted
 // mid-load can't shift the pages, so nobody is duplicated or skipped. Stops on

@@ -79,3 +79,27 @@ describe('reminder cooldown', () => {
     expect(nextReminderAt(undefined)).toBeNull();
   });
 });
+
+describe('draft reminder daily cap helpers', () => {
+  it('reports how many later days the overflow needs', async () => {
+    const { remainingReminderDays, DRAFT_REMINDER_DAILY_LIMIT } = await import('../src/lib/admin/draft-reminders');
+    expect(DRAFT_REMINDER_DAILY_LIMIT).toBe(90);
+    expect(remainingReminderDays(141)).toBe(2);
+  });
+});
+
+describe('entityRefIdForEmail', () => {
+  it('derives a stable X-Entity-Ref-ID from an idempotency key', async () => {
+    const { entityRefIdForEmail } = await import('../src/lib/email');
+    const first = entityRefIdForEmail('draft-reminder/abc');
+    const second = entityRefIdForEmail('draft-reminder/abc');
+    expect(first).toBe(second);
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(entityRefIdForEmail('draft-reminder/other')).not.toBe(first);
+  });
+
+  it('uses a fresh id when no idempotency key is given', async () => {
+    const { entityRefIdForEmail } = await import('../src/lib/email');
+    expect(entityRefIdForEmail()).not.toBe(entityRefIdForEmail());
+  });
+});
